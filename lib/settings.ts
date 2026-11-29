@@ -154,6 +154,8 @@ export const DEFAULT_SETTINGS = {
     /** quick actions per role, in order (empty = automatic: what each person uses most) */
     quickActions: {} as Record<string, string[]>,
   },
+  /** visit report layouts per service (Settings → Report templates; lib/report-blocks.ts) */
+  reportTemplates: [] as import('./report-blocks').ReportTemplate[],
   /** E4 notification matrix: event → recipients → channels */
   notificationRules: {
     REQUEST_CREATED: { HC_ADMIN: ['inapp', 'push'] },

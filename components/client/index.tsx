@@ -358,17 +358,19 @@ function CountdownTiles({ at, checkInAt, status, now, big, className }: { at: st
   const colon = <span className={cx('hc-blink font-extrabold', big ? 'pb-3 text-[20px]' : 'text-[13px]')}>:</span>
   if (!big) {
     // board card (narrow column): label on its own line, then compact tiles that always fit — "2d 17:53:41"
+    // eye-catching: a solid coloured strip with white digit tiles
+    const fill = started ? 'bg-gradient-to-r from-[#16A34A] to-[#15803D]' : late ? 'bg-gradient-to-r from-[#DC2626] to-[#B91C1C]' : sec != null && sec < 2 * 3600 ? 'bg-gradient-to-r from-[#F59E0B] to-[#D97706]' : 'bg-gradient-to-r from-[#0090CA] to-[#1F3864]'
     const mini = (v: string) => (
-      <span className={cx('min-w-[24px] overflow-hidden rounded-md bg-white/90 px-1 text-center text-[14px] font-extrabold leading-[22px] tabular-nums ring-1 ring-black/5', theme.tile)}>
+      <span className={cx('min-w-[30px] overflow-hidden rounded-md bg-white px-1 text-center text-[18px] font-black leading-[28px] tabular-nums shadow-sm', theme.tile)}>
         <span key={v} className="hc-tick block">
           {v}
         </span>
       </span>
     )
     return (
-      <span className={cx('flex w-full min-w-0 flex-col gap-1 rounded-xl px-2.5 py-1.5 ring-1', theme.wrap, urgent && 'hc-pulse', className)} suppressHydrationWarning>
-        <span className="text-[10px] font-bold uppercase tracking-[.06em]">⏱ {theme.label}</span>
-        <span className="flex items-center gap-[3px]">
+      <span className={cx('flex w-full min-w-0 flex-col gap-1 rounded-xl px-2.5 py-2 text-white shadow-[0_4px_14px_rgba(15,23,42,.18)]', fill, urgent && 'hc-pulse', className)} suppressHydrationWarning>
+        <span className="text-[10.5px] font-extrabold uppercase tracking-[.1em] text-white/90">⏱ {theme.label}</span>
+        <span className="flex items-center gap-[3px] [&>.hc-blink]:text-white">
           {d > 0 && sec != null && (
             <>
               {mini(`${d}d`)}

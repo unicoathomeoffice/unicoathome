@@ -185,7 +185,8 @@ export const BOARD_COLUMNS: { key: string; label: string; statuses: Status[] }[]
   { key: 'assigned', label: 'Assigned', statuses: ['ASSIGNED', 'ACCEPTED'] },
   { key: 'progress', label: 'In progress', statuses: ['EN_ROUTE', 'IN_PROGRESS'] },
   { key: 'completed', label: 'Completed', statuses: ['COMPLETED'] },
-  { key: 'closed', label: 'Closed / cancelled', statuses: ['CLOSED', 'CANCELLED'] },
+  { key: 'closed', label: 'Closed', statuses: ['CLOSED'] },
+  { key: 'cancelled', label: 'Cancelled', statuses: ['CANCELLED'] },
 ]
 
 export const ACTIVE_STATUSES: Status[] = ['NEW', 'VERIFIED', 'CONFIRMED', 'ASSIGNED', 'ACCEPTED', 'EN_ROUTE', 'IN_PROGRESS', 'RESCHEDULED']

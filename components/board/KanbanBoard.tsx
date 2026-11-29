@@ -6,7 +6,7 @@ import { useState, type DragEvent } from 'react'
 import { Clock, GripVertical, Loader2, Plus } from 'lucide-react'
 import { Avatar, PriorityBadge, SlaPill, StatusChip } from '@/components/ui'
 import { api, Elapsed, useToast, VisitCountdown } from '@/components/client'
-import { BOARD_COLUMNS, STATUS_COLORS, type Status } from '@/lib/constants'
+import { BOARD_COLUMNS, STATUS_COLORS, STATUS_LABEL, type Status } from '@/lib/constants'
 import { cx } from '@/lib/format'
 import type { BoardRow } from './types'
 
@@ -68,6 +68,9 @@ export function KanbanBoard({ rows, canManage, canAssign, canCreate }: { rows: B
         return toast(`The care team starts and completes visits from the app — ${r.short} cannot be moved there`, 'err')
       case 'closed':
         if (s === 'COMPLETED') return go(r, `/requests/${r.id}`, `Add the invoice to close ${r.short}`)
+        return toast(`Only a completed visit can be closed — ${r.short} is ${s.toLowerCase().replace('_', ' ')}`, 'err')
+      case 'cancelled':
+        if (s === 'COMPLETED' || s === 'CLOSED') return toast(`${r.short} is ${s === 'CLOSED' ? 'closed' : 'completed'} and cannot be cancelled`, 'err')
         if (s === 'EN_ROUTE' || s === 'IN_PROGRESS') return toast(`${r.short} is ${s === 'EN_ROUTE' ? 'en route' : 'in progress'} and cannot be cancelled`, 'err')
         {
           const reason = window.prompt(`Cancel ${r.requestNo} (${r.patient})?\nReason for cancelling:`)
@@ -79,7 +82,7 @@ export function KanbanBoard({ rows, canManage, canAssign, canCreate }: { rows: B
   }
 
   return (
-    <div className="grid min-h-0 flex-1 grid-cols-[repeat(6,minmax(170px,1fr))] gap-3 overflow-x-auto pb-1">
+    <div className="grid min-h-0 flex-1 grid-cols-[repeat(7,minmax(170px,1fr))] gap-3 overflow-x-auto pb-1">
       {BOARD_COLUMNS.map((col) => {
         const items = rows.filter((r) => col.statuses.includes(r.status as Status))
         const isOver = over === col.key && drag
@@ -129,7 +132,7 @@ export function KanbanBoard({ rows, canManage, canAssign, canCreate }: { rows: B
                   }}
                 />
               ))}
-              {!items.length && <div className="rounded-[10px] border-[1.5px] border-dashed border-slate-300 px-2 py-5 text-center text-[12px] text-slate-400">{col.key === 'closed' ? 'Nothing in the last 3 days' : 'No requests'}</div>}
+              {!items.length && <div className="rounded-[10px] border-[1.5px] border-dashed border-slate-300 px-2 py-5 text-center text-[12px] text-slate-400">{col.key === 'closed' || col.key === 'cancelled' ? 'Nothing in the last 3 days' : 'No requests'}</div>}
               {col.key === 'new' && canCreate && (
                 <Link href="/requests/new" className="flex h-10 flex-none items-center justify-center gap-1.5 rounded-[10px] border-[1.5px] border-dashed border-slate-300 text-[12px] font-semibold text-slate-500 hover:border-primary hover:text-primary-700">
                   <Plus size={14} /> New request
@@ -168,13 +171,22 @@ function KanbanCard({
       draggable={draggable}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
-      className={cx('relative block flex-none rounded-[10px] bg-white p-3 shadow-card transition hover:shadow-md', live && 'border-[1.5px]', dragging && 'opacity-40', busy && 'pointer-events-none opacity-60')}
+      className={cx('relative isolate block flex-none overflow-hidden rounded-xl bg-white p-3 pl-3.5 shadow-card ring-1 ring-slate-200/70 transition hover:-translate-y-0.5 hover:shadow-md', live && 'border-[1.5px]', dragging && 'opacity-40', busy && 'pointer-events-none opacity-60')}
       style={live ? { borderColor: STATUS_COLORS[r.status as Status][2] } : undefined}
     >
-      <div className="flex items-center justify-between gap-1.5">
-        <div className="flex items-center gap-1 text-[11px] font-bold text-slate-500">
+      {/* status colour bar + a large see-through status watermark */}
+      <span aria-hidden className="absolute inset-y-0 left-0 w-1" style={{ background: STATUS_COLORS[r.status as Status]?.[2] ?? '#94A3B8' }} />
+      <span
+        aria-hidden
+        className="pointer-events-none absolute -right-3 bottom-9 -z-10 -rotate-[14deg] select-none whitespace-nowrap text-[38px] font-black uppercase leading-none tracking-tight"
+        style={{ color: STATUS_COLORS[r.status as Status]?.[2] ?? '#94A3B8', opacity: 0.16 }}
+      >
+        {STATUS_LABEL[r.status as Status] ?? r.status}
+      </span>
+      <div className="relative flex items-center justify-between gap-1.5">
+        <div className="flex items-center gap-1">
           {draggable && <GripVertical size={12} className="-ml-0.5 cursor-grab text-slate-300" aria-hidden />}
-          {r.short}
+          <span className="rounded-md bg-navy px-1.5 py-0.5 text-[11px] font-bold tracking-wide text-white">{r.short}</span>
         </div>
         <PriorityBadge priority={r.priority} />
       </div>

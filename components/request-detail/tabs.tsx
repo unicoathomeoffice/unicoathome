@@ -14,7 +14,7 @@ import { StaffLinks } from './StaffLinks'
 import { Expander, EmailPreview, ResendButton, AttachmentUploader, DeleteAttachment } from './widgets'
 import { PettyTag } from './actions'
 import { AddressChange } from './AddressChange'
-import { ChecklistEditor, NotesEditButton } from './VisitRecordsEdit'
+import { ChecklistEditor, MedicationAddButton, NotesEditButton, VitalsEntryButton } from './VisitRecordsEdit'
 import { ComposeButton } from '@/components/comms/Compose'
 
 const card = 'min-w-0 rounded-card bg-white shadow-card'
@@ -563,6 +563,7 @@ export function VisitTab({
         <Panel title={`Checklist · ${list.filter((c: any) => c.done).length} / ${list.length}`} right={<span className="text-[12px] text-slate-500">* mandatory</span>}>
           {editRecords ? (
             <ChecklistEditor
+              visitDay={new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' }).format(new Date(r.timeline?.checkInAt ?? r.scheduledAt ?? Date.now()))}
               requestId={String(r._id)}
               staffName={r.primaryStaff?.name ?? null}
               items={list.map((c: any) => ({ key: c.key, label: c.label, mandatory: !!c.mandatory, adHoc: !!c.adHoc, done: !!c.done, doneAt: c.doneAt ? String(c.doneAt) : null, note: c.note ?? null, untickReason: c.untickReason ?? null, by: whoInitials(people, c.doneBy) || undefined }))}
@@ -589,7 +590,15 @@ export function VisitTab({
             </div>
           )}
         </Panel>
-        <Panel title={`Vitals${v.vitals?.recordedAt ? ` · ${time(v.vitals.recordedAt)}` : ''}`} right={v.vitals?.recordedBy && <span className="text-[12px] text-slate-500">by {who(people, v.vitals.recordedBy)}</span>}>
+        <Panel
+          title={`Vitals${v.vitals?.recordedAt ? ` · ${time(v.vitals.recordedAt)}` : ''}`}
+          right={
+            <span className="flex items-center gap-3">
+              {v.vitals?.recordedBy && <span className="text-[12px] text-slate-500">by {who(people, v.vitals.recordedBy)}</span>}
+              {editRecords && <VitalsEntryButton requestId={String(r._id)} visitDay={new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' }).format(new Date(r.timeline?.checkInAt ?? r.scheduledAt ?? Date.now()))} current={v.vitals ?? null} staffName={r.primaryStaff?.name ?? null} />}
+            </span>
+          }
+        >
           {vit.length === 0 ? (
             <div className="text-[13px] text-slate-400">{started ? 'Not recorded yet' : 'Recorded after check-in'}</div>
           ) : (
@@ -599,7 +608,7 @@ export function VisitTab({
             </>
           )}
         </Panel>
-        <Panel title={`Medications · ${(v.medications ?? []).length}`}>
+        <Panel title={`Medications · ${(v.medications ?? []).length}`} right={editRecords ? <MedicationAddButton requestId={String(r._id)} staffName={r.primaryStaff?.name ?? null} /> : undefined}>
           {(v.medications ?? []).length === 0 ? (
             <div className="text-[13px] text-slate-400">No medication given</div>
           ) : (

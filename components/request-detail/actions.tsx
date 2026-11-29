@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { H360TestPicker } from '@/components/client/H360TestPicker'
 import { type TestItem } from '@/lib/schemas'
 import { useRouter, usePathname, useSearchParams } from 'next/navigation'
-import { CalendarClock, CheckCircle2, FileText, Loader2, Mail, MessageCircle, Pencil, RefreshCw, ShieldCheck, Trash2, UserPlus, Users, Home, AlertTriangle, Check, Search, Undo2 } from 'lucide-react'
+import { CalendarClock, CheckCircle2, FileText, Loader2, Mail, MessageCircle, Pencil, PencilLine, RefreshCw, ShieldCheck, Trash2, UserPlus, Users, Home, AlertTriangle, Check, Search, Undo2 } from 'lucide-react'
 import { api, useAction, ActionButton, Drawer, Segmented, Toggle, ChipPicker, WhatsAppButton } from '@/components/client'
 import { btnClass, Avatar } from '@/components/ui'
 import { PAYMENT_METHODS, PAYMENT_METHOD_LABEL, type Status } from '@/lib/constants'
@@ -176,7 +176,12 @@ export function ActionBar({
         )}
         {reportHref && (
           <a href={reportHref} target="_blank" rel="noreferrer" className={iconBtn()}>
-            <FileText size={16} /> Visit report
+            <FileText size={16} /> {panel ? 'Report' : 'Visit report'}
+          </a>
+        )}
+        {reportHref && perms.manage && (
+          <a href={`/requests/${r.id}/report`} className={iconBtn()} title="Write and arrange the visit report (blocks, templates, PDF, image)">
+            <PencilLine size={16} /> Edit report
           </a>
         )}
         {perms.manage && a.reschedule && (

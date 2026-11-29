@@ -976,6 +976,7 @@ export async function tickChecklist(r: any, key: string, input: z.infer<typeof C
   if (!item) throw notFound('Checklist item')
   if (!input.done && item.done && !input.reason) throw bad('Give a reason to untick', { reason: 'Required' })
   const before = { done: item.done, doneAt: item.doneAt }
+  if (input.deviceAt && new Date(input.deviceAt).getTime() > Date.now() + 5 * 60_000) throw bad('That time is in the future', { deviceAt: 'Future time' })
   item.done = input.done
   item.doneAt = input.done ? (input.deviceAt ? new Date(input.deviceAt) : new Date()) : undefined
   item.doneBy = input.done ? user.id : undefined
@@ -1000,9 +1001,12 @@ export async function addChecklistItem(r: any, label: string, user: SessionUser,
   await audit(user, 'visit.checklist_add', 'request', r._id, { after: { key, label }, label: r.requestNo }, meta)
 }
 
-export const VitalsInput = z.object(Object.fromEntries(VITALS.map((v) => [v.key, z.coerce.number().optional().nullable()])) as Record<string, z.ZodTypeAny>).extend({ flag: z.boolean().optional() })
+export const VitalsInput = z.object(Object.fromEntries(VITALS.map((v) => [v.key, z.coerce.number().optional().nullable()])) as Record<string, z.ZodTypeAny>).extend({ flag: z.boolean().optional(), recordedAt: z.string().datetime({ offset: true }).optional() })
 export async function saveVitals(r: any, input: Record<string, any>, user: SessionUser, meta: Meta) {
-  requireTeam(user, r)
+  requireRecords(user, r)
+  if (!isTeamMember(user, r) && !recordOpen(user, r)) throw conflict('NOT_IN_PROGRESS', 'Vitals can be entered from check-in until the visit is closed')
+  const at = input.recordedAt ? new Date(input.recordedAt) : new Date()
+  if (at.getTime() > Date.now() + 5 * 60_000) throw bad('That time is in the future', { recordedAt: 'Future time' })
   const abnormal: string[] = []
   const v: Record<string, any> = {}
   for (const def of VITALS) {
@@ -1011,7 +1015,7 @@ export async function saveVitals(r: any, input: Record<string, any>, user: Sessi
     v[def.key] = Number(x)
     if (def.key !== 'weightKg' && (x < def.min || x > def.max)) abnormal.push(def.key)
   }
-  r.set('visit.vitals', { ...v, recordedAt: new Date(), recordedBy: user.id, abnormal, flagged: !!input.flag || abnormal.length > 0 })
+  r.set('visit.vitals', { ...v, recordedAt: at, recordedBy: user.id, abnormal, flagged: !!input.flag || abnormal.length > 0 })
   await r.save()
   await audit(user, 'visit.vitals', 'request', r._id, { after: { ...v, abnormal }, label: r.requestNo }, meta)
   if (abnormal.length || input.flag) {
@@ -1056,7 +1060,8 @@ export async function saveNotes(r: any, input: z.infer<typeof NotesInput>, user:
 
 export const MedicationInput = z.object({ drug: z.string().min(1), dose: z.string().optional(), route: z.string().optional(), time: z.string().optional() })
 export async function addMedication(r: any, input: z.infer<typeof MedicationInput>, user: SessionUser, meta: Meta) {
-  requireTeam(user, r)
+  requireRecords(user, r)
+  if (!isTeamMember(user, r) && !recordOpen(user, r)) throw conflict('NOT_IN_PROGRESS', 'Medication can be entered from check-in until the visit is closed')
   r.visit.medications.push({ ...input, time: input.time ?? fmtTime(new Date()), by: user.id, at: new Date() })
   await r.save()
   await audit(user, 'visit.medication', 'request', r._id, { after: input, label: r.requestNo }, meta)

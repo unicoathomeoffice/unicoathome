@@ -1,11 +1,15 @@
-// E2 Visit report — A4 printable page (outside the admin shell). Web users and anyone who can view the request (care team) can open it.
+// E2 Visit report — A4 printable page (outside the admin shell). Web users and anyone who can view the request (care team)
+// can open it. Shows the report as edited in the report editor, else the service's template, else the classic layout.
+import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
+import { ArrowLeft, PencilLine } from 'lucide-react'
 import { getUser } from '@/lib/auth'
-import { db, plain } from '@/lib/db'
-import { Attachment, AuditLog, HomecareRequest, LabResult, Patient, User, isOid } from '@/lib/models'
-import { canView, withPeople } from '@/lib/services/requests'
-import { getSettings } from '@/lib/settings'
-import { VisitReport } from '@/components/request-detail/VisitReport'
+import { db } from '@/lib/db'
+import { HomecareRequest, isOid } from '@/lib/models'
+import { blocksFor, canEditReport, loadReportData } from '@/lib/services/report'
+import { ReportSheet } from '@/components/report/ReportSheet'
+import { ExportImageButton, PrintPdfButton } from '@/components/report/ReportActions'
+import { btnClass } from '@/components/ui'
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -21,30 +25,29 @@ export default async function VisitReportPage({ params }: { params: Promise<{ id
   if (!user) redirect(`/login?next=${encodeURIComponent(`/print/report/${id}`)}`)
   await db()
   if (!isOid(id)) notFound()
-  const r = await HomecareRequest.findOne({ _id: id, deletedAt: null }).lean<any>()
-  if (!r || !canView(user, r)) notFound()
-  await withPeople([r])
-  const v = r.visit ?? {}
-  const userIds = [...(v.checklist ?? []).map((c: any) => c.doneBy), ...(v.medications ?? []).map((m: any) => m.by), r.billing?.reconciledBy, r.assignment?.assignedBy].filter(Boolean).map(String).filter(isOid)
-  const [settings, patient, labs, lastAudit, users, sig] = await Promise.all([
-    getSettings(),
-    Patient.findById(r.patientId).lean<any>(),
-    LabResult.find({ requestId: r._id }).sort({ createdAt: 1 }).lean<any[]>(),
-    AuditLog.findOne({ entity: 'request', entityId: id }).sort({ serverAt: -1 }).select('_id').lean<any>(),
-    User.find({ _id: { $in: userIds } }).select('name').lean<any[]>(),
-    v.confirmation?.attachmentId ? Attachment.findOne({ _id: v.confirmation.attachmentId, deletedAt: null }).select('_id').lean<any>() : null,
-  ])
+  const { data, r } = await loadReportData(id, user).catch(() => notFound())
+  const { blocks } = await blocksFor(r)
   const web = user.platformAccess.includes('web') && user.client === 'web'
+  const state = r.report?.status === 'FINAL' ? 'final report' : r.report?.blocks?.length ? 'draft report' : r.status === 'COMPLETED' || r.status === 'CLOSED' ? 'report' : 'draft · visit not completed yet'
   return (
-    <VisitReport
-      r={plain(r)}
-      patient={plain(patient)}
-      labs={plain(labs)}
-      settings={settings}
-      names={Object.fromEntries(users.map((u) => [String(u._id), u.name]))}
-      signatureId={sig ? String(sig._id) : null}
-      auditId={lastAudit ? String(lastAudit._id) : null}
-      backHref={web ? `/requests/${id}?tab=visit` : `/m/visits/${id}`}
-    />
+    <div className="min-h-dvh bg-slate-100 py-6 print:bg-white print:py-0">
+      <style>{`@page { size: A4; margin: 0 } @media print { html, body { background: #fff } .sheet { box-shadow: none !important; margin: 0 !important } }`}</style>
+      <div className="no-print mx-auto mb-4 flex w-[210mm] max-w-full flex-wrap items-center gap-2 px-2">
+        <Link href={web ? `/requests/${id}?tab=visit` : `/m/visits/${id}`} className={btnClass('o')}>
+          <ArrowLeft size={16} /> Back
+        </Link>
+        <div className="flex-1 text-[13px] text-slate-500">
+          {r.requestNo} · {state}
+        </div>
+        {web && canEditReport(user, r) && (
+          <Link href={`/requests/${id}/report`} className={btnClass('o')}>
+            <PencilLine size={16} /> Edit report
+          </Link>
+        )}
+        <ExportImageButton fileName={`Visit_report_${r.requestNo}`} />
+        <PrintPdfButton />
+      </div>
+      <ReportSheet data={data} blocks={blocks} />
+    </div>
   )
 }
