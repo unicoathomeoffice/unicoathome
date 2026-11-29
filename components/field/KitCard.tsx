@@ -12,7 +12,7 @@ export type KitRowView = { itemId: string; name: string; type: string; unit: str
 
 const hm = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString('en-US', { timeZone: 'Asia/Dhaka', hour: 'numeric', minute: '2-digit' }) : '')
 
-export function KitCard({ requestId, rows: initial, canPack, big = false, locked = false }: { requestId: string; rows: KitRowView[]; canPack: boolean; big?: boolean; locked?: boolean }) {
+export function KitCard({ requestId, rows: initial, canPack, big = false, locked = false, bare = false }: { requestId: string; rows: KitRowView[]; canPack: boolean; big?: boolean; locked?: boolean; bare?: boolean }) {
   const router = useRouter()
   const toast = useToast()
   const [rows, setRows] = useState(initial)
@@ -38,11 +38,13 @@ export function KitCard({ requestId, rows: initial, canPack, big = false, locked
   }
 
   return (
-    <section id="bag" className="scroll-mt-20 rounded-card bg-white p-4 shadow-card">
+    <section id="bag" className={cx('scroll-mt-20', !bare && 'rounded-card bg-white p-4 shadow-card')}>
       <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-base font-bold">
-          <Briefcase size={17} className="text-primary-700" /> {locked ? 'Bag' : 'Pack your bag'}
-        </h2>
+        {!bare && (
+          <h2 className="flex items-center gap-2 text-base font-bold">
+            <Briefcase size={17} className="text-primary-700" /> {locked ? 'Bag' : 'Pack your bag'}
+          </h2>
+        )}
         {must.length > 0 && <span className={cx('text-[12.5px] font-semibold', ready === must.length ? 'text-[#15803D]' : 'text-[#B45309]')}>{ready === must.length ? 'Ready to go' : `${ready} of ${must.length} must-take packed`}</span>}
       </div>
       {!locked && <div className="mb-1 text-[12.5px] text-slate-500">Tap + for what you put in the bag. Must-take items are needed before Start journey.</div>}

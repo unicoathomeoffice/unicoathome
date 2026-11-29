@@ -27,7 +27,7 @@ const local = (iso?: string) => {
   return `${g('year')}-${g('month')}-${g('day')}T${g('hour') === '24' ? '00' : g('hour')}:${g('minute')}`
 }
 
-export function RidesCard({ requestId, rides, team, me, canPickPayer, mobile = false }: { requestId: string; rides: Ride[]; team: Person[]; me: string; canPickPayer: boolean; mobile?: boolean }) {
+export function RidesCard({ requestId, rides, team, me, canPickPayer, mobile = false, bare = false }: { requestId: string; rides: Ride[]; team: Person[]; me: string; canPickPayer: boolean; mobile?: boolean; bare?: boolean }) {
   const router = useRouter()
   const toast = useToast()
   const [adding, setAdding] = useState(false)
@@ -64,10 +64,10 @@ export function RidesCard({ requestId, rides, team, me, canPickPayer, mobile = f
   }
 
   return (
-    <section className={cx('bg-white shadow-card', mobile ? 'rounded-card p-4' : 'rounded-card p-4')}>
+    <section className={cx(!bare && 'rounded-card bg-white p-4 shadow-card')}>
       <div className="flex items-center gap-2">
-        <Bike size={18} className="text-primary-700" />
-        <h2 className="text-[15px] font-bold">Rides &amp; screenshots</h2>
+        {!bare && <Bike size={18} className="text-primary-700" />}
+        {!bare && <h2 className="text-[15px] font-bold">Rides &amp; screenshots</h2>}
         <span className="text-[12px] text-slate-500">Uber · Pathao · CNG · rickshaw</span>
         <button type="button" onClick={() => setAdding(true)} className={cx('ml-auto inline-flex items-center gap-1.5 rounded-lg bg-primary font-semibold text-white', mobile ? 'h-10 px-3.5 text-[14px]' : 'h-8 px-3 text-[13px]')}>
           <Plus size={15} /> Add ride

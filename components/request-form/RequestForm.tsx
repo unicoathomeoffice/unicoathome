@@ -16,6 +16,8 @@ import { openConfirmLink, reserveTab } from '@/components/request-detail/Patient
 import { NotifyPicker, type NotifyParams } from '@/components/client/NotifyPicker'
 import { TeamPicker, type Candidate } from '@/components/assign/TeamPicker'
 import { H360PatientSearch, type H360Hit } from '@/components/client/H360PatientSearch'
+import { ampm, PickupQuickPicks } from '@/components/client/PickupQuickPicks'
+import { DoctorPicker } from './DoctorPicker'
 
 export type FormPatient = {
   _id: string
@@ -64,7 +66,9 @@ const blank = (today: string) => ({
   slot: '',
   time: '',
   duration: '',
-  transport: false,
+  transport: true, // most visits go by the Unico car
+  pickup: '', // car pick-up at the hospital (HH:mm) — needed for Save & assign
+  ret: '', // back at the hospital (optional)
   complaint: '',
   notes: '',
   refDoctor: '',
@@ -142,6 +146,8 @@ export function RequestForm({
   })
   const [step, setStep] = useState<Step>(1)
   const [errors, setErrors] = useState<Record<string, string>>({})
+  // the visit's start (HH:mm) — for the car's "45 min before" picks and the pick-up check
+  const visitHm = f.timeMode === 'time' ? f.time : f.slot && /^\d{2}:\d{2}/.test(f.slot) ? f.slot.slice(0, 5) : ''
   const [busy, setBusy] = useState<null | 'save' | 'confirm' | 'assign'>(null)
   const [dup, setDup] = useState<{ message: string; requestNo?: string; kind: 'save' | 'confirm' | 'assign' } | null>(null)
   const [savedAt, setSavedAt] = useState<Date | null>(null)
@@ -258,6 +264,22 @@ export function RequestForm({
       setStep(4)
       return toast('Pick the care team, or use Save & confirm', 'err')
     }
+    // Unico car + Save & assign: the vehicle requisition goes with the assignment and needs the pick-up time
+    if (f.transport && kind !== 'save') {
+      if (kind === 'assign' && !f.pickup) {
+        setStep(2)
+        setErrors((e) => ({ ...e, pickupTime: 'Required' }))
+        return toast("Set the car's pick-up time — the vehicle requisition goes with the assignment", 'err')
+      }
+      if (f.pickup && visitHm && f.pickup >= visitHm) {
+        setStep(2)
+        return toast('Pick-up must be before the visit time', 'err')
+      }
+      if (f.pickup && f.ret && f.ret <= f.pickup) {
+        setStep(2)
+        return toast('Back at hospital must be after pick-up', 'err')
+      }
+    }
     // not paired: the patient's confirmation opens in WhatsApp on this computer (tab opened in the click, filled after saving)
     const tab = kind === 'confirm' ? reserveTab(wa, !!notify?.includes('patient')) : null
     setBusy(kind)
@@ -302,6 +324,8 @@ export function RequestForm({
         referringDoctor: f.refDoctor.trim() || undefined,
         allergies: f.allergies.trim() ? f.allergies.split(',').map((s) => s.trim()).filter(Boolean) : undefined,
         transportNeeded: f.transport,
+        pickupTime: f.transport && kind !== 'save' && f.pickup ? f.pickup : undefined,
+        returnTime: f.transport && kind !== 'save' && f.pickup && f.ret ? f.ret : undefined,
         source: f.source,
         remarks: f.remarks.trim() || undefined,
         ignoreDuplicate: ignoreDuplicate || undefined,
@@ -805,6 +829,7 @@ function StepPatient({ f, set, setIn, zones, errors, initialQuery }: { f: F; set
 
 // ==================================================================== step 2
 function StepService({ f, set, services, slots, booking, today, errors, autoDuration }: { f: F; set: SetF; services: Service[]; slots: string[]; booking: SlotBooking; today: string; errors: Record<string, string>; autoDuration: number }) {
+  const visitHm = f.timeMode === 'time' ? f.time : f.slot && /^\d{2}:\d{2}/.test(f.slot) ? f.slot.slice(0, 5) : ''
   const toggle = (code: string) => set('serviceCodes', f.serviceCodes.includes(code) ? f.serviceCodes.filter((c) => c !== code) : [...f.serviceCodes, code])
   return (
     <>
@@ -913,6 +938,23 @@ function StepService({ f, set, services, slots, booking, today, errors, autoDura
             </div>
           </div>
         </div>
+        {f.transport && (
+          <div className="mt-3 rounded-lg bg-[#FFFBEB] p-3 ring-1 ring-[#FDE68A]">
+            <div className="mb-2 text-[13px] font-semibold text-[#92400E]">Unico car · pick-up time for the vehicle requisition</div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label>
+                <span className="hc-label">Pick-up at hospital {errors.pickupTime ? <span className="text-[#DC2626]">· required for Save & assign</span> : <span className="font-normal text-slate-500">· needed for Save & assign</span>}</span>
+                <input type="time" className={cx('hc-input bg-white', errors.pickupTime && 'border-[#DC2626]')} value={f.pickup ?? ''} onChange={(e) => set('pickup', e.target.value)} />
+              </label>
+              <label>
+                <span className="hc-label">Back at hospital <span className="font-normal text-slate-500">· optional</span></span>
+                <input type="time" className="hc-input bg-white" value={f.ret ?? ''} onChange={(e) => set('ret', e.target.value)} />
+              </label>
+            </div>
+            <PickupQuickPicks visitTime={visitHm || undefined} value={f.pickup ?? ''} onChange={(v) => set('pickup', v)} />
+            <div className="mt-1.5 text-[12px] text-[#92400E]/80">The requisition goes to the security supervisor when staff are assigned. With Save or Save & confirm you can set it later.</div>
+          </div>
+        )}
       </SectionCard>
       <SectionCard title="Visits" right={<span className="text-[12px] text-slate-400">One visit, or repeating on a schedule</span>}>
         <div className="grid max-w-[420px] grid-cols-2 gap-2">
@@ -952,7 +994,7 @@ function StepClinical({ f, set, services, autoFee }: { f: F; set: SetF; services
               <textarea className="hc-input" rows={3} value={f.notes} onChange={(e) => set('notes', e.target.value)} placeholder="History, current medication, instructions for the team" />
             </Field>
             <Field label="Referring doctor">
-              <input className="hc-input" value={f.refDoctor} onChange={(e) => set('refDoctor', e.target.value)} />
+              <DoctorPicker value={f.refDoctor} onChange={(v) => set('refDoctor', v)} />
             </Field>
             <Field label="Allergies" hint="Separate with commas">
               <input className="hc-input" value={f.allergies} onChange={(e) => set('allergies', e.target.value)} placeholder="e.g. Penicillin, Latex" />
@@ -985,7 +1027,7 @@ function StepClinical({ f, set, services, autoFee }: { f: F; set: SetF; services
           <Row k="Services" v={[...services.map((s) => s.name), f.otherService.trim()].filter(Boolean).join(', ') || '—'} sub={f.tests.length + f.testItems.length ? `${f.tests.length + f.testItems.length} test${f.tests.length + f.testItems.length === 1 ? '' : 's'} / procedures${f.testItems.length ? ` · ${taka(testsTotal(f.testItems))}` : ''}` : undefined} />
           <Row k="Priority" v={f.priority[0] + f.priority.slice(1).toLowerCase()} />
           <Row k="When" v={f.date ? `${dayNum(`${f.date}T12:00:00+06:00`)} · ${f.timeMode === 'slot' ? (f.slot ? slotLabel(f.slot) : 'any slot') : f.time || 'any time'}` : 'ASAP'} />
-          <Row k="Transport" v={f.transport ? 'Unico car' : 'Own'} />
+          <Row k="Transport" v={f.transport ? `Unico car${f.pickup ? ` · pick-up ${ampm(f.pickup)}` : ''}` : 'Own'} />
           <Row k="Estimated fee" v={taka(autoFee)} sub="Auto (services + tests) · fee and payment are set when confirming" />
         </dl>
       </aside>
@@ -1056,7 +1098,11 @@ function StepAssign({
               ))}
             </div>
           </div>
-          {f.transport && <div className="rounded-lg bg-slate-50 px-3 py-2.5 text-[12.5px] text-slate-600">Unico car: the vehicle requisition goes to the security supervisor with this assignment, naming the team.</div>}
+          {f.transport && (
+            <div className={cx('rounded-lg px-3 py-2.5 text-[12.5px]', f.pickup ? 'bg-slate-50 text-slate-600' : 'bg-[#FFFBEB] text-[#92400E] ring-1 ring-[#FDE68A]')}>
+              {f.pickup ? `Unico car: pick-up ${ampm(f.pickup)}${f.ret ? ` · back ${ampm(f.ret)}` : ''}. The vehicle requisition goes to the security supervisor with this assignment, naming the team.` : 'Unico car: set the pick-up time in step 2 (Service & schedule, under Transport) before Save & assign.'}
+            </div>
+          )}
         </div>
       </SectionCard>
     </div>

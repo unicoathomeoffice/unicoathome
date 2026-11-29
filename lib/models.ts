@@ -500,7 +500,7 @@ const RequestSchema = new Schema<any>(
       medications: [{ drug: String, dose: String, route: String, time: String, by: { type: ObjectId, ref: 'User' }, at: Date }],
       // consumables used on the visit: catalog items (itemId, Settings → Equipment & consumables) or free text (item only)
       consumables: [{ _id: false, item: String, qty: Number, itemId: { type: ObjectId, ref: 'Equipment' }, unit: String, at: Date, by: { type: ObjectId, ref: 'User' } }],
-      notes: { clinical: String, nursing: String, updatedAt: Date },
+      notes: { clinical: String, nursing: String, updatedAt: Date, updatedBy: { type: ObjectId, ref: 'User' } },
       photoIds: [{ type: ObjectId, ref: 'Attachment' }],
       confirmation: { type: { type: String, enum: ['PAD', 'OTP', 'VERBAL'] }, at: Date, relation: String, name: String, attachmentId: { type: ObjectId, ref: 'Attachment' } },
       durationMin: Number,
@@ -693,6 +693,7 @@ RequestSchema.index({ 'timeline.checkInAt': -1 })
 RequestSchema.index({ 'timeline.closedAt': -1 })
 RequestSchema.index({ 'timeline.cancelledAt': -1 })
 RequestSchema.index({ scheduledAt: 1, createdAt: -1 })
+RequestSchema.index({ carePlanId: 1, scheduledAt: 1 }, { partialFilterExpression: { carePlanId: { $exists: true } } }) // schedules: their visits
 export const HomecareRequest = model('HomecareRequest', RequestSchema, 'homecare_requests')
 
 const AssignmentLogSchema = new Schema<any>(
@@ -968,10 +969,14 @@ const CarePlanSchema = new Schema<any>(
     skipDates: [String],
     householdKey: String,
     rollingAt: Date, // one generator run per schedule at a time
+    // deleted from the Schedules page (soft: kept for history, hidden everywhere)
+    deletedAt: { type: Date, default: null },
+    deletedBy: { type: ObjectId, ref: 'User' },
   },
   opts,
 )
 CarePlanSchema.index({ status: 1 })
+CarePlanSchema.index({ patientId: 1, createdAt: -1 })
 export const CarePlan = model('CarePlan', CarePlanSchema, 'care_plans')
 
 const PrescriptionSchema = new Schema<any>(

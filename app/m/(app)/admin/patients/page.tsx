@@ -50,7 +50,7 @@ export default async function PatientBoard({ searchParams }: { searchParams: Pro
       { $sort: { scheduledAt: 1 } },
       { $group: { _id: '$patientId', at: { $first: '$scheduledAt' }, staff: { $first: '$assignment.primaryStaffId' } } },
     ]),
-    CarePlan.find({ patientId: { $in: pids }, status: { $in: ['ACTIVE', 'PAUSED'] } }).select('patientId status').lean<any[]>(),
+    CarePlan.find({ patientId: { $in: pids }, status: { $in: ['ACTIVE', 'PAUSED'] }, deletedAt: null }).select('patientId status').lean<any[]>(),
   ])
   const staffIds = [...latest.map((l) => l.staff), ...upcoming.map((u) => u.staff)].filter(Boolean)
   const staff = await User.find({ _id: { $in: staffIds } }).select('name').lean<any[]>()

@@ -14,6 +14,7 @@ import { StaffLinks } from './StaffLinks'
 import { Expander, EmailPreview, ResendButton, AttachmentUploader, DeleteAttachment } from './widgets'
 import { PettyTag } from './actions'
 import { AddressChange } from './AddressChange'
+import { ChecklistEditor, NotesEditButton } from './VisitRecordsEdit'
 import { ComposeButton } from '@/components/comms/Compose'
 
 const card = 'min-w-0 rounded-card bg-white shadow-card'
@@ -535,6 +536,7 @@ export function VisitTab({
   canDecide,
   reportHref,
   carToggle,
+  editRecords = false,
 }: {
   r: any
   people: People
@@ -546,6 +548,8 @@ export function VisitTab({
   reportHref: string | null
   /** "Add Unico car" / "Remove car" (shown to those who may change it, before the visit is done) */
   carToggle?: ReactNode
+  /** an admin may fill the checklist and notes for the staff (from check-in until the visit is closed) */
+  editRecords?: boolean
 }) {
   const v = r.visit ?? {}
   const list = v.checklist ?? []
@@ -557,7 +561,13 @@ export function VisitTab({
     <div className="grid gap-5 xl:grid-cols-2">
       <div className="flex min-w-0 flex-col gap-5">
         <Panel title={`Checklist · ${list.filter((c: any) => c.done).length} / ${list.length}`} right={<span className="text-[12px] text-slate-500">* mandatory</span>}>
-          {list.length === 0 ? (
+          {editRecords ? (
+            <ChecklistEditor
+              requestId={String(r._id)}
+              staffName={r.primaryStaff?.name ?? null}
+              items={list.map((c: any) => ({ key: c.key, label: c.label, mandatory: !!c.mandatory, adHoc: !!c.adHoc, done: !!c.done, doneAt: c.doneAt ? String(c.doneAt) : null, note: c.note ?? null, untickReason: c.untickReason ?? null, by: whoInitials(people, c.doneBy) || undefined }))}
+            />
+          ) : list.length === 0 ? (
             <div className="text-[13px] text-slate-400">No checklist for this service</div>
           ) : (
             <div className="flex flex-col">
@@ -619,7 +629,7 @@ export function VisitTab({
             </>
           )}
         </Panel>
-        <Panel title="Notes">
+        <Panel title="Notes" right={editRecords ? <NotesEditButton requestId={String(r._id)} clinical={v.notes?.clinical} nursing={v.notes?.nursing} remarks={v.remarks} staffName={r.primaryStaff?.name ?? null} /> : undefined}>
           {!v.notes?.clinical && !v.notes?.nursing && !v.remarks ? (
             <div className="text-[13px] text-slate-400">No notes yet</div>
           ) : (

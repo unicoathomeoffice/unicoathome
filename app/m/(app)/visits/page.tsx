@@ -106,7 +106,7 @@ export default async function Visits({ searchParams }: { searchParams: Promise<S
       }
     >
       <Col>
-      <AutoRefresh seconds={45} />
+      <AutoRefresh seconds={60} />
       {sp.denied && <div className="rounded-card bg-[#FEE2E2] px-4 py-3 text-[13px] font-semibold text-[#B91C1C]">You can only open visits assigned to your team.</div>}
       <SegLinks active={seg} items={SEGS.map((s) => ({ ...s, href: href({ seg: s.key, status: undefined }) }))} />
       <form action="/m/visits" className="flex h-11 items-center gap-2 rounded-[10px] border border-slate-200 bg-white px-3 focus-within:border-primary">

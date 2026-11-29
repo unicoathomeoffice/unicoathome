@@ -1,4 +1,4 @@
-import { route, clientMeta, bad, forbidden } from '@/lib/api'
+import { route, clientMeta, bad, conflict, forbidden } from '@/lib/api'
 import { can } from '@/lib/constants'
 import { audit } from '@/lib/audit'
 import { loadRequest } from '@/lib/services/requests'
@@ -12,6 +12,10 @@ export const POST = route<{ id: string }>(async ({ req, user, params }) => {
   const r = await loadRequest(params.id, user)
   if (!r.transport?.needed) throw bad('This visit does not need a Unico car')
   if (!r.assignment?.primaryStaffId) throw bad('Assign the care team first: the requisition names who travels')
+  // the automatic requisition (made in the background right after Assign) is still being made: a second press here
+  // would make a duplicate PDF and a second WhatsApp
+  const claimedAt = r.transport?.requisitionSentAt ? new Date(r.transport.requisitionSentAt).getTime() : 0
+  if (claimedAt && !r.transport?.requisitionId && Date.now() - claimedAt < 2 * 60_000) throw conflict('IN_PROGRESS', 'The requisition is being made right now — it will appear in a moment')
   const out = await sendTransportDocs(r._id, r.transport.vehicleId ? 'allotted' : 'requested', user.id)
   await audit(user, 'transport.docs_send', 'request', r._id, { after: out, label: r.requestNo }, clientMeta(req, user))
   return out

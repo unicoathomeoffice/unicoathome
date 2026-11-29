@@ -27,7 +27,7 @@ export type LiveData = {
 export type LiveState = 'live' | 'paused' | 'lost' | 'return'
 export type LiveMarker = { id: string; label: string; sub?: string; point: LivePoint | null; phase: 'OUT' | 'RETURN' | null; at: string | null; dest?: { lat: number; lng: number } | null; state?: LiveState }
 
-const POLL_MS = 5_000
+const POLL_MS = 15_000 // staff phones send their location about every 15 s
 const ago = (iso: string | null, now: number) => {
   if (!iso) return 'no location yet'
   const s = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000))

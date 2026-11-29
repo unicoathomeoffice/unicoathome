@@ -83,7 +83,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   return (
     <AdminPage title="Dashboard" actions={toggle}>
-      <AutoRefresh seconds={30} />
+      <AutoRefresh seconds={60} />
       <div className={cx('flex min-h-full flex-col', compact ? 'gap-3' : 'gap-5')}>
         <div className={cx('grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8', compact ? 'gap-3' : 'gap-5')}>
           {tiles.map((t) => (

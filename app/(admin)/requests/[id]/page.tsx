@@ -4,7 +4,8 @@ import { describeSchedule } from '@/lib/schedule-dates'
 import { householdView } from '@/lib/services/household'
 import { revertPreview } from '@/lib/services/requests'
 import { AdminPage } from '@/components/admin/AdminPage'
-import { AutoRefresh } from '@/components/client'
+import { AutoRefresh, VisitCountdown } from '@/components/client'
+import { Bike, Briefcase, Building2, CalendarDays, PackageOpen } from 'lucide-react'
 import { PriorityBadge, SlaPill, StatusChip, Tabs } from '@/components/ui'
 import { requireWebUser } from '@/lib/auth'
 import { db, plain } from '@/lib/db'
@@ -36,6 +37,7 @@ import { notifyTimeline, type NotifyStep } from '@/lib/services/notify-log'
 import { RidesCard } from '@/components/request-detail/RidesCard'
 import { liveView } from '@/lib/services/tracking'
 import { OverridePanel } from '@/components/request-detail/OverridePanel'
+import { VisitDesk, type DeskRow } from '@/components/request-detail/VisitDesk'
 import { CarNeededButton, type CarNeededProps } from '@/components/request-detail/CarNeeded'
 import { H360BillingSheet } from '@/components/request-detail/H360BillingSheet'
 import { TimeoutBanner } from '@/components/request-detail/TimeoutBanner'
@@ -147,7 +149,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
       ? HomecareRequest.find({ _id: { $ne: r._id }, 'transport.pickupAt': { $ne: null } }).sort({ 'transport.pickupAt': -1 }).limit(30).select('transport.pickupAt').lean<any[]>()
       : Promise.resolve([] as any[]),
     // part of a repeating schedule (only the new kind, with a pattern)
-    r.carePlanId ? CarePlan.findOne({ _id: r.carePlanId, 'pattern.kind': { $exists: true } }).select('pattern end').lean<any>() : Promise.resolve(null),
+    r.carePlanId ? CarePlan.findOne({ _id: r.carePlanId, 'pattern.kind': { $exists: true }, deletedAt: null }).select('pattern end').lean<any>() : Promise.resolve(null),
     // household visit: the other patients at this address on the same trip
     householdView(r),
   ])
@@ -309,98 +311,206 @@ export default async function RequestDetailPage({ params, searchParams }: { para
     { key: 'notified', label: 'Notified', href: `${base}?tab=notified` },
   ]
 
-  const R = plain(r)
-  const contactP = tab === 'messages' ? await Patient.findById(r.patientId).select('name email phone whatsapp').lean<any>() : null
-  return (
-    <AdminPage title={r.requestNo}>
-      {ACTIVE_VISIT.includes(status) && <AutoRefresh seconds={20} />}
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <StatusChip status={status} />
-            <PriorityBadge priority={r.priority} />
-            {status === 'IN_PROGRESS' && t.checkInAt ? <LivePill from={new Date(t.checkInAt).toISOString()} planned={r.expectedDurationMin ?? 45} /> : sla0 && <SlaPill tone={sla0.tone} label={sla0.label} />}
-            {status === 'CANCELLED' && r.cancellation?.reason && <span className="text-[13px] font-semibold text-[#B91C1C]">{r.cancellation.reason}</span>}
-          </div>
-          <div className="ml-auto">
-            <ActionBar r={lite} perms={perms} slots={settings.general.slots} assign={assign} assignOpen={sp.assign === '1' && !!assign} reportHref={reportHref} />
-          </div>
-        </div>
-        <div className="-mt-2 text-[13px] text-slate-500">
-          Created {dayNum(created)} {time(created)} by {creator} ({String(r.source ?? 'phone').toLowerCase().replace('_', '-')}) · version {r.version ?? 0} · {r.patientSnapshot?.name} · {(r.services ?? []).map((s: any) => s.name).join(', ')}
-        </div>
-        {!['NEW', 'VERIFIED', 'CANCELLED'].includes(status) && (
-          <ConfirmationStatus requestId={id} wa={lite.wa} patientName={r.patientSnapshot?.name} last={confirmMsg ? { status: confirmMsg.status, at: new Date(confirmMsg.at).toISOString(), error: confirmMsg.error, provider: confirmMsg.provider } : null} />
-        )}
-        {status === 'ASSIGNED' && r.assignment?.timedOutAt && (
-          <TimeoutBanner
-            requestId={id}
-            requestNo={r.requestNo}
-            staffName={r.primaryStaff?.name ?? 'The staff member'}
-            since={new Date(r.assignment.timedOutAt).toISOString()}
-            windowMin={sla.acceptTimeoutMin}
-            canOverride={canOverride}
-            canAssign={perms.assign}
-          />
-        )}
-        <OverridePanel
-          requestId={id}
-          requestNo={r.requestNo}
-          status={status}
-          staffName={r.primaryStaff?.name ?? null}
-          canOverride={actForTeam}
-          canCompleteNow={canOverride}
-          external={!!r.assignment?.hasExternal}
-          canCar={canCar}
-          canTimes={canCar || perms.manage}
-          visitTime={visitAt ? hhmm(visitAt) : ''}
-          pickupAuto={!r.transport?.timesSetAt}
-          hasTeam={!!r.assignment?.primaryStaffId}
-          recentPickups={[...new Set(recentPickupDocs.map((d: any) => hhmm(new Date(d.transport.pickupAt))))].slice(0, 6)}
-          transport={{
-            needed: !!r.transport?.needed,
-            mode: r.transport?.mode ?? null,
-            vehicleId: r.transport?.vehicleId ? String(r.transport.vehicleId) : null,
-            driverId: r.transport?.driverId ? String(r.transport.driverId) : null,
-            // only times an admin chose — nothing automatic
-            pickup: r.transport?.timesSetAt && r.transport.pickupAt ? hhmm(new Date(r.transport.pickupAt)) : '',
-            ret: r.transport?.timesSetAt && r.transport.returnAt ? hhmm(new Date(r.transport.returnAt)) : '',
-          }}
-          cars={carList.map((c: any) => ({ id: String(c._id), name: c.name, plate: c.plate, driverId: c.driverId ? String(c.driverId) : undefined, status: c.status }))}
-          drivers={driverList.map((d: any) => ({ id: String(d._id), name: d.name, phone: d.phone }))}
-          openChecklist={(r.visit?.checklist ?? []).filter((c: any) => c.mandatory && !c.done).length}
-          carToggle={carToggle && !carOn ? carToggle : null}
-          team={[r.primaryStaff, ...(r.secondaryStaff ?? [])].filter(Boolean).map((t: any) => ({ id: String(t.id), name: t.name }))}
-          area={r.patientSnapshot?.area}
-          defaultAmount={(settings.transportDocs as any)?.pettyCash?.defaultAmount}
-          cashGiven={(() => {
-            const g = [...(r.pettyCash ?? [])].reverse().find((x: any) => x.voucherNo && x.status === 'APPROVED')
-            return g ? { amount: g.amount, mode: g.mode } : null
-          })()}
-        />
-        {tab === 'overview' && r.transport?.needed && (!r.transport.mode || r.transport.mode === 'UNICO_CAR') && status !== 'CANCELLED' && (
+  // ---- the "Visit desk": one tidy card for everything around the visit (one line each, opens where action is needed)
+  async function deskRows(): Promise<DeskRow[]> {
+    const rows: DeskRow[] = []
+    const done = ['COMPLETED', 'CLOSED', 'CANCELLED'].includes(status)
+    const closed = ['CLOSED', 'CANCELLED'].includes(status)
+    if (!['NEW', 'VERIFIED', 'CANCELLED'].includes(status))
+      rows.push({ key: 'confirm', kind: 'inline', content: <ConfirmationStatus bare requestId={id} wa={lite.wa} patientName={r.patientSnapshot?.name} last={confirmMsg ? { status: confirmMsg.status, at: new Date(confirmMsg.at).toISOString(), error: confirmMsg.error, provider: confirmMsg.provider } : null} /> })
+    if (r.transport?.needed && (!r.transport.mode || r.transport.mode === 'UNICO_CAR') && status !== 'CANCELLED')
+      rows.push({
+        key: 'car',
+        kind: 'inline',
+        content: (
           <TransportDocsBox
+            bare
             requestId={id}
             requisitionId={r.transport.requisitionId ? String(r.transport.requisitionId) : null}
             gatePassId={r.transport.gatePassId ? String(r.transport.gatePassId) : null}
             sentAt={r.transport.requisitionSentAt ? new Date(r.transport.requisitionSentAt).toISOString() : null}
             sent={plain(await MessageLog.find({ requestId: r._id, channel: 'WHATSAPP', templateKey: { $in: ['vehicle_requisition', 'gate_pass'] } }).sort({ at: -1 }).limit(20).select('to status at templateKey').lean<any[]>())}
-            canSend={can(user, 'requests.manage') || can(user, 'transport.manage')}
+            canSend={!closed && (can(user, 'requests.manage') || can(user, 'transport.manage'))}
             requestNo={r.requestNo}
             to={(settings.transportDocs?.supervisors ?? []).filter((x: any) => x.active !== false && x.phone).map((x: any) => ({ name: x.name, phone: x.phone }))}
             linked={waPaired}
             assigned={!!r.assignment?.primaryStaffId}
           />
-        )}
-        {tab === 'overview' && r.transport?.mode !== 'UNICO_CAR' && ((r.rides ?? []).length > 0 || ['ACCEPTED', 'EN_ROUTE', 'IN_PROGRESS', 'COMPLETED', 'CLOSED'].includes(status)) && (
-          <RidesCard
-            requestId={id}
-            rides={plain(r.rides ?? [])}
-            team={[r.primaryStaff, ...(r.secondaryStaff ?? [])].filter(Boolean).map((p: any) => ({ id: String(p.id), name: p.name }))}
-            me={user.id}
-            canPickPayer={can(user, 'requests.manage')}
-          />
-        )}
+        ),
+      })
+    if (t.checkInAt) rows.push({ key: 'update', kind: 'inline', content: <VisitUpdateCard bare requestId={id} waPaired={waPaired} canSend={can(user, 'messages.send')} autoSentAt={r.visit?.updateSentAt ? new Date(r.visit.updateSentAt).toISOString() : null} /> })
+    const kit = (['CONFIRMED', 'ASSIGNED', 'ACCEPTED'].includes(status) || r.visit?.kitSet) ? await kitRows(r) : []
+    if (kit.length) {
+      const must = kit.filter((k: any) => k.minQty > 0)
+      const ready = must.filter((k: any) => k.packedQty >= k.minQty).length
+      rows.push({
+        key: 'bag',
+        kind: 'fold',
+        icon: <Briefcase size={16} />,
+        title: 'Bag',
+        summary: must.length ? (ready === must.length ? 'Ready to go — all must-take items packed' : `${ready} of ${must.length} must-take items packed`) : `${kit.filter((k: any) => k.packedQty > 0).length} of ${kit.length} items packed`,
+        tone: !must.length || ready === must.length ? 'done' : 'todo',
+        open: ['ASSIGNED', 'ACCEPTED'].includes(status) && ready < must.length,
+        content: <KitCard bare requestId={id} rows={kit} canPack={actForTeam} locked={!['ASSIGNED', 'ACCEPTED'].includes(status)} />,
+      })
+    }
+    if (r.transport?.mode !== 'UNICO_CAR' && ((r.rides ?? []).length > 0 || ['ACCEPTED', 'EN_ROUTE', 'IN_PROGRESS', 'COMPLETED', 'CLOSED'].includes(status))) {
+      const rides = r.rides ?? []
+      const total = rides.reduce((a: number, x: any) => a + (x.amount ?? 0), 0)
+      rows.push({
+        key: 'rides',
+        kind: 'fold',
+        icon: <Bike size={16} />,
+        title: 'Rides & screenshots',
+        summary: rides.length ? `${rides.length} ride${rides.length === 1 ? '' : 's'}${total ? ` · ৳${total.toLocaleString('en-IN')}` : ''}` : 'None added — Uber, Pathao, CNG or rickshaw paid by staff',
+        tone: rides.length ? 'done' : 'idle',
+        content: <RidesCard bare requestId={id} rides={plain(rides)} team={[r.primaryStaff, ...(r.secondaryStaff ?? [])].filter(Boolean).map((p: any) => ({ id: String(p.id), name: p.name }))} me={user.id} canPickPayer={can(user, 'requests.manage')} />,
+      })
+    }
+    if (t.checkInAt && status !== 'CANCELLED') {
+      const used = r.visit?.consumables ?? []
+      rows.push({
+        key: 'consumables',
+        kind: 'fold',
+        icon: <PackageOpen size={16} />,
+        title: 'Consumables used',
+        summary: used.length ? used.slice(0, 3).map((c: any) => `${c.item} × ${c.qty}`).join(' · ') + (used.length > 3 ? ` · +${used.length - 3} more` : '') : done ? '—' : 'Nothing recorded yet',
+        tone: used.length ? 'done' : done ? 'idle' : 'todo',
+        open: status === 'IN_PROGRESS' && !used.length,
+        content: (
+          <>
+            <ConsumablesEditor
+              requestId={id}
+              catalog={plain(await Equipment.find({ type: 'CONSUMABLE' }).sort({ sortOrder: 1, name: 1 }).select('name unit imageId stock family variant brand').lean<any[]>())}
+              initial={used.filter((c: any) => c.itemId).map((c: any) => ({ itemId: String(c.itemId), qty: c.qty }))}
+              editable={perms.manage && !closed}
+              big={false}
+            />
+            {used.some((c: any) => !c.itemId) && <div className="mt-2 text-[12.5px] text-slate-500">Also noted: {used.filter((c: any) => !c.itemId).map((c: any) => `${c.item} × ${c.qty}`).join(' · ')}</div>}
+          </>
+        ),
+      })
+    }
+    if (t.checkOutAt && status !== 'CANCELLED') {
+      const items = await afterRows(r)
+      if (items.length) {
+        const reqOpen = items.filter((i: any) => i.mandatory && !i.done).length
+        const optOpen = items.filter((i: any) => !i.mandatory && !i.done).length
+        rows.push({
+          key: 'after',
+          kind: 'fold',
+          icon: <Building2 size={16} />,
+          title: 'After return to hospital',
+          summary: reqOpen ? `${reqOpen} required item${reqOpen === 1 ? '' : 's'} open` : `Required items done${optOpen ? ` · ${optOpen} optional open` : ''}`,
+          tone: reqOpen ? 'todo' : 'done',
+          open: reqOpen > 0,
+          content: (
+            <AfterReturnCard
+              bare
+              requestId={id}
+              items={items}
+              canTick={!closed && (perms.manage || [r.assignment?.primaryStaffId, ...(r.assignment?.secondaryStaffIds ?? [])].map(String).includes(user.id))}
+              canReopen={perms.manage && !closed}
+              hint={closed ? undefined : 'Required items must be ticked before the visit can be closed. Staff tick them on the app once back at the hospital.'}
+            />
+          ),
+        })
+      }
+    }
+    return rows
+  }
+
+  const R = plain(r)
+  const contactP = tab === 'messages' ? await Patient.findById(r.patientId).select('name email phone whatsapp').lean<any>() : null
+  return (
+    <AdminPage
+      title={
+        <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="truncate">{r.requestNo}</span>
+          {r.scheduledAt && (
+            <span className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full bg-navy px-3 text-[13px] font-bold text-white">
+              <CalendarDays size={14} /> {dayNum(r.scheduledAt)} · {time(r.scheduledAt)}
+            </span>
+          )}
+          <VisitCountdown size="lg" className="hidden xl:inline-flex" at={r.scheduledAt ? new Date(r.scheduledAt).toISOString() : null} checkInAt={t.checkInAt ? new Date(t.checkInAt).toISOString() : null} status={status} />
+          <VisitCountdown className="xl:hidden" at={r.scheduledAt ? new Date(r.scheduledAt).toISOString() : null} checkInAt={t.checkInAt ? new Date(t.checkInAt).toISOString() : null} status={status} />
+        </span>
+      }
+    >
+      {ACTIVE_VISIT.includes(status) && <AutoRefresh seconds={45} />}
+      <div className="flex flex-col gap-4">
+        {/* main content on the left; the Visit desk as a sticky sidebar on the right (stacked above on smaller screens) */}
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px] xl:items-start">
+          <aside className="flex min-w-0 flex-col gap-4 xl:sticky xl:top-4 xl:order-last xl:max-h-[calc(100dvh-6rem)] xl:overflow-y-auto xl:pb-20 hc-scroll">
+            {/* ① status & actions */}
+            <section className="overflow-hidden rounded-card bg-white shadow-card ring-1 ring-slate-200/60">
+              <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-gradient-to-r from-primary-50 to-white px-4 py-3">
+                <StatusChip status={status} />
+                <PriorityBadge priority={r.priority} />
+                {status === 'IN_PROGRESS' && t.checkInAt ? <LivePill from={new Date(t.checkInAt).toISOString()} planned={r.expectedDurationMin ?? 45} /> : sla0 && <SlaPill tone={sla0.tone} label={sla0.label} />}
+                {status === 'CANCELLED' && r.cancellation?.reason && <span className="text-[13px] font-semibold text-[#B91C1C]">{r.cancellation.reason}</span>}
+              </div>
+              <div className="p-3">
+                <ActionBar layout="panel" r={lite} perms={perms} slots={settings.general.slots} assign={assign} assignOpen={sp.assign === '1' && !!assign} reportHref={reportHref} />
+              </div>
+            </section>
+            {/* ② needs attention (shown only when there is something) */}
+            {status === 'ASSIGNED' && r.assignment?.timedOutAt && (
+              <TimeoutBanner
+                requestId={id}
+                requestNo={r.requestNo}
+                staffName={r.primaryStaff?.name ?? 'The staff member'}
+                since={new Date(r.assignment.timedOutAt).toISOString()}
+                windowMin={sla.acceptTimeoutMin}
+                canOverride={canOverride}
+                canAssign={perms.assign}
+              />
+            )}
+            <OverridePanel
+              requestId={id}
+              requestNo={r.requestNo}
+              status={status}
+              staffName={r.primaryStaff?.name ?? null}
+              canOverride={actForTeam}
+              canCompleteNow={canOverride}
+              external={!!r.assignment?.hasExternal}
+              canCar={canCar}
+              canTimes={canCar || perms.manage}
+              visitTime={visitAt ? hhmm(visitAt) : ''}
+              pickupAuto={!r.transport?.timesSetAt}
+              hasTeam={!!r.assignment?.primaryStaffId}
+              recentPickups={[...new Set(recentPickupDocs.map((d: any) => hhmm(new Date(d.transport.pickupAt))))].slice(0, 6)}
+              transport={{
+                needed: !!r.transport?.needed,
+                mode: r.transport?.mode ?? null,
+                vehicleId: r.transport?.vehicleId ? String(r.transport.vehicleId) : null,
+                driverId: r.transport?.driverId ? String(r.transport.driverId) : null,
+                // only times an admin chose — nothing automatic
+                pickup: r.transport?.timesSetAt && r.transport.pickupAt ? hhmm(new Date(r.transport.pickupAt)) : '',
+                ret: r.transport?.timesSetAt && r.transport.returnAt ? hhmm(new Date(r.transport.returnAt)) : '',
+              }}
+              cars={carList.map((c: any) => ({ id: String(c._id), name: c.name, plate: c.plate, driverId: c.driverId ? String(c.driverId) : undefined, status: c.status }))}
+              drivers={driverList.map((d: any) => ({ id: String(d._id), name: d.name, phone: d.phone }))}
+              openChecklist={(r.visit?.checklist ?? []).filter((c: any) => c.mandatory && !c.done).length}
+              carToggle={carToggle && !carOn ? carToggle : null}
+              team={[r.primaryStaff, ...(r.secondaryStaff ?? [])].filter(Boolean).map((t: any) => ({ id: String(t.id), name: t.name }))}
+              area={r.patientSnapshot?.area}
+              defaultAmount={(settings.transportDocs as any)?.pettyCash?.defaultAmount}
+              cashGiven={(() => {
+                const g = [...(r.pettyCash ?? [])].reverse().find((x: any) => x.voucherNo && x.status === 'APPROVED')
+                return g ? { amount: g.amount, mode: g.mode } : null
+              })()}
+            />
+            <VisitDesk
+              title={['COMPLETED', 'CLOSED', 'CANCELLED'].includes(status) ? 'Visit wrap-up' : 'Visit desk'}
+              sub={['CLOSED', 'CANCELLED'].includes(status) ? 'read only' : undefined}
+              rows={await deskRows()}
+            />
+          </aside>
+          <div className="flex min-w-0 flex-col gap-4">
+        <div className="text-[13px] text-slate-500">
+          Created {dayNum(created)} {time(created)} by {creator} ({String(r.source ?? 'phone').toLowerCase().replace('_', '-')}) · version {r.version ?? 0} · {r.patientSnapshot?.name} · {(r.services ?? []).map((s: any) => s.name).join(', ')}
+        </div>
         {tab === 'overview' && r.tracking?.phase && (
           <LiveTrackingCard
             requestId={id}
@@ -409,34 +519,6 @@ export default async function RequestDetailPage({ params, searchParams }: { para
             times={plain({ left: t.enRouteAt ?? null, arrived: t.checkInAt ?? null, out: t.checkOutAt ?? null, back: r.returnTrip?.reachedAt ?? null, backBy: r.returnTrip?.reachedBy ?? null, returnKm: r.returnTrip?.distanceKm ?? null })}
             canSetBack={perms.manage}
             noHospitalPin={settings.general.hospitalLocation?.lat == null}
-          />
-        )}
-        {tab === 'overview' && t.checkInAt && (
-          <VisitUpdateCard requestId={id} waPaired={waPaired} canSend={can(user, 'messages.send')} autoSentAt={r.visit?.updateSentAt ? new Date(r.visit.updateSentAt).toISOString() : null} />
-        )}
-        {tab === 'overview' && (['CONFIRMED', 'ASSIGNED', 'ACCEPTED'].includes(status) || r.visit?.kitSet) && (await kitRows(r)).length > 0 && (
-          <KitCard requestId={id} rows={await kitRows(r)} canPack={actForTeam} locked={!['ASSIGNED', 'ACCEPTED'].includes(status)} />
-        )}
-        {tab === 'overview' && t.checkInAt && status !== 'CANCELLED' && (
-          <section className="rounded-card bg-white p-4 shadow-card">
-            <h2 className="mb-2 text-base font-bold">Consumables used</h2>
-            <ConsumablesEditor
-              requestId={id}
-              catalog={plain(await Equipment.find({ type: 'CONSUMABLE' }).sort({ sortOrder: 1, name: 1 }).select('name unit imageId stock family variant brand').lean<any[]>())}
-              initial={(r.visit?.consumables ?? []).filter((c: any) => c.itemId).map((c: any) => ({ itemId: String(c.itemId), qty: c.qty }))}
-              editable={perms.manage}
-              big={false}
-            />
-            {(r.visit?.consumables ?? []).some((c: any) => !c.itemId) && <div className="mt-2 text-[12.5px] text-slate-500">Also noted: {(r.visit?.consumables ?? []).filter((c: any) => !c.itemId).map((c: any) => `${c.item} × ${c.qty}`).join(' · ')}</div>}
-          </section>
-        )}
-        {tab === 'overview' && t.checkOutAt && status !== 'CANCELLED' && (
-          <AfterReturnCard
-            requestId={id}
-            items={await afterRows(r)}
-            canTick={perms.manage || [r.assignment?.primaryStaffId, ...(r.assignment?.secondaryStaffIds ?? [])].map(String).includes(user.id)}
-            canReopen={perms.manage}
-            hint={status === 'CLOSED' ? undefined : 'Required items must be ticked before the visit can be closed. Staff tick them on the app once back at the hospital.'}
           />
         )}
         <Tabs items={tabItems} active={tab} />
@@ -454,7 +536,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
         )}
         {tab === 'timeline' && <TimelineTab r={R} people={people} sla={sla} />}
         {tab === 'assignment' && <AssignmentTab r={R} people={people} logs={plain(logs)} />}
-        {tab === 'visit' && <VisitTab r={R} people={people} photos={plain(photos)} signature={plain(signature)} prescriptions={plain(prescriptions)} labs={plain(labs)} canDecide={perms.decide} reportHref={reportHref} carToggle={carToggle ? <CarNeededButton {...carToggle} look="link" /> : undefined} />}
+        {tab === 'visit' && <VisitTab r={R} people={people} photos={plain(photos)} signature={plain(signature)} prescriptions={plain(prescriptions)} labs={plain(labs)} canDecide={perms.decide} reportHref={reportHref} carToggle={carToggle ? <CarNeededButton {...carToggle} look="link" /> : undefined} editRecords={perms.manage && ['IN_PROGRESS', 'COMPLETED'].includes(status)} />}
         {tab === 'messages' && (
           <MessagesTab
             msgs={plain(msgs)}
@@ -490,6 +572,8 @@ export default async function RequestDetailPage({ params, searchParams }: { para
         {tab === 'attachments' && <AttachmentsTab requestId={id} atts={plain(atts)} people={people} canUpload={perms.edit} me={{ id: user.id, admin: isCoordinator(user) }} />}
         {tab === 'audit' && <AuditTab rows={plain(audits)} />}
         {tab === 'notified' && <NotifiedTab steps={notifySteps} ch={typeof sp.ch === 'string' && ['WHATSAPP', 'EMAIL', 'INAPP'].includes(sp.ch) ? sp.ch : ''} base={base} />}
+          </div>
+        </div>
       </div>
     </AdminPage>
   )

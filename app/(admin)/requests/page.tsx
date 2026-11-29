@@ -59,7 +59,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
 
   return (
     <AdminPage title={`Requests board · ${openCount} open`} className="flex flex-col gap-5">
-      <AutoRefresh seconds={20} />
+      <AutoRefresh seconds={45} />
       <BoardFilters view={view} selects={selects} canCreate={can(user, 'requests.create')} rows={rows} />
       {view === 'table' ? (
         <RequestsTable rows={rows} canAssign={can(user, 'requests.assign')} canMessage={can(user, 'messages.send')} canDelete={can(user, 'requests.delete')} />

@@ -70,7 +70,7 @@ export default async function PatientProfile({ params, searchParams }: { params:
       .limit(30)
       .lean<any[]>(),
     LabResult.find({ patientId: id }).sort({ createdAt: -1 }).limit(40).lean<any[]>(),
-    CarePlan.find({ patientId: id }).sort({ createdAt: -1 }).lean<any[]>(),
+    CarePlan.find({ patientId: id, deletedAt: null }).sort({ createdAt: -1 }).lean<any[]>(),
     Zone.find({ isActive: true }).sort({ sortOrder: 1, name: 1 }).select('name').lean<any[]>(),
   ])
   const refUsers = await User.find({ _id: { $in: [...notes.map((n) => n.authorId), patient.consent?.by, ...labs.map((l) => l.by)].filter(Boolean) } })

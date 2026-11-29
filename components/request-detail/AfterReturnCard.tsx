@@ -11,7 +11,7 @@ export type AfterRow = { key: string; label: string; mandatory: boolean; withNot
 
 const hm = (iso?: string | null) => (iso ? new Date(iso).toLocaleTimeString('en-US', { timeZone: 'Asia/Dhaka', hour: 'numeric', minute: '2-digit' }) : '')
 
-export function AfterReturnCard({ requestId, items, canTick, canReopen, big = false, hint }: { requestId: string; items: AfterRow[]; canTick: boolean; canReopen: boolean; big?: boolean; hint?: string }) {
+export function AfterReturnCard({ requestId, items, canTick, canReopen, big = false, hint, bare = false }: { requestId: string; items: AfterRow[]; canTick: boolean; canReopen: boolean; big?: boolean; hint?: string; bare?: boolean }) {
   const router = useRouter()
   const toast = useToast()
   const [busy, setBusy] = useState<string | null>(null)
@@ -39,13 +39,15 @@ export function AfterReturnCard({ requestId, items, canTick, canReopen, big = fa
   }
 
   return (
-    <section className={cx('rounded-card bg-white shadow-card', big ? 'p-4' : 'p-4')}>
-      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-base font-bold">
-          <Building2 size={17} className="text-navy" /> After return to hospital
-        </h2>
-        <span className={cx('text-[12.5px] font-semibold', reqOpen ? 'text-[#B45309]' : 'text-[#15803D]')}>{reqOpen ? `${reqOpen} required item${reqOpen === 1 ? '' : 's'} open` : open.length ? 'Required items done' : 'All done'}</span>
-      </div>
+    <section className={cx(!bare && 'rounded-card bg-white p-4 shadow-card')}>
+      {!bare && (
+        <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-base font-bold">
+            <Building2 size={17} className="text-navy" /> After return to hospital
+          </h2>
+          <span className={cx('text-[12.5px] font-semibold', reqOpen ? 'text-[#B45309]' : 'text-[#15803D]')}>{reqOpen ? `${reqOpen} required item${reqOpen === 1 ? '' : 's'} open` : open.length ? 'Required items done' : 'All done'}</span>
+        </div>
+      )}
       {hint && <div className="mb-2 text-[12.5px] text-slate-500">{hint}</div>}
       <ul className="flex flex-col divide-y divide-slate-100">
         {items.map((i) => (

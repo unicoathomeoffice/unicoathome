@@ -16,7 +16,7 @@ import { dayNum, phone as fmtPhone, relDay, time, clock } from '@/lib/format'
 export const metadata = { title: 'Patients · Unico HomeCare' }
 
 const PAGE = 25
-const COLS = 'minmax(200px,1.4fr) 136px 124px 124px minmax(150px,1.1fr) 64px minmax(110px,1fr) 200px'
+const COLS = 'minmax(200px,1.4fr) 136px 124px 132px minmax(150px,1.1fr) 64px minmax(110px,1fr) 200px'
 const VIEWS: [string, string][] = [
   ['', 'All patients'],
   ['active', 'Active now'],
@@ -28,11 +28,18 @@ const VIEWS: [string, string][] = [
 
 type SP = Promise<Record<string, string | undefined>>
 
+/** Two lines (day, then time) so a long day like "Sat 21 Nov" never runs into the next column. */
 function nextVisit(c: BoardRow['current']) {
   if (!c) return <span className="text-slate-400">No requests yet</span>
-  if (c.scheduledAt) return `${relDay(c.scheduledAt)} ${time(c.scheduledAt)}`
-  if (c.preferredDate) return `${relDay(c.preferredDate)}${c.slot ? ` ${clock(c.slot)}` : ''}`
-  return `Requested ${relDay(c.requestedAt) === 'Today' ? '' : dayNum(c.requestedAt) + ' '}${time(c.requestedAt)}`
+  const two = (d: string, t?: string) => (
+    <span className="block min-w-0">
+      <span className="block truncate text-slate-800">{d}</span>
+      {t && <span className="block truncate text-[11.5px] text-slate-500">{t}</span>}
+    </span>
+  )
+  if (c.scheduledAt) return two(relDay(c.scheduledAt), time(c.scheduledAt))
+  if (c.preferredDate) return two(relDay(c.preferredDate), c.slot ? clock(c.slot) : undefined)
+  return two('Requested', `${relDay(c.requestedAt) === 'Today' ? '' : dayNum(c.requestedAt) + ' '}${time(c.requestedAt)}`)
 }
 
 export default async function PatientsPage({ searchParams }: { searchParams: SP }) {
@@ -133,7 +140,7 @@ export default async function PatientsPage({ searchParams }: { searchParams: SP 
               ) : (
                 <span className="text-slate-400">—</span>
               )}
-              <span className="whitespace-nowrap">{nextVisit(c)}</span>
+              {nextVisit(c)}
               {r.last ? (
                 <Link href={`/requests/${r.last.requestId}`} className="min-w-0" title={`${r.last.requestNo} · ${r.last.service}`}>
                   <span className="block truncate text-slate-800">{r.last.service || 'Visit'}</span>

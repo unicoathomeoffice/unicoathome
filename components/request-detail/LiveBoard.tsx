@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { ChevronRight, Clock3 } from 'lucide-react'
-import { api } from '@/components/client'
+import { api, Toggle, useIdle } from '@/components/client'
 import { LiveBoardMap } from '@/components/client/LiveMap'
 import { cx } from '@/lib/format'
 
@@ -27,22 +27,34 @@ export function LiveBoard({ initial }: { initial: Item[] }) {
   const [items, setItems] = useState(initial)
   const [focus, setFocus] = useState<string | null>(null)
   const [now, setNow] = useState(() => Date.now())
+  // live updates are off by default (saves server CPU): switch them on while watching a trip
+  const [liveOn, setLiveOn] = useState(false)
+  const idle = useIdle()
   useEffect(() => {
-    const id = setInterval(async () => {
+    if (!liveOn || idle) return
+    const load = async () => {
       if (document.visibilityState !== 'visible') return
       try {
         setItems((await api<{ items: Item[] }>('/tracking/live')).items)
         setNow(Date.now())
       } catch {}
-    }, 5_000)
+    }
+    void load()
+    const id = setInterval(load, 15_000)
     return () => clearInterval(id)
-  }, [])
+  }, [liveOn, idle])
   const ago = (iso: string | null) => (iso ? Math.max(0, Math.round((now - new Date(iso).getTime()) / 60000)) : null)
   const out = items.filter((i) => i.phase === 'OUT')
   const back = items.filter((i) => i.phase === 'RETURN')
   return (
     <div className="grid gap-4 xl:grid-cols-[360px_1fr]">
       <div className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-3 rounded-card bg-white px-3.5 py-2.5 shadow-card">
+          <span className="text-[13px]">
+            <b>Live updates</b> <span className="text-slate-500">{liveOn ? (idle ? '· paused while nobody is looking' : '· every 15 s') : '· off — showing when the page opened'}</span>
+          </span>
+          <Toggle on={liveOn} onChange={setLiveOn} label="Live updates" />
+        </div>
         {[
           { title: `On the way to patients · ${out.length}`, rows: out },
           { title: `Returning to hospital · ${back.length}`, rows: back },

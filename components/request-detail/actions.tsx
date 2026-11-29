@@ -110,6 +110,7 @@ export function ActionBar({
   assign,
   assignOpen,
   reportHref,
+  layout = 'row',
 }: {
   r: ReqLite
   perms: Perms
@@ -117,7 +118,13 @@ export function ActionBar({
   assign: Omit<AssignProps, 'open' | 'onClose'> | null
   assignOpen: boolean
   reportHref: string | null
+  /** 'panel': the request page sidebar — main step full width on top, the rest in a tidy 2-column grid */
+  layout?: 'row' | 'panel'
 }) {
+  const panel = layout === 'panel'
+  // in the sidebar: the main step spans both columns; long labels too; Delete is a quiet link at the bottom
+  const wide = panel ? 'col-span-2 !justify-center h-11 text-[14px]' : ''
+  const span2 = panel ? 'col-span-2' : ''
   const router = useRouter()
   const pathname = usePathname()
   const sp = useSearchParams()
@@ -136,35 +143,35 @@ export function ActionBar({
   }
   return (
     <>
-      <div className="flex flex-wrap justify-end gap-2">
+      <div className={panel ? 'grid grid-cols-2 gap-2 [&>*]:h-10 [&>*]:w-full [&>*]:min-w-0 [&>*]:justify-start [&>*]:overflow-hidden [&>*]:px-3 [&>*]:text-[13px]' : 'flex flex-wrap justify-end gap-2'}>
         {perms.manage && a.verify && (
-          <ActionButton path={`/requests/${r.id}/verify`} kind="o" className="h-9" success="Request verified">
+          <ActionButton path={`/requests/${r.id}/verify`} kind="o" className={cx('h-9', wide)} success="Request verified">
             <ShieldCheck size={16} /> Verify
           </ActionButton>
         )}
         {perms.manage && a.confirm && (
-          <button className={iconBtn('p')} onClick={() => setDlg('confirm')}>
+          <button className={cx(iconBtn('p'), wide)} onClick={() => setDlg('confirm')}>
             <CheckCircle2 size={16} /> Confirm
           </button>
         )}
         {perms.assign && a.assign && assign && (
-          <button className={iconBtn('p')} onClick={() => setAssigning(true)}>
+          <button className={cx(iconBtn('p'), wide)} onClick={() => setAssigning(true)}>
             <UserPlus size={16} /> Assign
           </button>
         )}
         {(perms.manage || perms.invoice) && a.close && (
-          <button className={iconBtn(perms.manage ? 'g' : 'o')} onClick={() => setDlg('close')}>
+          <button className={cx(iconBtn(perms.manage ? 'g' : 'o'), wide)} onClick={() => setDlg('close')}>
             <CheckCircle2 size={16} /> {perms.manage ? 'Close visit' : 'Invoice'}
           </button>
         )}
         {perms.send && (
           <button className={iconBtn()} onClick={() => setDlg('email')}>
-            <Mail size={16} /> Send email
+            <Mail size={16} /> {panel ? 'Email' : 'Send email'}
           </button>
         )}
         {perms.send && (
           <button className={iconBtn()} onClick={() => setDlg('whatsapp')}>
-            <MessageCircle size={16} /> Send WhatsApp
+            <MessageCircle size={16} /> {panel ? 'WhatsApp' : 'Send WhatsApp'}
           </button>
         )}
         {reportHref && (
@@ -189,17 +196,17 @@ export function ActionBar({
         )}
         {perms.manage && r.revert && (
           <button className={cx(iconBtn(), 'text-[#B45309] hover:bg-[#FFFBEB]')} onClick={() => setDlg('undo')} title={`Clicked "${r.revert.step}" by mistake? Undo it — the request goes back to ${r.revert.toWord}`}>
-            <Undo2 size={16} /> Undo “{r.revert.step}”
+            <Undo2 size={16} className="flex-none" /> <span className="truncate">Undo “{r.revert.step}”</span>
           </button>
         )}
         {r.schedule ? (
-          <a href={`/schedules/${r.schedule.id}`} className={cx(iconBtn(), 'border-[#BAE6FD] bg-[#F0F9FF] text-[#0369A1]')} title="This visit is part of a repeating schedule">
-            <CalendarClock size={16} /> Schedule · {r.schedule.rule}
+          <a href={`/schedules/${r.schedule.id}`} className={cx(iconBtn(), 'border-[#BAE6FD] bg-[#F0F9FF] text-[#0369A1]', span2)} title="This visit is part of a repeating schedule">
+            <CalendarClock size={16} className="flex-none" /> <span className="truncate">Schedule · {r.schedule.rule}</span>
           </a>
         ) : (
           perms.manage &&
           !['CANCELLED'].includes(r.status) && (
-            <button className={iconBtn()} onClick={() => setDlg('repeat')} title="Make this the first visit of a repeating schedule">
+            <button className={cx(iconBtn(), span2)} onClick={() => setDlg('repeat')} title="Make this the first visit of a repeating schedule">
               <CalendarClock size={16} /> Repeat on a schedule
             </button>
           )
@@ -222,7 +229,7 @@ export function ActionBar({
           </a>
         )}
         {perms.delete && !['EN_ROUTE', 'IN_PROGRESS'].includes(r.status) && (
-          <button className={cx(iconBtn(), 'text-[#DC2626] hover:bg-[#FEF2F2]')} onClick={() => setDlg('delete')} title="Delete this request">
+          <button className={cx(iconBtn(), 'text-[#DC2626] hover:bg-[#FEF2F2]', panel && 'col-span-2 !h-8 !justify-center border-transparent bg-transparent text-[12.5px]')} onClick={() => setDlg('delete')} title="Delete this request">
             <Trash2 size={16} /> Delete
           </button>
         )}

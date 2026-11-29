@@ -84,7 +84,7 @@ export default async function VisitDetail({ params, searchParams }: { params: Pr
       }
     >
       <Col>
-      <AutoRefresh seconds={30} />
+      <AutoRefresh seconds={60} />
       {inProgress && t.checkInAt && (
         <TimerWidget checkInAt={t.checkInAt} scheduledAt={r.scheduledAt} plannedMin={r.expectedDurationMin ?? 45} lateMin={v.lateMin} overtimePct={settings.sla.overtimePct} lateAfter={settings.sla.lateAfterMin} serverNow={Date.now()} />
       )}

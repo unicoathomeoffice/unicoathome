@@ -9,7 +9,7 @@ import { cx } from '@/lib/format'
 
 type Preview = { text: string; patientText: string; sentAt: string | null }
 
-export function VisitUpdateCard({ requestId, waPaired, canSend, autoSentAt }: { requestId: string; waPaired: boolean; canSend: boolean; autoSentAt: string | null }) {
+export function VisitUpdateCard({ requestId, waPaired, canSend, autoSentAt, bare = false }: { requestId: string; waPaired: boolean; canSend: boolean; autoSentAt: string | null; bare?: boolean }) {
   const toast = useToast()
   const [open, setOpen] = useState(false)
   const [p, setP] = useState<Preview | null>(null)
@@ -55,7 +55,7 @@ export function VisitUpdateCard({ requestId, waPaired, canSend, autoSentAt }: { 
     </label>
   )
   return (
-    <section className="rounded-card bg-white px-4 py-3 shadow-card">
+    <section className={bare ? 'py-1' : 'rounded-card bg-white px-4 py-3 shadow-card'}>
       <button
         type="button"
         onClick={() => {
@@ -64,7 +64,7 @@ export function VisitUpdateCard({ requestId, waPaired, canSend, autoSentAt }: { 
         }}
         className="flex w-full items-center gap-2 text-left"
       >
-        <span className="text-base font-bold">Visit update</span>
+        <span className={bare ? 'text-[13px] font-semibold' : 'text-base font-bold'}>Visit update</span>
         <span className="text-[12.5px] text-slate-500">{autoSentAt ? `· sent automatically ${new Date(autoSentAt).toLocaleTimeString('en-US', { timeZone: 'Asia/Dhaka', hour: 'numeric', minute: '2-digit' })}` : '· short summary for WhatsApp'}</span>
         <ChevronDown size={18} className={cx('ml-auto text-slate-400 transition-transform', open && 'rotate-180')} />
       </button>

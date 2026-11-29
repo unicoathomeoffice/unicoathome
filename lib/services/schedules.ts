@@ -33,7 +33,7 @@ export const ScheduleInput = z.object({ fromRequestId: z.string().refine(isOid, 
 /** "repeat" on POST /requests: the same as a schedule, made from the request in the same call (web + app) */
 export const RepeatInput = ScheduleInput.omit({ fromRequestId: true })
 export const ScheduleEdit = z.object({ pattern: Pattern.optional(), end: End.optional(), time: hhmm.optional(), title: z.string().trim().max(80).optional() })
-export const ScheduleAction = z.object({ action: z.enum(['pause', 'resume', 'stop', 'skip']), date: ymd.optional(), reason: z.string().trim().max(160).optional() })
+export const ScheduleAction = z.object({ action: z.enum(['pause', 'resume', 'stop', 'skip', 'delete']), date: ymd.optional(), reason: z.string().trim().max(160).optional() })
 
 const hm = (d?: Date | string | null) => (d ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Dhaka', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(d)) : null)
 const ruleOf = (plan: any) => ({ start: isoDay(plan.startDate), pattern: plan.pattern as SchedPattern, end: plan.end as SchedEnd, skip: plan.skipDates ?? [] })
@@ -101,7 +101,7 @@ async function makeVisit(plan: any, date: string, actor: SessionUser, meta: Meta
 /** Create the visits the schedule still needs in the next 14 days. Safe to call often (one run per plan at a time). */
 export async function generate(planId: unknown, meta: Meta = {}) {
   const claim = await CarePlan.findOneAndUpdate(
-    { _id: planId, status: 'ACTIVE', 'pattern.kind': { $exists: true }, $or: [{ rollingAt: null }, { rollingAt: { $lt: new Date(Date.now() - 5 * 60_000) } }] },
+    { _id: planId, status: 'ACTIVE', deletedAt: null, 'pattern.kind': { $exists: true }, $or: [{ rollingAt: null }, { rollingAt: { $lt: new Date(Date.now() - 5 * 60_000) } }] },
     { $set: { rollingAt: new Date() } },
     { new: true },
   )
@@ -149,7 +149,7 @@ export async function rollSchedules() {
     if (exists) return 0
     await Setting.create({ key: 'schedules:rollAt', value: new Date().toISOString() }).catch(() => null)
   }
-  const plans = await CarePlan.find({ status: 'ACTIVE', 'pattern.kind': { $exists: true } }).select('_id').lean<any[]>()
+  const plans = await CarePlan.find({ status: 'ACTIVE', deletedAt: null, 'pattern.kind': { $exists: true } }).select('_id').lean<any[]>()
   let made = 0
   for (const p of plans) made += await generate(p._id).catch(() => 0)
   return made
@@ -228,15 +228,22 @@ async function cancelFuture(plan: any, reason: string, user: SessionUser, meta: 
   return n
 }
 
-/** Pause · resume · stop · skip one date. Pausing / stopping cancels the visits not started yet. */
+/** Pause · resume · stop · skip one date · delete. Pausing / stopping / deleting cancels the visits not started yet;
+ *  done visits are always kept. Delete is soft (hidden everywhere, kept for history and the audit). */
 export async function scheduleAction(id: string, input: z.infer<typeof ScheduleAction>, user: SessionUser, meta: Meta = {}) {
   if (!canRun(user)) throw forbidden()
   if (!isOid(id)) throw notFound('Schedule')
   const plan = await CarePlan.findById(id)
-  if (!plan) throw notFound('Schedule')
+  if (!plan || plan.deletedAt) throw notFound('Schedule')
   let cancelled = 0
   let made = 0
-  if (input.action === 'skip') {
+  if (input.action === 'delete') {
+    if (plan.status !== 'ENDED') cancelled = await cancelFuture(plan, input.reason || 'Schedule deleted', user, meta)
+    plan.status = 'ENDED'
+    plan.deletedAt = new Date()
+    plan.deletedBy = user.id
+    await plan.save()
+  } else if (input.action === 'skip') {
     if (!input.date) throw bad('Which date?')
     plan.skipDates = [...new Set([...(plan.skipDates ?? []), input.date])]
     await plan.save()
@@ -261,7 +268,7 @@ export async function editSchedule(id: string, input: z.infer<typeof ScheduleEdi
   if (!canRun(user)) throw forbidden()
   if (!isOid(id)) throw notFound('Schedule')
   const plan = await CarePlan.findById(id)
-  if (!plan) throw notFound('Schedule')
+  if (!plan || plan.deletedAt) throw notFound('Schedule')
   const before = { pattern: plan.pattern, end: plan.end, time: plan.time, title: plan.title }
   if (input.pattern) plan.pattern = input.pattern
   if (input.end) plan.end = input.end
@@ -278,7 +285,7 @@ export async function editSchedule(id: string, input: z.infer<typeof ScheduleEdi
 /** The Schedules page: every repeating schedule with its next visit, progress and team. */
 export async function listSchedules(user: SessionUser) {
   if (!can(user, 'requests.readAll') && !canRun(user)) throw forbidden()
-  const plans = await CarePlan.find({ 'pattern.kind': { $exists: true } }).sort({ status: 1, updatedAt: -1 }).limit(200).lean<any[]>()
+  const plans = await CarePlan.find({ 'pattern.kind': { $exists: true }, deletedAt: null }).sort({ status: 1, updatedAt: -1 }).limit(200).lean<any[]>()
   const [patients, reqs, staff] = await Promise.all([
     Patient.find({ _id: { $in: plans.map((p) => p.patientId) } }).select('name ageYears gender address.area').lean<any[]>(),
     HomecareRequest.find({ carePlanId: { $in: plans.map((p) => p._id) }, deletedAt: null }).select('carePlanId status scheduledAt').lean<any[]>(),
@@ -312,7 +319,7 @@ export async function scheduleDetail(id: string, user: SessionUser) {
   if (!can(user, 'requests.readAll') && !canRun(user)) throw forbidden()
   if (!isOid(id)) throw notFound('Schedule')
   const p = await CarePlan.findById(id).lean<any>()
-  if (!p || !p.pattern?.kind) throw notFound('Schedule')
+  if (!p || !p.pattern?.kind || p.deletedAt) throw notFound('Schedule')
   const [patient, visits, team] = await Promise.all([
     Patient.findById(p.patientId).select('name ageYears gender phone address.area').lean<any>(),
     HomecareRequest.find({ carePlanId: p._id, deletedAt: null }).select('requestNo status scheduledAt assignment.primaryStaffId').sort({ scheduledAt: 1 }).lean<any[]>(),

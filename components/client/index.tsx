@@ -291,12 +291,133 @@ export function Countdown({ to, className, overdueClassName }: { to: string | Da
   return <span className={className}>{h ? `${h}h ${Math.floor((sec % 3600) / 60)}m` : mmss(sec)}</span>
 }
 
-/** Re-fetches server components every `seconds` (boards poll 15–30 s per the plan). */
-export function AutoRefresh({ seconds = 20 }: { seconds?: number }) {
+/** "2d 18:27:45" / "18:27:45" from seconds. */
+export function fmtCountdown(sec: number) {
+  const s = Math.max(0, Math.floor(sec))
+  const d = Math.floor(s / 86400)
+  const hms = [Math.floor((s % 86400) / 3600), Math.floor((s % 3600) / 60), s % 60].map((n) => String(n).padStart(2, '0')).join(':')
+  return d ? `${d}d ${hms}` : hms
+}
+
+/**
+ * Live countdown to a visit, ticking every second in the browser (no server calls):
+ * "Starts in 2d 18:27:45" (blue; amber within 2 h) → red "Late 00:12:30" until check-in → green "In progress 00:35:10".
+ * Finished / cancelled visits show nothing.
+ */
+export function VisitCountdown({ at, checkInAt, status, size = 'md', className }: { at: string | null; checkInAt?: string | null; status: string; size?: 'sm' | 'md' | 'lg' | 'card'; className?: string }) {
+  const now = useNow()
+  if (!at || ['COMPLETED', 'CLOSED', 'CANCELLED'].includes(status)) return null
+  if (size === 'lg' || size === 'card') return <CountdownTiles at={at} checkInAt={checkInAt} status={status} now={now} big={size === 'lg'} className={className} />
+  const base = cx('inline-flex items-center gap-1.5 whitespace-nowrap rounded-full font-bold tabular-nums', size === 'sm' ? 'h-[22px] px-2 text-[11px]' : 'h-8 px-3 text-[13px]', className)
+  if (now == null)
+    return (
+      <span className={cx(base, 'bg-slate-100 text-slate-500')} suppressHydrationWarning>
+        ⏱ --:--:--
+      </span>
+    )
+  if (checkInAt || status === 'IN_PROGRESS') {
+    const from = new Date(checkInAt ?? at).getTime()
+    return <span className={cx(base, 'bg-[#DCFCE7] text-[#15803D]')}>● In progress {fmtCountdown((now - from) / 1000)}</span>
+  }
+  const sec = (new Date(at).getTime() - now) / 1000
+  if (sec < 0) return <span className={cx(base, 'bg-[#FEE2E2] text-[#B91C1C]')}>⏱ Late {fmtCountdown(-sec)}</span>
+  const soon = sec < 2 * 3600
+  return <span className={cx(base, soon ? 'bg-[#FEF3C7] text-[#B45309]' : 'bg-primary-50 text-primary-700')}>⏱ {size === 'sm' ? '' : 'Starts in '}{fmtCountdown(sec)}</span>
+}
+
+/** One digit tile that slides in whenever its value changes (keyed by the value). */
+function Tile({ v, label, big, tone }: { v: string; label: string; big: boolean; tone: string }) {
+  return (
+    <span className="flex flex-col items-center">
+      <span className={cx('relative overflow-hidden rounded-lg bg-white/90 font-extrabold tabular-nums shadow-[0_1px_2px_rgba(15,23,42,.08)] ring-1 ring-black/5', big ? 'min-w-[38px] px-1.5 py-0.5 text-[22px] leading-7' : 'min-w-[30px] px-1 text-[16px] leading-6', tone)}>
+        <span key={v} className="hc-tick block text-center">
+          {v}
+        </span>
+      </span>
+      {big && <span className="mt-0.5 text-[9px] font-bold uppercase tracking-[.08em] opacity-70">{label}</span>}
+    </span>
+  )
+}
+
+/** Large countdown with digit tiles — the request page top bar (`big`) and the board cards. */
+function CountdownTiles({ at, checkInAt, status, now, big, className }: { at: string; checkInAt?: string | null; status: string; now: number | null; big: boolean; className?: string }) {
+  const started = !!checkInAt || status === 'IN_PROGRESS'
+  const sec = now == null ? null : started ? (now - new Date(checkInAt ?? at).getTime()) / 1000 : (new Date(at).getTime() - now) / 1000
+  const late = !started && sec != null && sec < 0
+  const s = sec == null ? 0 : Math.floor(Math.abs(sec))
+  const d = Math.floor(s / 86400)
+  const parts = [Math.floor((s % 86400) / 3600), Math.floor((s % 3600) / 60), s % 60].map((n) => (sec == null ? '--' : String(n).padStart(2, '0')))
+  const urgent = !started && sec != null && (late || sec < 15 * 60)
+  const theme = started
+    ? { wrap: 'bg-[#DCFCE7] text-[#15803D] ring-[#86EFAC]', tile: 'text-[#166534]', label: 'In progress' }
+    : late
+      ? { wrap: 'bg-[#FEE2E2] text-[#B91C1C] ring-[#FCA5A5]', tile: 'text-[#991B1B]', label: 'Late by' }
+      : sec != null && sec < 2 * 3600
+        ? { wrap: 'bg-[#FEF3C7] text-[#B45309] ring-[#FCD34D]', tile: 'text-[#92400E]', label: 'Starts in' }
+        : { wrap: 'bg-primary-50 text-primary-700 ring-primary/25', tile: 'text-navy', label: 'Starts in' }
+  const colon = <span className={cx('hc-blink font-extrabold', big ? 'pb-3 text-[20px]' : 'text-[15px]')}>:</span>
+  return (
+    <span
+      className={cx('relative inline-flex items-center gap-2 rounded-xl ring-1', big ? 'px-3 py-1' : 'w-full justify-between px-2.5 py-1.5', theme.wrap, urgent && 'hc-pulse', className)}
+      suppressHydrationWarning
+    >
+      <span className={cx('font-bold uppercase tracking-[.06em]', big ? 'text-[11px]' : 'text-[10.5px]')}>⏱ {theme.label}</span>
+      <span className="flex items-start gap-1">
+        {(d > 0 || big) && <Tile v={sec == null ? '-' : String(d)} label="days" big={big} tone={theme.tile} />}
+        {(d > 0 || big) && <span className={cx('font-bold', big ? 'pt-1 text-[13px]' : 'text-[12px] leading-6')}>d</span>}
+        <Tile v={parts[0]} label="hrs" big={big} tone={theme.tile} />
+        {colon}
+        <Tile v={parts[1]} label="min" big={big} tone={theme.tile} />
+        {colon}
+        <Tile v={parts[2]} label="sec" big={big} tone={theme.tile} />
+      </span>
+    </span>
+  )
+}
+
+/**
+ * True once nobody has moved the mouse, typed, scrolled or touched the page for `ms` (default 5 min). A screen left
+ * open on a desk then stops asking the server for updates (saves Vercel CPU); `onBack` runs when someone returns.
+ */
+export function useIdle(ms = 5 * 60_000, onBack?: () => void) {
+  const [idle, setIdle] = useState(false)
+  const idleRef = useRef(false)
+  const back = useRef(onBack)
+  back.current = onBack
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout>
+    const arm = () => {
+      clearTimeout(t)
+      if (idleRef.current) {
+        idleRef.current = false
+        setIdle(false)
+        back.current?.()
+      }
+      t = setTimeout(() => {
+        idleRef.current = true
+        setIdle(true)
+      }, ms)
+    }
+    const evs = ['mousemove', 'keydown', 'scroll', 'touchstart', 'pointerdown'] as const
+    evs.forEach((e) => window.addEventListener(e, arm, { passive: true }))
+    arm()
+    return () => {
+      clearTimeout(t)
+      evs.forEach((e) => window.removeEventListener(e, arm))
+    }
+  }, [ms])
+  return idle
+}
+
+/** Re-fetches server components every `seconds` while the tab is visible and someone is using it (stops after
+ *  5 idle minutes, refreshes once as soon as they are back). */
+export function AutoRefresh({ seconds = 45 }: { seconds?: number }) {
   const router = useRouter()
+  const idleRef = useRef(false)
+  idleRef.current = useIdle(5 * 60_000, () => router.refresh())
   useEffect(() => {
     const t = setInterval(() => {
-      if (document.visibilityState === 'visible') router.refresh()
+      if (document.visibilityState === 'visible' && !idleRef.current) router.refresh()
     }, seconds * 1000)
     return () => clearInterval(t)
   }, [router, seconds])

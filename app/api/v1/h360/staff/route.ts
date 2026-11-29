@@ -1,17 +1,21 @@
-import { route } from '@/lib/api'
+import { forbidden, route } from '@/lib/api'
+import { can } from '@/lib/constants'
 import { User } from '@/lib/models'
 import { H360Error } from '@/lib/h360'
 import { background } from '@/lib/messaging'
-import { directoryStale, searchDirectory, searchHisEmployees, syncHisDirectory, type HisEmployee } from '@/lib/h360-staff'
+import { directoryStale, roleFromDesignation, searchDirectory, searchHisEmployees, syncHisDirectory, type HisEmployee } from '@/lib/h360-staff'
 
 export const maxDuration = 30
 
 /**
  * GET /api/v1/h360/staff?q= — hospital employees by name, designation, employee ID or phone, flagged when already in
  * HomeCare. Live HIS results first (name / ID / phone), then the local copy of the HIS list (finds designations too).
+ * `doctors=1` (New request → Referring doctor): doctors first — any staff member who can make a request may look.
  */
 export const GET = route(
-  async ({ req }) => {
+  async ({ req, user }) => {
+    const doctors = req.nextUrl.searchParams.get('doctors') === '1'
+    if (!can(user, 'requests.assign') && !(doctors && can(user, 'requests.create'))) throw forbidden()
     const q = (req.nextUrl.searchParams.get('q') ?? '').trim()
     if (q.length < 2) return { items: [] }
     let live: HisEmployee[] = []
@@ -25,7 +29,12 @@ export const GET = route(
     const local = await searchDirectory(q, 20)
     if (!offline && (await directoryStale())) background(() => syncHisDirectory()) // refresh the copy for next time
     const seen = new Set<string>()
-    const items = [...live, ...local].filter((e) => !seen.has(e.employeeId) && !!seen.add(e.employeeId)).slice(0, 20)
+    let items = [...live, ...local].filter((e) => !seen.has(e.employeeId) && !!seen.add(e.employeeId)).slice(0, 20)
+    if (doctors) {
+      const isDoc = (e: HisEmployee) => (roleFromDesignation(e.designation) === 'DOCTOR' ? 0 : 1)
+      items = [...items].sort((a, b) => isDoc(a) - isDoc(b))
+      return { items: items.map((e) => ({ employeeId: e.employeeId, name: e.name, designation: e.designation, department: e.department, doctor: isDoc(e) === 0 })), ...(offline && !items.length ? { offline: true, ...offline } : {}) }
+    }
     const known = items.length ? await User.find({ employeeId: { $in: items.map((e) => e.employeeId) }, deletedAt: null }).select('employeeId status external platformAccess').lean<any[]>() : []
     return {
       items: items.map((e) => {
@@ -35,5 +44,4 @@ export const GET = route(
       ...(offline && !items.length ? { offline: true, ...offline } : {}),
     }
   },
-  { perm: 'requests.assign' },
 )

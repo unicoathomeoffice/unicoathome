@@ -101,6 +101,7 @@ export default async function SchedulePage({ params }: { params: Promise<{ id: s
           pattern={s.pattern}
           end={s.end}
           time={s.time}
+          name={`${s.patient?.name ?? 'Patient'} · ${s.rule ?? ''}`}
           dates={[...new Set([...coming.filter((v) => v.at && v.status !== 'CANCELLED').map((v) => isoDay(v.at!)), ...s.upcoming])].sort()}
         />
       </div>

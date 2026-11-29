@@ -125,14 +125,16 @@ export default async function ReportsPage({ searchParams }: { searchParams: SP }
         </div>
 
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_394px]">
-          <Card className="break-inside-avoid">
+          <Card className="min-w-0 break-inside-avoid">
             <CardHeader title={`Staff report · ${rangeText}`} right={<span className="text-[12px] text-slate-500">Ratings from patient feedback link</span>} />
-            <StaffTable rows={r.staff} />
+            <div className="hc-scroll overflow-x-auto">
+              <StaffTable rows={r.staff} />
+            </div>
           </Card>
           <div className="flex flex-col gap-4">
             <Card className="break-inside-avoid">
               <CardHeader title={r.volume.length > 45 ? 'Requests per week' : 'Requests per day'} right={<span className="text-[12px] text-slate-500">{t.n} total</span>} className="mb-3" />
-              {t.n ? <Bars values={vol.map((v) => v.n)} labels={vol.map((v) => v.label)} height={120} /> : <Empty title="No requests in this range" />}
+              {t.n ? <Bars values={vol.map((v) => v.n)} labels={vol.map((v) => v.label)} height={170} highlightLast={false} unit=" requests" /> : <Empty title="No requests in this range" />}
             </Card>
             <Card className="break-inside-avoid">
               <CardHeader title="SLA attainment" className="mb-3" />

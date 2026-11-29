@@ -68,7 +68,7 @@ export async function patientModule(session: PatientSession) {
   const [labs, files, plans, profile] = await Promise.all([
     LabResult.find({ $or: [{ patientId: { $in: ids } }, { requestId: { $in: reqIds } }], status: 'RESULTED' }).sort({ resultedAt: -1 }).limit(200).lean<any[]>(),
     Attachment.find({ deletedAt: null, kind: { $in: PATIENT_FILE_KINDS }, $or: [{ requestId: { $in: reqIds } }, { ownerType: 'PATIENT', ownerId: { $in: ids } }] }).select('kind filename caption at requestId').sort({ at: -1 }).limit(300).lean<any[]>(),
-    CarePlan.find({ patientId: { $in: ids }, 'pattern.kind': { $exists: true } }).sort({ status: 1, updatedAt: -1 }).lean<any[]>(),
+    CarePlan.find({ patientId: { $in: ids }, 'pattern.kind': { $exists: true }, deletedAt: null }).sort({ status: 1, updatedAt: -1 }).lean<any[]>(),
     Patient.findById(session.id).select('uhid category company ageYears gender address').lean<any>(),
   ])
   const byId = new Map(rows.map((r) => [String(r._id), r]))

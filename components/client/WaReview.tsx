@@ -305,7 +305,7 @@ export function WaReviewProvider({ overlay = false }: { overlay?: boolean } = {}
         </button>
       )}
       {open && (
-        <aside className={cx('fixed inset-0 z-[75] flex flex-col bg-[#EFEAE2] shadow-drawer sm:left-auto sm:w-[420px]', !overlay && 'lg:static lg:z-auto lg:h-dvh lg:w-[400px] lg:flex-none lg:border-l lg:border-slate-200 lg:shadow-none')} aria-label="WhatsApp waiting for approval">
+        <aside className="fixed inset-0 z-[75] flex flex-col overflow-hidden bg-[#EFEAE2] shadow-drawer sm:inset-y-3 sm:left-auto sm:right-3 sm:w-[420px] sm:rounded-2xl sm:shadow-[0_24px_60px_rgba(15,23,42,.28)] sm:ring-1 sm:ring-black/10" aria-label="WhatsApp waiting for approval">
           {/* header */}
           <div className="flex items-center gap-2.5 bg-[#008069] px-3.5 py-3 text-white">
             <span className="flex size-10 flex-none items-center justify-center rounded-full bg-white/15">

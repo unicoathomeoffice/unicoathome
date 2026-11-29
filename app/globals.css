@@ -83,6 +83,33 @@ textarea.hc-input {
   }
 }
 
+/* every page: thin, rounded scrollbars (light slate, darker on hover) instead of the thick grey Windows ones */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
 /* public pages: thin coloured scrollbar for the booking panel */
 .hc-scroll {
   scrollbar-width: thin;
@@ -177,4 +204,48 @@ button, a, summary, [role='button'] {
   .hc-enter, .hc-skeleton { animation: none; }
   .hc-lift:hover { transform: none; }
   button, a, summary, [role='button'], .hc-input { transition: none; }
+}
+
+/* live visit countdown: the changed digit slides in, the colon blinks, a soft pulse when it is close or late */
+@keyframes hc-tick {
+  from {
+    transform: translateY(-60%);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+.hc-tick {
+  animation: hc-tick 0.25s ease-out;
+}
+@keyframes hc-blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+.hc-blink {
+  animation: hc-blink 1s steps(1) infinite;
+}
+@keyframes hc-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.35);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(220, 38, 38, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(220, 38, 38, 0);
+  }
+}
+.hc-pulse {
+  animation: hc-pulse 1.6s ease-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hc-tick,
+  .hc-blink,
+  .hc-pulse {
+    animation: none;
+  }
 }

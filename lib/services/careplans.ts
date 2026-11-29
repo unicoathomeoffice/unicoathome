@@ -181,7 +181,7 @@ export async function addPlanVisit(id: string, input: z.infer<typeof AddVisitInp
 
 export async function listPlans(user: SessionUser, f: { patientId?: string; status?: string } = {}) {
   if (!can(user, 'requests.create') && !can(user, 'requests.readAll')) throw forbidden()
-  const q: any = {}
+  const q: any = { deletedAt: null }
   if (f.patientId && isOid(f.patientId)) q.patientId = f.patientId
   if (f.status) q.status = { $in: f.status.split(',') }
   const plans = await CarePlan.find(q).sort({ status: 1, createdAt: -1 }).limit(100).lean<any[]>()

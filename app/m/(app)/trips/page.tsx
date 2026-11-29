@@ -53,7 +53,7 @@ async function SupervisorTrips({ user, bell }: { user: SessionUser; bell: React.
   const isAdmin = user.role !== 'TRANSPORT_SUPERVISOR'
   return (
     <MScreen header={<SignedInHeader initials={user.initials} photo={user.photoUrl} name={user.name} sub={`${ROLE_LABEL[user.role]} · Transport · ${user.employeeId}`} right={bell} />} tab={isAdmin ? 'admin' : 'trips'}>
-      <AutoRefresh seconds={30} />
+      <AutoRefresh seconds={60} />
       <div className="flex gap-2">
         <MiniKpi n={toAssign.length} label="To assign" color="#C2410C" active={toAssign.length > 0} />
         <MiniKpi n={onTrip} label="On trip" color="#0E7490" />
@@ -166,7 +166,7 @@ async function DriverTrips({ user, bell }: { user: SessionUser; bell: React.Reac
   const navHref = leg && ['pickup', 'return'].includes(leg.key) ? mapsUrl('Unico Hospitals') : mapsUrl(current?.patientSnapshot?.address, patient?.address?.lat, patient?.address?.lng)
   return (
     <MScreen header={<SignedInHeader initials={user.initials} photo={user.photoUrl} name={user.name} sub={`Driver${car ? ` · ${car.name} · ${car.plate}` : ' · no car assigned'}`} right={bell} />} tab="trips">
-      <AutoRefresh seconds={30} />
+      <AutoRefresh seconds={60} />
       <div className="flex gap-2">
         <MiniKpi n={rows.length} label="Trips today" />
         <MiniKpi n={rows.filter(moving).length} label="Now" color="#0E7490" />

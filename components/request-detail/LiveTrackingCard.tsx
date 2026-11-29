@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Loader2 } from 'lucide-react'
 import { LiveMap, type LiveData } from '@/components/client/LiveMap'
-import { api, useToast } from '@/components/client'
+import { api, Toggle, useIdle, useToast } from '@/components/client'
 import { cx } from '@/lib/format'
 
 const hm = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString('en-US', { timeZone: 'Asia/Dhaka', hour: 'numeric', minute: '2-digit' }) : '—')
@@ -28,6 +28,8 @@ export function LiveTrackingCard({
   /** Settings → General has no hospital location: arrival is not detected automatically */
   noHospitalPin?: boolean
 }) {
+  const [liveOn, setLiveOn] = useState(false) // live updates off by default (saves server CPU)
+  const idle = useIdle()
   const steps = [
     { k: 'Left', v: times.left },
     { k: 'Arrived', v: times.arrived },
@@ -54,7 +56,13 @@ export function LiveTrackingCard({
           {total != null && <b className="text-slate-700">Total out {total} min</b>}
         </div>
       </div>
-      <LiveMap url={`/requests/${requestId}/location`} initial={initial} staffName={staffName} poll={initial.active} height={300} />
+      {initial.active && (
+        <div className="mb-2 flex items-center justify-end gap-2 text-[12.5px] text-slate-500">
+          {liveOn ? 'Live · every 15 s' : 'Live updates off'}
+          <Toggle on={liveOn} onChange={setLiveOn} label="Live updates" />
+        </div>
+      )}
+      <LiveMap url={`/requests/${requestId}/location`} initial={initial} staffName={staffName} poll={initial.active && liveOn && !idle} height={300} />
       <ol className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {steps.map((s) => (
           <li key={s.k} className={cx('rounded-lg px-3 py-2', s.v ? 'bg-slate-50' : 'bg-white ring-1 ring-dashed ring-slate-200')}>

@@ -19,6 +19,8 @@ export type BoardRow = {
   checkInAt: string | null
   planned: number
   hasSchedule: boolean
+  /** visit time (ISO) — the live countdown on the cards */
+  scheduledAt?: string | null
 }
 
 export type Option = { value: string; label: string }

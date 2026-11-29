@@ -117,16 +117,53 @@ export function Kpi({ n, label, color = '#0F172A', sub, dense, href }: { n: Reac
 }
 
 // ---------------------------------------------------------------- charts (CSS bars, as in the design)
-export function Bars({ values, labels = [], height = 140, color = '#0090CA', highlightLast = true }: { values: number[]; labels?: string[]; height?: number; color?: string; highlightLast?: boolean }) {
-  const max = Math.max(1, ...values)
+/**
+ * Column chart: light gridlines with the scale on the left, rounded bars (the latest — or with `highlightLast` off,
+ * the busiest — in the full colour), a hover tooltip per bar, and thinned-out labels when there are many bars.
+ */
+export function Bars({ values, labels = [], height = 160, color = '#0090CA', highlightLast = true, unit = '' }: { values: number[]; labels?: string[]; height?: number; color?: string; highlightLast?: boolean; unit?: string }) {
+  const top = Math.max(1, ...values)
+  // a round scale: 1, 2, 5, 10, 20, 50…
+  const stepBase = Math.pow(10, Math.floor(Math.log10(top)))
+  const step = [1, 2, 5, 10].map((m) => m * stepBase).find((x) => top / x <= 4) ?? stepBase * 10
+  const max = Math.max(step, Math.ceil(top / step) * step)
+  const ticks = Array.from({ length: Math.round(max / step) + 1 }, (_, i) => i * step)
+  const plotH = height - 20
+  const every = values.length > 21 ? 4 : values.length > 14 ? 2 : 1
+  const peak = values.indexOf(top)
+  const strong = (i: number) => (highlightLast ? i === values.length - 1 : i === peak)
   return (
-    <div className="flex items-end gap-1.5" style={{ height }}>
-      {values.map((v, i) => (
-        <div key={i} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5" title={`${labels[i] ?? ''}: ${v}`}>
-          <div className="w-full rounded-t" style={{ height: Math.max(2, Math.round((v / max) * (height - 22))), background: highlightLast && i === values.length - 1 ? color : '#BEE3F2' }} />
-          <div className="whitespace-nowrap text-[10px] text-slate-400">{labels[i] ?? ''}</div>
+    <div className="flex gap-2" style={{ height }}>
+      <div className="relative w-6 flex-none text-right text-[10px] tabular-nums text-slate-400" style={{ height: plotH }}>
+        {ticks.map((t) => (
+          <span key={t} className="absolute right-0 -translate-y-1/2" style={{ top: plotH - (t / max) * plotH }}>
+            {t}
+          </span>
+        ))}
+      </div>
+      <div className="relative min-w-0 flex-1">
+        <div className="absolute inset-x-0 top-0" style={{ height: plotH }}>
+          {ticks.map((t) => (
+            <div key={t} className={cx('absolute inset-x-0 border-t', t === 0 ? 'border-slate-300' : 'border-dashed border-slate-200')} style={{ top: plotH - (t / max) * plotH }} />
+          ))}
         </div>
-      ))}
+        <div className="relative flex h-full items-end gap-[3px]">
+          {values.map((v, i) => (
+            <div key={i} className="group relative flex h-full min-w-0 flex-1 flex-col items-center justify-end">
+              <div className="pointer-events-none absolute z-10 hidden -translate-y-1 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-[11px] font-semibold text-white shadow-lg group-hover:block" style={{ bottom: 20 + (v / max) * plotH + 4 }}>
+                {labels[i] ? `${labels[i]} · ` : ''}
+                {v}
+                {unit}
+              </div>
+              <div
+                className="w-full max-w-[28px] rounded-t-[4px] transition-[filter] group-hover:brightness-90"
+                style={{ height: v ? Math.max(3, (v / max) * plotH) : 0, background: strong(i) ? color : `${color}66` }}
+              />
+              <div className="h-5 w-full overflow-visible pt-1 text-center text-[10px] leading-none text-slate-400">{i % every === 0 || i === values.length - 1 ? (labels[i] ?? '') : ''}</div>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   )
 }

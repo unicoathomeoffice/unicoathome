@@ -58,7 +58,7 @@ export default async function AdminHub() {
 
   return (
     <MScreen title="Admin" sub={`${ROLE_LABEL[user.role]} · ${day(new Date())}`} tab="admin">
-      <AutoRefresh seconds={30} />
+      <AutoRefresh seconds={60} />
       <div className="grid grid-cols-4 gap-2">
         <MiniKpi n={toConfirm} label="To confirm" color={toConfirm ? '#C2410C' : undefined} href="/m/admin/inbox?tab=new" active={toConfirm > 0} />
         <MiniKpi n={toAssign} label="To assign" color="#4338CA" href="/m/admin/inbox?tab=confirmed" />

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useState, type DragEvent } from 'react'
 import { Clock, GripVertical, Loader2, Plus } from 'lucide-react'
 import { Avatar, PriorityBadge, SlaPill, StatusChip } from '@/components/ui'
-import { api, Elapsed, useToast } from '@/components/client'
+import { api, Elapsed, useToast, VisitCountdown } from '@/components/client'
 import { BOARD_COLUMNS, STATUS_COLORS, type Status } from '@/lib/constants'
 import { cx } from '@/lib/format'
 import type { BoardRow } from './types'
@@ -201,11 +201,14 @@ function KanbanCard({
             Elapsed <Elapsed from={r.checkInAt} />
           </span>
         ) : (
-          r.sla && (
-            <div className="flex max-w-full overflow-hidden rounded-full" title={r.sla.label}>
-              <SlaPill tone={r.sla.tone} label={r.sla.label} />
-            </div>
-          )
+          <>
+            {r.scheduledAt && ['NEW', 'VERIFIED', 'CONFIRMED', 'RESCHEDULED', 'ASSIGNED', 'ACCEPTED', 'EN_ROUTE'].includes(r.status) && <VisitCountdown at={r.scheduledAt} status={r.status} size="card" />}
+            {r.sla && (
+              <div className="flex max-w-full overflow-hidden rounded-full" title={r.sla.label}>
+                <SlaPill tone={r.sla.tone} label={r.sla.label} />
+              </div>
+            )}
+          </>
         )}
       </div>
       {showChip && (

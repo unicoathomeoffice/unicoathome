@@ -49,7 +49,7 @@ export default async function Notifications() {
   return (
     <MScreen tab="notifications" header={<FHeader title="Notifications" right={items.some((i) => !i.readAt) ? <MarkAllRead /> : null} />}>
       <Col>
-      <AutoRefresh seconds={30} />
+      <AutoRefresh seconds={60} />
       <NotificationList items={items} />
       </Col>
     </MScreen>

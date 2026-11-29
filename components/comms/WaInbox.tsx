@@ -55,7 +55,7 @@ type Msg = {
 }
 type Thread = { contact: Contact; items: Msg[]; hasMore: boolean }
 type Filter = 'all' | 'unread' | 'groups' | 'waiting' | 'sent' | 'failed' | 'discarded'
-const POLL_MS = 120_000 // check WhatsApp for new messages while the page is open (± jitter, one shared session)
+const POLL_MS = 300_000 // check WhatsApp for new messages while the page is open (± jitter, one shared session)
 
 const TZ = 'Asia/Dhaka'
 const dayKey = (iso: string | number) => new Date(iso).toLocaleDateString('en-CA', { timeZone: TZ })
@@ -550,7 +550,7 @@ export function WaInbox({
       void loadChats()
       if (active) void loadThread(active)
     }
-    const t = setInterval(tick, 15_000)
+    const t = setInterval(tick, 30_000)
     window.addEventListener('hc:outbox', tick)
     return () => {
       clearInterval(t)

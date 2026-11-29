@@ -8,10 +8,11 @@ import { btnClass } from '@/components/ui'
 import { isoDay } from '@/lib/format'
 import type { SchedEnd, SchedPattern } from '@/lib/schedule-dates'
 import { RepeatPicker, repeatToInput, type Repeat } from './RepeatPicker'
+import { DeleteScheduleButton } from './DeleteSchedule'
 
 const day = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
 
-export function ScheduleActions({ id, status, canManage, pattern, end, time, dates }: { id: string; status: string; canManage: boolean; pattern: SchedPattern; end: SchedEnd; time: string; dates: string[] }) {
+export function ScheduleActions({ id, status, canManage, pattern, end, time, dates, name = 'Schedule' }: { id: string; status: string; canManage: boolean; pattern: SchedPattern; end: SchedEnd; time: string; dates: string[]; name?: string }) {
   const router = useRouter()
   const toast = useToast()
   const [busy, setBusy] = useState<string | null>(null)
@@ -112,6 +113,9 @@ export function ScheduleActions({ id, status, canManage, pattern, end, time, dat
           </button>
         ))}
       {ended && <div className="text-[13px] text-slate-500">This schedule has ended. Use “Book again” on a visit to start a new one.</div>}
+      <div className="mt-1 border-t border-slate-100 pt-3">
+        <DeleteScheduleButton id={id} name={name} active={!ended} look="button" after="list" />
+      </div>
     </aside>
   )
 }

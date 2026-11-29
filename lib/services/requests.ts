@@ -85,6 +85,26 @@ function requireTeam(user: SessionUser, r: any) {
   })
 }
 
+/** The visit record (checklist, notes): the team, someone acting for them, or an admin (Super Admin / HC Admin)
+ *  filling it in for the staff — e.g. a nurse who forgot or had no data. Others get an "on behalf" audit row. */
+export function actsForRecords(user: SessionUser, r: any) {
+  return isTeamMember(user, r) || actsForTeam(user, r) || can(user, 'requests.manage')
+}
+function requireRecords(user: SessionUser, r: any) {
+  if (isTeamMember(user, r)) return
+  if (!actsForRecords(user, r)) throw forbidden('Only the assigned care team or an admin can do this')
+  const staffId = r.assignment?.primaryStaffId
+  background(async () => {
+    const staff = staffId ? await User.findById(staffId).select('name').lean<any>() : null
+    await audit(user, 'request.on_behalf', 'request', r._id, { after: { status: r.status, for: staff?.name ?? 'care team' }, label: r.requestNo })
+  })
+}
+/** Admins may fill the record from check-in until the visit is closed; the team only during the visit. */
+function recordOpen(user: SessionUser, r: any) {
+  if (r.status === 'IN_PROGRESS') return true
+  return !isTeamMember(user, r) && r.status === 'COMPLETED' && actsForRecords(user, r)
+}
+
 // ============================================================== state machine
 function move(r: any, to: Status, stampKey?: string, at = new Date()) {
   const from = r.status as Status
@@ -337,6 +357,9 @@ export const CreateRequestInput = z.object({
   ignoreDuplicate: z.boolean().optional(),
   /** one save: create, then confirm (and assign the care team) — see createAndAssign */
   then: z.enum(['confirm', 'assign']).optional(),
+  /** Unico car times (HH:mm, visit day) chosen on the form — applied once the visit is confirmed */
+  pickupTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+  returnTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
   assign: z.object({ primaryStaffId: z.string(), secondaryStaffIds: z.array(z.string()).default([]), instructions: z.string().optional(), acceptNow: z.boolean().optional() }).optional(),
   notify: NotifyField,
 })
@@ -537,10 +560,17 @@ export async function createAndAssign(input: CreateRequestInput, user: SessionUs
     if ((await User.countDocuments({ _id: { $in: ids }, status: 'ACTIVE' })) !== ids.length) throw bad('One or more staff members are not active')
   }
   if (!input.preferredDate) throw bad('Set the date of service to confirm', { preferredDate: 'Required' })
+  // Unico car + assign: the requisition goes with the assignment and needs the pick-up time — check it before
+  // anything is saved, so an error never leaves a half-made request behind
+  if (team && input.transportNeeded && !input.pickupTime) throw bad("Set the car's pick-up time — the vehicle requisition goes with the assignment", { pickupTime: 'Required' })
   const created = await createRequest(input, user, meta)
   const r = await HomecareRequest.findById(created._id)
   const when = { date: input.preferredDate, time: input.preferredTime, slot: input.preferredSlot }
   await confirm(r, { ...when, notify: input.notify }, user, meta, { quiet: !!team })
+  if (input.transportNeeded && input.pickupTime) {
+    applyCarTimes(r, input.pickupTime, input.returnTime, user)
+    await r.save()
+  }
   if (team) await assign(r, { ...team, notify: input.notify }, user, meta)
   return r
 }
@@ -940,8 +970,8 @@ export async function checkIn(r: any, input: z.infer<typeof Stamp>, user: Sessio
 
 export const ChecklistInput = z.object({ done: z.boolean(), note: z.string().optional(), reason: z.string().optional(), deviceAt: z.string().optional(), offline: z.boolean().optional() })
 export async function tickChecklist(r: any, key: string, input: z.infer<typeof ChecklistInput>, user: SessionUser, meta: Meta) {
-  requireTeam(user, r)
-  if (r.status !== 'IN_PROGRESS') throw conflict('NOT_IN_PROGRESS', 'Check in before ticking the checklist')
+  requireRecords(user, r)
+  if (!recordOpen(user, r)) throw conflict('NOT_IN_PROGRESS', r.status === 'CLOSED' ? 'This visit is closed — the checklist can no longer change' : 'Check in before ticking the checklist')
   const item = r.visit.checklist.find((c: any) => c.key === key)
   if (!item) throw notFound('Checklist item')
   if (!input.done && item.done && !input.reason) throw bad('Give a reason to untick', { reason: 'Required' })
@@ -950,6 +980,10 @@ export async function tickChecklist(r: any, key: string, input: z.infer<typeof C
   item.doneAt = input.done ? (input.deviceAt ? new Date(input.deviceAt) : new Date()) : undefined
   item.doneBy = input.done ? user.id : undefined
   if (input.note != null) item.note = input.note
+  else if (input.done && !isTeamMember(user, r) && !item.note) {
+    const staff = r.assignment?.primaryStaffId ? await User.findById(r.assignment.primaryStaffId).select('name').lean<any>() : null
+    item.note = `Entered by ${user.name}${staff ? ` for ${staff.name}` : ''}`
+  }
   if (!input.done) item.untickReason = input.reason
   r.markModified('visit.checklist')
   await r.save()
@@ -958,7 +992,8 @@ export async function tickChecklist(r: any, key: string, input: z.infer<typeof C
 }
 
 export async function addChecklistItem(r: any, label: string, user: SessionUser, meta: Meta) {
-  requireTeam(user, r)
+  requireRecords(user, r)
+  if (!recordOpen(user, r)) throw conflict('NOT_IN_PROGRESS', 'Check in before adding to the checklist')
   const key = `adhoc_${Date.now().toString(36)}`
   r.visit.checklist.push({ key, label, mandatory: false, adHoc: true, done: false })
   await r.save()
@@ -996,7 +1031,8 @@ export async function saveVitals(r: any, input: Record<string, any>, user: Sessi
 
 export const NotesInput = z.object({ clinical: z.string().optional(), nursing: z.string().optional(), remarks: z.string().optional(), consumables: z.array(z.object({ item: z.string(), qty: z.coerce.number() })).optional() })
 export async function saveNotes(r: any, input: z.infer<typeof NotesInput>, user: SessionUser, meta: Meta) {
-  requireTeam(user, r)
+  requireRecords(user, r)
+  if (!isTeamMember(user, r) && !['IN_PROGRESS', 'COMPLETED'].includes(r.status)) throw conflict('NOT_IN_PROGRESS', 'Notes can be filled in from check-in until the visit is closed')
   if (input.clinical != null) r.set('visit.notes.clinical', input.clinical)
   if (input.nursing != null) r.set('visit.notes.nursing', input.nursing)
   if (input.remarks != null) r.set('visit.remarks', input.remarks)
@@ -1012,8 +1048,9 @@ export async function saveNotes(r: any, input: z.infer<typeof NotesInput>, user:
     )
   }
   r.set('visit.notes.updatedAt', new Date())
+  r.set('visit.notes.updatedBy', user.id)
   await r.save()
-  await audit(user, 'visit.notes', 'request', r._id, { after: { notesUpdated: true }, label: r.requestNo }, meta)
+  await audit(user, 'visit.notes', 'request', r._id, { after: { notesUpdated: true, ...(isTeamMember(user, r) ? {} : { onBehalf: true }) }, label: r.requestNo }, meta)
   if (input.consumables) await (await import('./stock')).syncVisitStockQuietly(r._id, user, {}, meta) // store follows the record
 }
 

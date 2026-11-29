@@ -63,7 +63,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
       }
       tab="admin"
     >
-      <AutoRefresh seconds={20} />
+      <AutoRefresh seconds={30} />
       <SegLinks
         active={tab}
         items={[

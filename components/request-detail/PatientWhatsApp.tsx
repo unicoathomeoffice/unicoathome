@@ -1,4 +1,5 @@
 'use client'
+import { cx } from '@/lib/format'
 // Patient confirmation on WhatsApp. Who gets it is ticked in "Notify on WhatsApp" (components/client/NotifyPicker).
 // Paired WhatsApp: the server sends it from the hospital number. Not paired: the caller opens a pre-filled wa.me chat
 // after confirming (reserveTab + openConfirmLink below).
@@ -24,7 +25,7 @@ export async function openConfirmLink(tab: Window | null, requestId: string) {
 }
 
 /** Request page: did the patient get the confirmation on WhatsApp? Send / resend from here. */
-export function ConfirmationStatus({ requestId, wa, last, patientName }: { requestId: string; wa: WaInfo; last: { status: string; at: string; error?: string; provider?: string } | null; patientName?: string }) {
+export function ConfirmationStatus({ requestId, wa, last, patientName, bare = false }: { requestId: string; wa: WaInfo; last: { status: string; at: string; error?: string; provider?: string } | null; patientName?: string; /** inside the Visit desk: no card of its own */ bare?: boolean }) {
   const [busy, setBusy] = useState(false)
   const { confirmSend, confirmDialog } = useConfirmSend()
   const [note, setNote] = useState<string | null>(null)
@@ -71,7 +72,7 @@ export function ConfirmationStatus({ requestId, wa, last, patientName }: { reque
     }
   }
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-white px-3.5 py-2 text-[13px] shadow-card">
+    <div className={cx('flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]', !bare && 'rounded-lg bg-white px-3.5 py-2 shadow-card')}>
       <MessageCircle size={16} className="flex-none text-[#16A34A]" />
       <span className="font-semibold">Patient confirmation</span>
       <span className={state.cls}>{wa.optOut ? 'Patient opted out of WhatsApp' : state.text}</span>

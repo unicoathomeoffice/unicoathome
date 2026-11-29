@@ -40,7 +40,7 @@ export function TrackClient({ token }: { token: string }) {
         .then((x) => live && setD(x))
         .catch((e) => live && setErr(e.message))
     load()
-    const id = setInterval(() => document.visibilityState === 'visible' && load(), 5_000)
+    const id = setInterval(() => document.visibilityState === 'visible' && load(), 15_000)
     return () => {
       live = false
       clearInterval(id)

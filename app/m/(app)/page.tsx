@@ -70,7 +70,7 @@ export default async function Home() {
       }
     >
       <Col>
-      <AutoRefresh seconds={30} />
+      <AutoRefresh seconds={60} />
       <div className={cx('grid gap-2', quick.length === 4 ? 'grid-cols-4' : 'grid-cols-3')}>
         {quick.map((q) => (
           <Link key={q.href} href={q.href} className="flex flex-col items-center gap-2 rounded-card bg-white px-1.5 py-3 shadow-card active:bg-slate-50">

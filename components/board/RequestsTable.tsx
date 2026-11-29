@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { BOARD_COLUMNS, type Status } from '@/lib/constants'
 import { Clock, ExternalLink, MoreVertical, Trash2, UserPlus } from 'lucide-react'
 import { Avatar, PriorityBadge, SlaPill, StatusChip } from '@/components/ui'
-import { Elapsed, useToast, WhatsAppButton } from '@/components/client'
+import { Elapsed, useToast, VisitCountdown, WhatsAppButton } from '@/components/client'
 import { cx } from '@/lib/format'
 import { downloadCsv } from './csv'
 import { useWarm } from '@/components/client/warm'
@@ -107,7 +107,10 @@ export function RequestsTable({ rows: loaded, canAssign, canMessage, canDelete =
               <div className="pr-3">
                 <StatusChip status={r.status} sm />
               </div>
-              <div className="truncate pr-3">{r.schedule}</div>
+              <div className="min-w-0 pr-3">
+                <div className="truncate">{r.schedule}</div>
+                {r.scheduledAt && !r.checkInAt && ['NEW', 'VERIFIED', 'CONFIRMED', 'RESCHEDULED', 'ASSIGNED', 'ACCEPTED', 'EN_ROUTE'].includes(r.status) && <VisitCountdown at={r.scheduledAt} status={r.status} size="sm" className="mt-0.5" />}
+              </div>
               <div className="flex min-w-0 items-center gap-2 pr-3">
                 {r.staff ? (
                   <>

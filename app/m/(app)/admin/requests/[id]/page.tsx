@@ -103,7 +103,7 @@ export default async function CoordRequest({ params }: { params: Promise<{ id: s
 
   return (
     <MScreen title={r.requestNo} sub={(r.services ?? []).map((x: any) => x.name).join(', ')} back="/m/admin/inbox" right={<PriorityBadge priority={r.priority} />} bottom={bottom} bottomNote={pendingPc.length && s === 'COMPLETED' ? `${pendingPc.length} petty cash request waiting for a decision` : undefined}>
-      <AutoRefresh seconds={30} />
+      <AutoRefresh seconds={60} />
       <PatientSummaryCard
         r={r}
         patient={patient}
