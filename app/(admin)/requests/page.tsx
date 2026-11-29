@@ -1,3 +1,4 @@
+import { isoDay } from '@/lib/format'
 import { requireWebUser } from '@/lib/auth'
 import { after } from 'next/server'
 import { ACTIVE_STATUSES, can, PRIORITIES, STATUS_LABEL, STATUSES, type Status } from '@/lib/constants'
@@ -36,6 +37,21 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
     cur && !opts.some((o) => o.value === cur) ? [...opts, { value: cur, label: label ? label(cur) : cur }] : opts
   const statusLabel = (v: string) => v.split(',').map((s) => STATUS_LABEL[s as Status] ?? s).join(' / ')
 
+  // months: 6 back to 2 ahead ("November 2026"), plus a custom range picked in the filter bar
+  const [ty, tm] = isoDay().split('-').map(Number)
+  const months = Array.from({ length: 9 }, (_, i) => {
+    const d = new Date(Date.UTC(ty, tm - 1 + 2 - i, 1))
+    return { value: `m:${d.toISOString().slice(0, 7)}`, label: d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }) }
+  })
+  const dateLabel = (v: string) => {
+    const f = (x: string) => new Date(`${x}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+    if (v.startsWith('r:')) {
+      const [a, b] = v.slice(2).split('_')
+      return `${f(a)} – ${f(b)}`
+    }
+    return /^\d{4}-\d{2}-\d{2}$/.test(v) ? f(v) : v
+  }
+
   const selects = [
     { key: 'status', label: 'Status', options: withCurrent([{ value: '', label: 'all' }, ...STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] }))], sp.status, statusLabel) },
     { key: 'priority', label: 'Priority', options: [{ value: '', label: 'all' }, ...PRIORITIES.map((p) => ({ value: p, label: p[0] + p.slice(1).toLowerCase() }))] },
@@ -51,8 +67,14 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
           { value: 'today', label: 'Today' },
           { value: 'tomorrow', label: 'Tomorrow' },
           { value: 'week', label: 'Next 7 days' },
+          { value: 'month', label: 'This month' },
+          { value: 'lastmonth', label: 'Last month' },
+          { value: 'nextmonth', label: 'Next month' },
+          ...months,
+          { value: '__custom', label: 'Custom range…' },
         ],
         sp.date,
+        dateLabel,
       ),
     },
   ]

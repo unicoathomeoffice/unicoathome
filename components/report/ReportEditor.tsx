@@ -5,13 +5,81 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowDown, ArrowLeft, ArrowUp, Bold, CheckCircle2, Eye, EyeOff, Heading3, Italic, LayoutTemplate, List, ListOrdered, Loader2, Lock, Plus, RefreshCw, Save, Trash2, Underline, Unlock } from 'lucide-react'
+import {
+  Activity,
+  ArrowDown,
+  ArrowLeft,
+  ArrowUp,
+  Bold,
+  CalendarClock,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  ClipboardCheck,
+  ClipboardList,
+  Clock,
+  Eye,
+  EyeOff,
+  FlaskConical,
+  Heading3,
+  HeartPulse,
+  Italic,
+  LayoutTemplate,
+  List,
+  ListChecks,
+  ListOrdered,
+  Loader2,
+  Lock,
+  MessageSquareText,
+  NotebookPen,
+  PenLine,
+  Pill,
+  Plus,
+  Receipt,
+  RefreshCw,
+  Save,
+  Sparkles,
+  Stethoscope,
+  Trash2,
+  Type,
+  Underline,
+  Unlock,
+  User,
+  type LucideIcon,
+} from 'lucide-react'
 import { api, useToast } from '@/components/client'
 import { btnClass } from '@/components/ui'
 import { cx } from '@/lib/format'
 import { BLOCK_DEFS, blockDef, blocksFromLayout, newBlockId, sanitizeHtml, type BlockType, type ReportBlock, type ReportTemplate } from '@/lib/report-blocks'
-import { autoRows, ReportSheet, type ReportData } from './ReportSheet'
+import { autoRows, patientParts, ReportSheet, stampCells, type ReportData } from './ReportSheet'
 import { ExportImageButton } from './ReportActions'
+import { bmiFrom, COMMON_VITALS, FLAG_STYLE, presetFor, VITAL_PRESETS, vitalFlag } from '@/lib/vitals-ref'
+
+/** An icon for each block, used by the "Add a block" panel and the block toolbar. */
+const BLOCK_ICON: Record<BlockType, LucideIcon> = {
+  patient: User,
+  visit: User,
+  stamps: Clock,
+  complaint: MessageSquareText,
+  vitals: HeartPulse,
+  checklist: ListChecks,
+  findings: Stethoscope,
+  medications: Pill,
+  labs: FlaskConical,
+  assessment: ClipboardList,
+  plan: ClipboardCheck,
+  followup: CalendarClock,
+  notes: NotebookPen,
+  text: Type,
+  billing: Receipt,
+  signature: PenLine,
+}
+const PALETTE_GROUPS: { title: string; note: string; kinds: string[] }[] = [
+  { title: 'Clinical writing', note: 'You type these', kinds: ['rich'] },
+  { title: 'Readings & tables', note: 'Editable', kinds: ['table'] },
+  { title: 'From the visit', note: 'Filled automatically', kinds: ['auto'] },
+]
 
 export function ReportEditor({ requestId, requestNo, data, initial, saved, status, templates, canReopen }: { requestId: string; requestNo: string; data: ReportData; initial: ReportBlock[]; saved: boolean; status: 'DRAFT' | 'FINAL' | null; templates: ReportTemplate[]; canReopen: boolean }) {
   const router = useRouter()
@@ -42,7 +110,7 @@ export function ReportEditor({ requestId, requestNo, data, initial, saved, statu
     // a new block goes before the signatures, if there are any
     const sig = blocks.findIndex((x) => x.type === 'signature')
     change(sig >= 0 ? [...blocks.slice(0, sig), b, ...blocks.slice(sig)] : [...blocks, b])
-    setTimeout(() => document.getElementById(`blk-${b.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50)
+    setTimeout(() => document.getElementById(`blk-${b.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50)
   }
 
   const save = useCallback(
@@ -100,7 +168,13 @@ export function ReportEditor({ requestId, requestNo, data, initial, saved, statu
       <div id={`blk-${b.id}`} className={cx('group relative -mx-3 rounded-xl px-3 py-2 ring-1 transition', b.hidden ? 'opacity-40 ring-dashed ring-slate-300' : 'ring-transparent hover:ring-primary/30', !final && 'hover:bg-primary-50/30')}>
         {!final && (
           <div className="hc-edit-ui absolute -top-3.5 right-2 z-10 hidden items-center gap-0.5 rounded-lg bg-white px-1 py-0.5 shadow-md ring-1 ring-slate-200 group-hover:flex">
-            <span className="px-1.5 text-[11px] font-semibold text-slate-500">{def.label}</span>
+            <span className="flex items-center gap-1 px-1.5 text-[11px] font-semibold text-slate-500">
+              {(() => {
+                const Icon = BLOCK_ICON[b.type]
+                return <Icon size={12} className="text-primary" />
+              })()}
+              {def.label}
+            </span>
             <IconBtn label="Move up" disabled={i === 0} onClick={() => move(b.id, -1)}>
               <ArrowUp size={14} />
             </IconBtn>
@@ -110,8 +184,8 @@ export function ReportEditor({ requestId, requestNo, data, initial, saved, statu
             <IconBtn label={b.hidden ? 'Show on the report' : 'Hide from the report'} onClick={() => patch(b.id, { hidden: !b.hidden })}>
               {b.hidden ? <Eye size={14} /> : <EyeOff size={14} />}
             </IconBtn>
-            {def.kind === 'table' && b.data?.rows && (
-              <IconBtn label="Back to the visit's data" onClick={() => change(blocks.map((x) => (x.id === b.id ? { ...x, data: { ...x.data, rows: undefined } } : x)))}>
+            {(def.kind === 'table' || def.kind === 'auto') && (b.data?.rows || (def.kind === 'auto' && b.data?.html != null)) && (
+              <IconBtn label="Back to the visit's data" onClick={() => change(blocks.map((x) => (x.id === b.id ? { ...x, data: { ...x.data, rows: undefined, html: undefined } } : x)))}>
                 <RefreshCw size={14} />
               </IconBtn>
             )}
@@ -126,8 +200,8 @@ export function ReportEditor({ requestId, requestNo, data, initial, saved, statu
   }
 
   return (
-    <div className="min-h-dvh bg-slate-100">
-      <style>{`@page { size: A4; margin: 0 } @media print { html, body { background: #fff } .sheet { box-shadow: none !important; margin: 0 !important } .hc-edit-ui, .no-print { display: none !important } } .hc-exporting .hc-edit-ui { display: none !important }`}</style>
+    <div className="hc-scroll min-h-0 min-w-0 flex-1 overflow-y-auto bg-slate-100 print:overflow-visible">
+      <style>{`@page { size: A4; margin: 0 } @media print { html, body { background: #fff } .sheet { box-shadow: none !important; margin: 0 !important } .hc-edit-ui, .no-print { display: none !important } } .hc-exporting .hc-edit-ui { display: none !important } @media print { body * { visibility: hidden !important } .sheet, .sheet * { visibility: visible !important } .sheet { position: absolute; left: 0; top: 0 } .hc-edit-ui { display: none !important } }`}</style>
       {/* top bar */}
       <div className="no-print sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-2 px-4 py-2.5">
@@ -189,20 +263,55 @@ export function ReportEditor({ requestId, requestNo, data, initial, saved, statu
       <div className="mx-auto flex max-w-[1280px] gap-5 px-4 py-5">
         {/* palette */}
         {!final && (
-          <aside className="no-print sticky top-[72px] hidden h-[calc(100dvh-96px)] w-[230px] flex-none flex-col gap-1 overflow-y-auto rounded-2xl bg-white p-3 shadow-card ring-1 ring-slate-200/60 lg:flex">
-            <div className="px-1 pb-1 text-[11px] font-bold uppercase tracking-[.08em] text-slate-500">Add a block</div>
-            {BLOCK_DEFS.map((d) => {
-              const there = blocks.some((b) => b.type === d.type)
-              return (
-                <button key={d.type} type="button" disabled={there && !d.many} onClick={() => add(d.type)} title={d.hint} className="flex items-start gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-primary-50 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent">
-                  <Plus size={14} className="mt-0.5 flex-none text-primary-700" />
-                  <span className="min-w-0">
-                    <span className="block text-[13px] font-semibold text-slate-800">{d.label}</span>
-                    <span className="block text-[11px] leading-[14px] text-slate-500">{d.hint}</span>
-                  </span>
-                </button>
-              )
-            })}
+          <aside className="no-print hc-scroll sticky top-[72px] hidden h-[calc(100dvh-96px)] w-[250px] flex-none flex-col overflow-y-auto rounded-2xl bg-white shadow-card ring-1 ring-slate-200/60 lg:flex">
+            <div className="sticky top-0 z-10 border-b border-slate-100 bg-gradient-to-br from-primary-50 via-white to-white px-4 pb-3 pt-3.5">
+              <div className="flex items-center gap-2 text-[13.5px] font-bold text-navy">
+                <span className="flex size-7 items-center justify-center rounded-lg bg-primary text-white shadow-sm">
+                  <Plus size={15} />
+                </span>
+                Add a block
+              </div>
+              <div className="mt-1 flex items-center gap-1.5 text-[11.5px] text-slate-500">
+                <Activity size={12} className="text-primary" />
+                {blocks.filter((b) => !b.hidden).length} on the report · {blocks.filter((b) => b.hidden).length} hidden
+              </div>
+            </div>
+            <div className="flex flex-col gap-3 p-2.5">
+              {PALETTE_GROUPS.map((g) => (
+                <div key={g.title}>
+                  <div className="flex items-baseline justify-between px-1.5 pb-1">
+                    <span className="text-[10.5px] font-bold uppercase tracking-[.08em] text-slate-500">{g.title}</span>
+                    <span className="text-[10px] text-slate-400">{g.note}</span>
+                  </div>
+                  <div className="flex flex-col gap-0.5">
+                    {BLOCK_DEFS.filter((d) => g.kinds.includes(d.kind)).map((d) => {
+                      const there = blocks.some((b) => b.type === d.type)
+                      const Icon = BLOCK_ICON[d.type]
+                      const added = there && !d.many
+                      return (
+                        <button
+                          key={d.type}
+                          type="button"
+                          disabled={added}
+                          onClick={() => add(d.type)}
+                          title={added ? 'Already on the report' : d.hint}
+                          className={cx('group/p flex items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition', added ? 'cursor-default' : 'hover:bg-primary-50 hover:shadow-[inset_0_0_0_1px_rgba(0,144,202,.2)]')}
+                        >
+                          <span className={cx('flex size-8 flex-none items-center justify-center rounded-lg transition', added ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-slate-100 text-slate-600 group-hover/p:bg-primary group-hover/p:text-white')}>
+                            <Icon size={15} />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className={cx('block truncate text-[12.5px] font-semibold', added ? 'text-slate-500' : 'text-slate-800')}>{d.label}</span>
+                            <span className="block truncate text-[10.5px] leading-[14px] text-slate-400">{d.hint}</span>
+                          </span>
+                          {added ? <Check size={14} className="flex-none text-[#15803D]" /> : <Plus size={14} className="flex-none text-slate-300 transition group-hover/p:text-primary-700" />}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
           </aside>
         )}
         <div className="min-w-0 flex-1">
@@ -243,6 +352,9 @@ function BlockEditor({ b, d, view, onPatch }: { b: ReportBlock; d: ReportData; v
       </div>
     )
   }
+  if (b.type === 'vitals') {
+    return <VitalsEditor title={b.title || def.label} rows={b.data?.rows ?? autoRows('vitals', d)} edited={!!b.data?.rows} recordedAt={d.r.visit?.vitals?.recordedAt} onChange={(rows) => onPatch({ data: { rows } })} />
+  }
   if (def.kind === 'table') {
     const rows = b.data?.rows ?? autoRows(b.type as 'vitals' | 'medications', d)
     const cols = def.cols!
@@ -252,9 +364,9 @@ function BlockEditor({ b, d, view, onPatch }: { b: ReportBlock; d: ReportData; v
         <div className="mb-1.5 text-[11px] font-bold uppercase tracking-[.08em] text-primary-700">{b.title || def.label}</div>
         <table className="w-full border-collapse text-[12px]">
           <thead>
-            <tr className="text-left text-[10.5px] uppercase tracking-[.04em] text-slate-500">
+            <tr className="bg-slate-50 text-left text-[10.5px] uppercase tracking-[.04em] text-slate-500">
               {cols.map((c) => (
-                <th key={c} className="pb-1 font-semibold">
+                <th key={c} className="px-1.5 py-1 font-semibold first:rounded-l-md">
                   {c}
                 </th>
               ))}
@@ -266,7 +378,7 @@ function BlockEditor({ b, d, view, onPatch }: { b: ReportBlock; d: ReportData; v
               <tr key={i} className="border-t border-slate-100">
                 {cols.map((_, j) => (
                   <td key={j} className="py-[3px] pr-1">
-                    <input className={cx('w-full rounded border border-transparent bg-transparent px-1 py-0.5 outline-none hover:border-slate-200 focus:border-primary focus:bg-white', j === 0 && 'font-semibold')} value={row[j] ?? ''} onChange={(e) => set(rows.map((r, k) => (k === i ? cols.map((__, m) => (m === j ? e.target.value : (r[m] ?? ''))) : r)))} />
+                    <input placeholder={cols[j]} className={cx('w-full rounded-md border border-slate-200/70 bg-white/60 px-1.5 py-1 outline-none placeholder:text-slate-300 hover:border-slate-300 focus:border-primary focus:bg-white', j === 0 && 'font-semibold')} value={row[j] ?? ''} onChange={(e) => set(rows.map((r, k) => (k === i ? cols.map((__, m) => (m === j ? e.target.value : (r[m] ?? ''))) : r)))} />
                   </td>
                 ))}
                 <td className="hc-edit-ui">
@@ -283,6 +395,9 @@ function BlockEditor({ b, d, view, onPatch }: { b: ReportBlock; d: ReportData; v
         </button>
       </div>
     )
+  }
+  if (b.type === 'patient' || b.type === 'stamps' || b.type === 'labs' || b.type === 'notes' || b.type === 'billing') {
+    return <AutoBlockEditor b={b} d={d} view={view} onPatch={onPatch} />
   }
   if (b.type === 'checklist') {
     const all: any[] = d.r.visit?.checklist ?? []
@@ -304,6 +419,235 @@ function BlockEditor({ b, d, view, onPatch }: { b: ReportBlock; d: ReportData; v
     )
   }
   return <>{view}</>
+}
+
+const escapeText = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+/**
+ * Blocks filled from the visit (patient & visit, visit times, labs, notes, billing) show the visit's data until
+ * someone taps "Edit text" — then they become editable fields, prefilled with what was shown. "Back to the visit's
+ * data" in the block toolbar drops the edit again.
+ */
+function AutoBlockEditor({ b, d, view, onPatch }: { b: ReportBlock; d: ReportData; view: ReactNode; onPatch: (p: Partial<ReportBlock>) => void }) {
+  const viewRef = useRef<HTMLDivElement>(null)
+  const def = blockDef(b.type)
+  const editedRows = b.data?.rows?.length ? b.data.rows : null
+  const editedHtml = b.data?.html != null ? b.data.html : null
+
+  const start = () => {
+    if (b.type === 'patient') return onPatch({ data: { rows: patientParts(d) } })
+    if (b.type === 'stamps') return onPatch({ data: { rows: stampCells(d).map(([l, v]) => [l, v]) } })
+    // labs / notes / billing: start from the text the block shows (without its heading)
+    const lines = (viewRef.current?.innerText ?? '')
+      .split('\n')
+      .map((x) => x.trim())
+      .filter(Boolean)
+    onPatch({ data: { html: (b.type === 'billing' ? lines : lines.slice(1)).map(escapeText).join('<br>') } })
+  }
+  const editBtn = (
+    <button type="button" onClick={start} className="hc-edit-ui mt-1.5 inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11.5px] font-semibold text-primary-700 opacity-0 shadow-sm ring-1 ring-primary/25 transition hover:bg-primary-50 group-hover:opacity-100">
+      <PenLine size={12} /> Edit text
+    </button>
+  )
+  const field = 'w-full rounded-md border border-transparent bg-transparent px-1.5 py-0.5 outline-none hover:border-slate-200 focus:border-primary focus:bg-white'
+
+  if (b.type === 'patient' && editedRows) {
+    const set = (i: number, j: number, val: string) => onPatch({ data: { rows: editedRows.map((r, k) => (k === i ? [0, 1, 2].map((m) => (m === j ? val : (r[m] ?? ''))) : r)) } })
+    return (
+      <div className="grid grid-cols-2 gap-5">
+        {editedRows.slice(0, 2).map((c, i) => (
+          <div key={i}>
+            <input aria-label="Label" className={cx(field, 'text-[11px] font-bold uppercase tracking-[.08em] text-primary-700')} value={c[0] ?? ''} onChange={(e) => set(i, 0, e.target.value)} />
+            <input aria-label="Heading" className={cx(field, 'text-[16px] font-bold')} value={c[1] ?? ''} onChange={(e) => set(i, 1, e.target.value)} />
+            <textarea aria-label="Details" rows={Math.max(3, (c[2] ?? '').split('\n').length + 1)} className={cx(field, 'resize-y text-[12px] leading-[18px] text-slate-700')} value={c[2] ?? ''} onChange={(e) => set(i, 2, e.target.value)} />
+          </div>
+        ))}
+      </div>
+    )
+  }
+  if (b.type === 'stamps' && editedRows) {
+    const set = (next: string[][]) => onPatch({ data: { rows: next } })
+    return (
+      <div>
+        <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(Math.max(editedRows.length, 1), 6)}, minmax(0, 1fr))` }}>
+          {editedRows.map((c, i) => (
+            <div key={i} className="group/s relative rounded-lg border border-slate-200 bg-white px-1.5 py-1.5 focus-within:border-primary">
+              <input aria-label="Label" className={cx(field, 'text-[10px] font-semibold uppercase tracking-[.05em] text-slate-500')} value={c[0] ?? ''} onChange={(e) => set(editedRows.map((r, k) => (k === i ? [e.target.value, r[1] ?? ''] : r)))} />
+              <input aria-label="Value" className={cx(field, 'text-[13px] font-bold')} value={c[1] ?? ''} onChange={(e) => set(editedRows.map((r, k) => (k === i ? [r[0] ?? '', e.target.value] : r)))} />
+              <button type="button" aria-label="Remove" onClick={() => set(editedRows.filter((_, k) => k !== i))} className="hc-edit-ui absolute -right-1.5 -top-1.5 hidden size-5 items-center justify-center rounded-full bg-white text-slate-400 shadow ring-1 ring-slate-200 hover:text-[#B91C1C] group-hover/s:flex">
+                <Trash2 size={11} />
+              </button>
+            </div>
+          ))}
+        </div>
+        {editedRows.length < 6 && (
+          <button type="button" onClick={() => set([...editedRows, ['Label', '']])} className="hc-edit-ui mt-1 inline-flex items-center gap-1 text-[12px] font-semibold text-primary-700 hover:underline">
+            <Plus size={13} /> Add a time
+          </button>
+        )}
+      </div>
+    )
+  }
+  if (editedHtml != null) {
+    return (
+      <div>
+        <div className="mb-1.5 text-[11px] font-bold uppercase tracking-[.08em] text-primary-700">{b.title || def.label}</div>
+        <RichEditor html={editedHtml} placeholder={def.hint} onChange={(html) => onPatch({ data: { html } })} />
+      </div>
+    )
+  }
+  return (
+    <div>
+      <div ref={viewRef}>{view}</div>
+      {editBtn}
+    </div>
+  )
+}
+
+/**
+ * Vital signs, made for quick bedside entry: tap a vital to add it (label + unit filled in), type the value, and each
+ * reading shows at once whether it is normal, high or low against the adult range. BMI is offered from weight + height.
+ * Rows stay plain [label, value, unit] so the saved report and the print sheet are unchanged.
+ */
+function VitalsEditor({ title, rows, edited, recordedAt, onChange }: { title: string; rows: string[][]; edited: boolean; recordedAt?: string; onChange: (rows: string[][]) => void }) {
+  const wrap = useRef<HTMLDivElement>(null)
+  const focusValue = (i: number) =>
+    setTimeout(() => {
+      const el = wrap.current?.querySelector<HTMLInputElement>(`[data-vital-value="${i}"]`)
+      el?.focus()
+      el?.select()
+    }, 30)
+  const present = new Set(rows.map((r) => presetFor(r[0] ?? '')?.key).filter(Boolean))
+  const missing = VITAL_PRESETS.filter((p) => !present.has(p.key))
+  const missingCommon = COMMON_VITALS.filter((k) => !present.has(k))
+  const bmi = bmiFrom(rows)
+  const flags = rows.map((r) => vitalFlag(r[0] ?? '', r[1] ?? '', r[2] ?? ''))
+  const out = flags.filter((f) => f.status === 'high' || f.status === 'low').length
+  const filled = rows.filter((r) => (r[1] ?? '').trim()).length
+
+  const setCell = (i: number, j: number, val: string) => onChange(rows.map((r, k) => (k === i ? [0, 1, 2].map((m) => (m === j ? val : (r[m] ?? ''))) : r)))
+  const addRows = (more: string[][], focus = true) => {
+    onChange([...rows, ...more])
+    if (focus) focusValue(rows.length)
+  }
+  const moveRow = (i: number, dir: -1 | 1) => {
+    const j = i + dir
+    if (j < 0 || j >= rows.length) return
+    const next = [...rows]
+    ;[next[i], next[j]] = [next[j], next[i]]
+    onChange(next)
+  }
+  const fillUnit = (i: number) => {
+    const p = presetFor(rows[i]?.[0] ?? '')
+    if (p && !(rows[i]?.[2] ?? '').trim()) setCell(i, 2, p.unit)
+  }
+
+  return (
+    <div ref={wrap}>
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[.08em] text-primary-700">
+          <HeartPulse size={14} /> {title}
+          {recordedAt && !edited ? <span className="font-semibold normal-case tracking-normal text-slate-400">· from the visit</span> : null}
+        </span>
+        {rows.length > 0 && (
+          <span className="hc-edit-ui flex gap-1">
+            <span className="rounded-full bg-slate-100 px-2 py-px text-[10.5px] font-bold text-slate-600">
+              {filled} / {rows.length} filled
+            </span>
+            {filled > 0 && <span className={cx('rounded-full px-2 py-px text-[10.5px] font-bold', out ? 'bg-[#FEE2E2] text-[#B91C1C]' : 'bg-[#DCFCE7] text-[#15803D]')}>{out ? `${out} out of range` : 'All in range'}</span>}
+          </span>
+        )}
+      </div>
+
+      {/* one-tap add */}
+      <div className="hc-edit-ui mb-2.5 flex flex-wrap items-center gap-1.5 rounded-xl bg-gradient-to-r from-primary-50 to-[#ECFDF5] p-2 ring-1 ring-primary/10">
+        {missingCommon.length > 0 && (
+          <button type="button" onClick={() => addRows(missingCommon.map((k) => VITAL_PRESETS.find((p) => p.key === k)!).map((p) => [p.label, '', p.unit]))} className="inline-flex h-7 items-center gap-1 rounded-full bg-primary px-2.5 text-[11.5px] font-bold text-white shadow-sm hover:bg-primary-700">
+            <Sparkles size={13} /> Add common set
+          </button>
+        )}
+        {missing.map((p) => (
+          <button key={p.key} type="button" title={p.range ? `Normal ${vitalFlag(p.label, '', p.unit).range} ${p.unit}` : p.unit} onClick={() => addRows([[p.label, '', p.unit]])} className="inline-flex h-7 items-center gap-1 rounded-full bg-white px-2.5 text-[11.5px] font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:-translate-y-px hover:text-primary-700 hover:ring-primary/40">
+            <Plus size={12} /> {p.label}
+          </button>
+        ))}
+        {bmi != null && !present.has('bmi') && (
+          <button type="button" onClick={() => addRows([['BMI', String(bmi), 'kg/m²']], false)} className="inline-flex h-7 items-center gap-1 rounded-full bg-[#ECFDF5] px-2.5 text-[11.5px] font-bold text-[#047857] ring-1 ring-[#A7F3D0] hover:bg-[#D1FAE5]">
+            <Plus size={12} /> BMI {bmi} · from weight & height
+          </button>
+        )}
+        <button type="button" onClick={() => addRows([['', '', '']])} className="inline-flex h-7 items-center gap-1 rounded-full px-2 text-[11.5px] font-semibold text-primary-700 hover:underline">
+          <Plus size={12} /> Custom
+        </button>
+      </div>
+
+      {rows.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-slate-300 px-3 py-4 text-center text-[12px] text-slate-500">No vitals yet — tap “Add common set” or any vital above.</div>
+      ) : (
+        <div className="grid grid-cols-2 gap-2">
+          {rows.map((row, i) => {
+            const f = flags[i]
+            const s = FLAG_STYLE[f.status]
+            const p = presetFor(row[0] ?? '')
+            return (
+              <div key={i} className={cx('group/v rounded-xl border px-2.5 py-2 transition focus-within:shadow-[0_0_0_3px_rgba(0,144,202,.15)]', s.tile)}>
+                <div className="flex items-center gap-1">
+                  <input
+                    list="hc-vital-names"
+                    aria-label="Vital"
+                    placeholder="Vital name"
+                    value={row[0] ?? ''}
+                    onChange={(e) => setCell(i, 0, e.target.value)}
+                    onBlur={() => fillUnit(i)}
+                    className="min-w-0 flex-1 rounded border border-transparent bg-transparent px-1 py-0.5 text-[11px] font-bold uppercase tracking-[.05em] text-slate-600 outline-none hover:border-slate-200 focus:border-primary focus:bg-white"
+                  />
+                  <span className="hc-edit-ui flex opacity-0 transition group-hover/v:opacity-100 group-focus-within/v:opacity-100">
+                    <button type="button" aria-label="Move up" disabled={i === 0} onClick={() => moveRow(i, -1)} className="flex size-6 items-center justify-center rounded text-slate-400 hover:bg-white hover:text-slate-700 disabled:opacity-30">
+                      <ChevronUp size={14} />
+                    </button>
+                    <button type="button" aria-label="Move down" disabled={i === rows.length - 1} onClick={() => moveRow(i, 1)} className="flex size-6 items-center justify-center rounded text-slate-400 hover:bg-white hover:text-slate-700 disabled:opacity-30">
+                      <ChevronDown size={14} />
+                    </button>
+                    <button type="button" aria-label="Remove" onClick={() => onChange(rows.filter((_, k) => k !== i))} className="flex size-6 items-center justify-center rounded text-slate-400 hover:bg-[#FEF2F2] hover:text-[#B91C1C]">
+                      <Trash2 size={13} />
+                    </button>
+                  </span>
+                </div>
+                <div className="mt-0.5 flex items-center gap-1.5">
+                  <input
+                    data-vital-value={i}
+                    aria-label={`${row[0] || 'Vital'} value`}
+                    inputMode={p?.key === 'bp' ? 'text' : 'decimal'}
+                    placeholder={p?.hint ?? 'Value'}
+                    value={row[1] ?? ''}
+                    onChange={(e) => setCell(i, 1, e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault()
+                        if (i < rows.length - 1) focusValue(i + 1)
+                      }
+                    }}
+                    className={cx('w-0 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[17px] font-bold tabular-nums outline-none placeholder:font-normal placeholder:text-slate-300 focus:border-primary', (f.status === 'high' || f.status === 'low') && s.text)}
+                  />
+                  <input aria-label="Unit" placeholder="unit" value={row[2] ?? ''} onChange={(e) => setCell(i, 2, e.target.value)} className="w-[64px] rounded-lg border border-transparent bg-transparent px-1.5 py-1 text-[12px] text-slate-500 outline-none hover:border-slate-200 focus:border-primary focus:bg-white" />
+                </div>
+                <div className="mt-1 flex min-h-[18px] items-center justify-between gap-2 text-[10.5px]">
+                  <span className="truncate text-slate-400">{f.range ? `Normal ${f.range}${row[2] ? ` ${row[2]}` : ''}` : p ? '' : 'Custom reading'}</span>
+                  {f.status !== 'none' && <span className={cx('flex-none rounded-full px-1.5 py-px font-bold', s.pill)}>{s.label}</span>}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
+      <datalist id="hc-vital-names">
+        {VITAL_PRESETS.map((p) => (
+          <option key={p.key} value={p.label} />
+        ))}
+      </datalist>
+      {rows.length > 0 && <div className="hc-edit-ui mt-1.5 text-[10.5px] text-slate-400">Enter jumps to the next value · BP as 120/80 · ranges are adult reference values</div>}
+    </div>
+  )
 }
 
 /** A small word processor: bold, italic, underline, heading, bullet and numbered lists. */

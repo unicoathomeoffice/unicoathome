@@ -357,32 +357,54 @@ function CountdownTiles({ at, checkInAt, status, now, big, className }: { at: st
         : { wrap: 'bg-primary-50 text-primary-700 ring-primary/25', tile: 'text-navy', label: 'Starts in' }
   const colon = <span className={cx('hc-blink font-extrabold', big ? 'pb-3 text-[20px]' : 'text-[13px]')}>:</span>
   if (!big) {
-    // board card (narrow column): label on its own line, then compact tiles that always fit — "2d 17:53:41"
-    // eye-catching: a solid coloured strip with white digit tiles
-    const fill = started ? 'bg-gradient-to-r from-[#16A34A] to-[#15803D]' : late ? 'bg-gradient-to-r from-[#DC2626] to-[#B91C1C]' : sec != null && sec < 2 * 3600 ? 'bg-gradient-to-r from-[#F59E0B] to-[#D97706]' : 'bg-gradient-to-r from-[#0090CA] to-[#1F3864]'
-    const mini = (v: string) => (
-      <span className={cx('min-w-[30px] overflow-hidden rounded-md bg-white px-1 text-center text-[18px] font-black leading-[28px] tabular-nums shadow-sm', theme.tile)}>
-        <span key={v} className="hc-tick block">
-          {v}
+    // board card (narrow column): a coloured glass panel — label + start time, frosted digit tiles with units
+    // ("2d 17:53:41"), and a bar that fills over the last 24 h before the visit.
+    // one flat colour per state — no gradient
+    const fill = started ? 'bg-[#16A34A]' : late ? 'bg-[#DC2626]' : sec != null && sec < 2 * 3600 ? 'bg-[#D97706]' : 'bg-[#0090CA]'
+    const target = new Date(started ? (checkInAt ?? at) : at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Dhaka' })
+    const [clockPart, ampm] = target.split(' ')
+    const pct = started || late ? 100 : sec == null ? 0 : Math.max(4, Math.min(100, 100 - (sec / 86400) * 100))
+    const tile = (v: string, unit: string) => (
+      <span className="flex min-w-0 flex-1 flex-col items-center">
+        <span className="w-full overflow-hidden rounded-md bg-white/20 text-center text-[15px] font-black leading-[24px] tabular-nums text-white">
+          <span key={v} className="hc-tick block">
+            {v}
+          </span>
         </span>
+        <span className="mt-px text-[8.5px] font-bold uppercase tracking-[.1em] text-white/75">{unit}</span>
       </span>
     )
+    const sep = <span className="hc-blink flex-none self-start text-[13px] font-black leading-[24px] text-white/80">:</span>
     return (
-      <span className={cx('flex w-full min-w-0 flex-col gap-1 rounded-xl px-2.5 py-2 text-white shadow-[0_4px_14px_rgba(15,23,42,.18)]', fill, urgent && 'hc-pulse', className)} suppressHydrationWarning>
-        <span className="text-[10.5px] font-extrabold uppercase tracking-[.1em] text-white/90">⏱ {theme.label}</span>
-        <span className="flex items-center gap-[3px] [&>.hc-blink]:text-white">
+      <span className={cx('flex w-full min-w-0 flex-col gap-1.5 rounded-xl px-2.5 pb-2 pt-1.5 text-white shadow-[0_3px_10px_rgba(15,23,42,.16)]', fill, urgent && 'hc-pulse', className)} suppressHydrationWarning>
+        {/* the visit time, large — the thing to catch at a glance */}
+        <span className="flex items-baseline justify-between gap-1">
+          <span className="whitespace-nowrap text-[9.5px] font-extrabold uppercase tracking-[.08em] text-white/85">{started ? 'Started' : late ? 'Was due' : 'Visit at'}</span>
+          <span className="whitespace-nowrap font-black tabular-nums leading-none">
+            <span className="text-[22px]">{clockPart}</span>
+            <span className="ml-0.5 text-[11px] font-extrabold">{ampm}</span>
+          </span>
+        </span>
+        <span className="h-px w-full bg-white/25" />
+        <span className="text-[9.5px] font-extrabold uppercase tracking-[.08em] text-white/85">{theme.label}</span>
+        <span className="-mt-1 flex w-full min-w-0 items-start gap-1">
           {d > 0 && sec != null && (
             <>
-              {mini(`${d}d`)}
-              <span className="w-0.5" />
+              {tile(String(d), d === 1 ? 'day' : 'days')}
+              <span className="w-px flex-none" />
             </>
           )}
-          {mini(parts[0])}
-          {colon}
-          {mini(parts[1])}
-          {colon}
-          {mini(parts[2])}
+          {tile(parts[0], 'hrs')}
+          {sep}
+          {tile(parts[1], 'min')}
+          {sep}
+          {tile(parts[2], 'sec')}
         </span>
+        {!started && (
+          <span className="h-1 w-full overflow-hidden rounded-full bg-white/25" title="How close the visit is (last 24 hours)">
+            <span className="block h-full rounded-full bg-white transition-[width] duration-1000" style={{ width: `${pct}%` }} />
+          </span>
+        )}
       </span>
     )
   }

@@ -111,7 +111,9 @@ export default async function FleetPage() {
                 const fc = carList.find((x) => x._id === String(c._id))!
                 return (
                   <div key={String(c._id)} className={cx('flex items-start gap-3.5 rounded-card border border-slate-200 p-4', c.isActive === false && 'opacity-60')}>
-                    <div className="flex size-12 flex-none items-center justify-center rounded-[10px] bg-slate-100 text-[14px] font-bold text-slate-600">{(c.name ?? 'Car').replace(/^Car\s*/i, 'C') || 'C'}</div>
+                    <div className="flex size-12 flex-none items-center justify-center rounded-xl bg-gradient-to-br from-primary-50 to-[#E0F2FE] text-primary-700 ring-1 ring-primary/15" title={c.name ?? 'Car'}>
+                      <Car size={22} />
+                    </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-[15px] font-bold">

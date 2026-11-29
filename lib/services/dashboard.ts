@@ -179,7 +179,8 @@ export function boardQuery(p: BoardFilters) {
   const and: any[] = []
   const statuses = p.status?.split(',').filter(Boolean)
   if (statuses?.length) f.status = { $in: statuses }
-  if (!statuses?.some((s) => s === 'CLOSED' || s === 'CANCELLED')) {
+  // a date filter shows that period's closed / cancelled visits too; otherwise only the last 3 days of them
+  if (!statuses?.some((s) => s === 'CLOSED' || s === 'CANCELLED') && !(p.date && p.date !== 'all')) {
     const cut = new Date(Date.now() - 3 * 86400_000)
     and.push({ $or: [{ status: { $nin: ['CLOSED', 'CANCELLED'] } }, { 'timeline.closedAt': { $gte: cut } }, { 'timeline.cancelledAt': { $gte: cut } }] })
   }
@@ -196,7 +197,23 @@ export function boardQuery(p: BoardFilters) {
       start = dayRange(today).start
       end = new Date(start.getTime() + 7 * 86400_000)
     } else if (/^\d{4}-\d{2}-\d{2}$/.test(p.date)) ({ start, end } = dayRange(p.date))
-    else start = end = null as any
+    else if (p.date === 'month' || p.date === 'lastmonth' || p.date === 'nextmonth' || /^m:\d{4}-\d{2}$/.test(p.date)) {
+      // a whole calendar month (Dhaka): this / last / next month, or "m:2026-11"
+      let [y, m] = today.split('-').map(Number)
+      if (p.date === 'lastmonth') m -= 1
+      else if (p.date === 'nextmonth') m += 1
+      else if (p.date.startsWith('m:')) [y, m] = p.date.slice(2).split('-').map(Number)
+      const first = new Date(Date.UTC(y, m - 1, 1))
+      const next = new Date(Date.UTC(y, m, 1))
+      start = dayRange(first.toISOString().slice(0, 10)).start
+      end = dayRange(next.toISOString().slice(0, 10)).start
+    } else if (/^r:\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}$/.test(p.date)) {
+      // a custom range "r:2026-11-01_2026-12-31" (both days included, max a year)
+      const [a, b] = p.date.slice(2).split('_').sort()
+      start = dayRange(a).start
+      end = dayRange(b).end
+      if (end.getTime() - start.getTime() > 366 * 86400_000) end = new Date(start.getTime() + 366 * 86400_000)
+    } else start = end = null as any
     if (start) {
       const ymd = [isoDay(start)]
       for (let t = start.getTime() + 86400_000; t < end.getTime(); t += 86400_000) ymd.push(isoDay(t))

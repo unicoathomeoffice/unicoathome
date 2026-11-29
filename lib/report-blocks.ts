@@ -27,7 +27,7 @@ export type ReportBlock = {
   type: BlockType
   title?: string
   hidden?: boolean
-  /** rich: { html }; table: { rows: string[][] }; checklist: { hide: string[] } */
+  /** rich: { html }; table: { rows: string[][] }; checklist: { hide: string[] }; auto blocks edited by hand: patient/stamps { rows }, labs/notes/billing { html } */
   data?: { html?: string; rows?: string[][]; hide?: string[] }
 }
 
@@ -82,7 +82,7 @@ export const ReportBlockInput = z.object({
   data: z
     .object({
       html: z.string().max(20_000).optional(),
-      rows: z.array(z.array(z.string().max(200)).max(6)).max(60).optional(),
+      rows: z.array(z.array(z.string().max(1000)).max(6)).max(60).optional(),
       hide: z.array(z.string().max(60)).max(80).optional(),
     })
     .optional(),

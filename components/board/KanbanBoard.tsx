@@ -146,6 +146,9 @@ export function KanbanBoard({ rows, canManage, canAssign, canCreate }: { rows: B
   )
 }
 
+/** Statuses whose card shows the live countdown (which then carries the visit time, so the SLA time pill is dropped). */
+const COUNTDOWN_STATUSES = ['NEW', 'VERIFIED', 'CONFIRMED', 'RESCHEDULED', 'ASSIGNED', 'ACCEPTED', 'EN_ROUTE']
+
 function KanbanCard({
   r,
   col,
@@ -178,8 +181,8 @@ function KanbanCard({
       <span aria-hidden className="absolute inset-y-0 left-0 w-1" style={{ background: STATUS_COLORS[r.status as Status]?.[2] ?? '#94A3B8' }} />
       <span
         aria-hidden
-        className="pointer-events-none absolute -right-3 bottom-9 -z-10 -rotate-[14deg] select-none whitespace-nowrap text-[38px] font-black uppercase leading-none tracking-tight"
-        style={{ color: STATUS_COLORS[r.status as Status]?.[2] ?? '#94A3B8', opacity: 0.16 }}
+        className="pointer-events-none absolute -right-2 -bottom-1 -z-10 -rotate-[8deg] select-none whitespace-nowrap text-[30px] font-black uppercase leading-none tracking-tight"
+        style={{ color: STATUS_COLORS[r.status as Status]?.[2] ?? "#94A3B8", opacity: 0.09 }}
       >
         {STATUS_LABEL[r.status as Status] ?? r.status}
       </span>
@@ -214,8 +217,8 @@ function KanbanCard({
           </span>
         ) : (
           <>
-            {r.scheduledAt && ['NEW', 'VERIFIED', 'CONFIRMED', 'RESCHEDULED', 'ASSIGNED', 'ACCEPTED', 'EN_ROUTE'].includes(r.status) && <VisitCountdown at={r.scheduledAt} status={r.status} size="card" />}
-            {r.sla && (
+            {r.scheduledAt && COUNTDOWN_STATUSES.includes(r.status) && <VisitCountdown at={r.scheduledAt} status={r.status} size="card" />}
+            {r.sla && !(r.scheduledAt && COUNTDOWN_STATUSES.includes(r.status) && /^(At |Starts in |Due \d+ min ago)/.test(r.sla.label ?? '')) && (
               <div className="flex max-w-full overflow-hidden rounded-full" title={r.sla.label}>
                 <SlaPill tone={r.sla.tone} label={r.sla.label} />
               </div>

@@ -5,6 +5,7 @@ import { ROLE_LABEL, TRANSPORT_MODE_LABEL, PAYMENT_METHOD_LABEL, type Role } fro
 import { date, day, dayNum, dur, isoDay, minutesBetween, phone, taka, time, clock } from '@/lib/format'
 import { blockDef, sanitizeHtml, type ReportBlock } from '@/lib/report-blocks'
 import { GENDER, vitalRows } from '@/components/request-detail/lib'
+import { FLAG_STYLE, vitalFlag } from '@/lib/vitals-ref'
 
 export type ReportData = {
   r: any
@@ -77,9 +78,9 @@ function Table({ cols, rows }: { cols: string[]; rows: string[][] }) {
   return (
     <table className="w-full border-collapse text-[12px]">
       <thead>
-        <tr className="text-left text-[10.5px] uppercase tracking-[.04em] text-slate-500">
+        <tr className="bg-slate-50 text-left text-[10.5px] uppercase tracking-[.04em] text-slate-500">
           {cols.map((c) => (
-            <th key={c} className="pb-1 font-semibold">
+            <th key={c} className="px-2 py-1 font-semibold first:rounded-l-md last:rounded-r-md">
               {c}
             </th>
           ))}
@@ -89,7 +90,7 @@ function Table({ cols, rows }: { cols: string[]; rows: string[][] }) {
         {rows.map((row, i) => (
           <tr key={i} className="border-t border-slate-100">
             {cols.map((_, j) => (
-              <td key={j} className={`py-[5px] ${j === 0 ? 'font-semibold' : ''}`}>
+              <td key={j} className={`px-2 py-[5px] ${j === 0 ? 'font-semibold' : ''}`}>
                 {row[j] ?? ''}
               </td>
             ))}
@@ -97,6 +98,74 @@ function Table({ cols, rows }: { cols: string[]; rows: string[][] }) {
         ))}
       </tbody>
     </table>
+  )
+}
+
+/** The patient / visit columns as plain text — the starting point when that block is edited by hand. */
+export function patientParts(d: ReportData): string[][] {
+  const { r } = d
+  const p = d.patient ?? {}
+  const ps = r.patientSnapshot ?? {}
+  const team = [r.primaryStaff, ...(r.secondaryStaff ?? [])].filter(Boolean)
+  const s = r.scheduledAt
+  const slotRange = r.slot ? clock(r.slot) : s ? `${time(s)} – ${time(new Date(new Date(s).getTime() + (r.expectedDurationMin ?? 45) * 60_000))}` : ''
+  const patientLines = [
+    [p.ageYears ?? ps.ageYears, GENDER[p.gender ?? ps.gender], (p.uhid ?? ps.uhid) && `UHID ${p.uhid ?? ps.uhid}`, p.bloodGroup].filter((x) => x != null && x !== '').join(' · '),
+    p.address?.full ? [p.address.full, p.address.area].filter(Boolean).join(', ') : ps.address,
+    `${phone(p.phone ?? ps.phone) ?? ''}${p.guardian?.name ? ` · Guardian: ${p.guardian.name}${p.guardian.relation ? ` (${p.guardian.relation})` : ''}` : ''}`,
+    (p.allergies ?? []).length ? `Allergies: ${p.allergies.join(', ')}` : '',
+  ]
+  const visitLines = [
+    (r.services ?? []).map((x: any) => x.name).join(' · '),
+    team.length ? team.map(staffLabel).join(' · ') : 'No team assigned',
+    r.transport?.mode ? `Transport: ${[TRANSPORT_MODE_LABEL[r.transport.mode as 'UNICO_CAR'], r.vehicle?.name, r.driver?.name].filter(Boolean).join(' · ')}` : '',
+  ]
+  const clean = (xs: unknown[]) => xs.map((x) => String(x ?? '').trim()).filter(Boolean).join('\n')
+  return [
+    ['Patient', String(p.name ?? ps.name ?? ''), clean(patientLines)],
+    ['Visit', s ? `${day(s)} ${isoDay(s).slice(0, 4)} · ${slotRange}` : 'Not scheduled', clean(visitLines)],
+  ]
+}
+
+/** The visit-time tiles as the visit recorded them — also the starting point when they are edited by hand. */
+export function stampCells(d: ReportData): [string, string][] {
+  const { r } = d
+  const v = r.visit ?? {}
+  const t = r.timeline ?? {}
+  const late = minutesBetween(r.scheduledAt, t.checkInAt)
+  return [
+    ['Requested', t.requestedAt ? `${dayNum(t.requestedAt)} ${time(t.requestedAt)}` : '—'],
+    ['Confirmed', t.confirmedAt ? `${dayNum(t.confirmedAt)} ${time(t.confirmedAt)}` : '—'],
+    ['Check-in', t.checkInAt ? `${time(t.checkInAt)}${late != null && late !== 0 ? ` (${late > 0 ? '+' : ''}${late})` : ''}` : '—'],
+    ['Check-out', time(t.checkOutAt)],
+    ['Duration', dur(v.durationMin)],
+  ]
+}
+
+/** Vitals on the sheet: one tile per reading — value, unit, normal range, and a coloured flag when out of range. */
+export function VitalTiles({ rows }: { rows: string[][] }) {
+  return (
+    <div className="grid grid-cols-4 gap-2">
+      {rows.map((row, i) => {
+        const f = vitalFlag(row[0] ?? '', row[1] ?? '', row[2] ?? '')
+        const s = FLAG_STYLE[f.status]
+        return (
+          <div key={i} className={`rounded-lg border px-2.5 py-1.5 ${s.tile}`}>
+            <div className="truncate text-[10px] font-semibold uppercase tracking-[.05em] text-slate-500">{row[0] || '—'}</div>
+            <div className="mt-px flex items-baseline gap-1">
+              <span className={`text-[16px] font-bold leading-6 tabular-nums ${f.status === 'high' || f.status === 'low' ? s.text : 'text-slate-900'}`}>{row[1] || '—'}</span>
+              {row[2] && <span className="text-[10.5px] text-slate-500">{row[2]}</span>}
+            </div>
+            {(f.range || f.status !== 'none') && (
+              <div className="flex items-center justify-between gap-1 text-[9.5px] leading-[13px]">
+                {f.range && <span className="truncate text-slate-400">ref {f.range}</span>}
+                {f.status !== 'none' && <span className={`font-bold ${s.text}`}>{s.label}</span>}
+              </div>
+            )}
+          </div>
+        )
+      })}
+    </div>
   )
 }
 
@@ -108,8 +177,31 @@ function Block({ b, d }: { b: ReportBlock; d: ReportData }) {
   const t = r.timeline ?? {}
   const p = p0 ?? {}
   const nameOf = (x: unknown) => (x ? names[String(x)] : undefined)
+  // labs, notes and billing rewritten by hand in the editor
+  if ((b.type === 'labs' || b.type === 'notes' || b.type === 'billing') && b.data?.html != null) {
+    return (
+      <div>
+        <H className="mb-1.5">{title}</H>
+        <Rich html={b.data.html} empty={def.hint} />
+      </div>
+    )
+  }
   switch (b.type) {
     case 'patient': {
+      if (b.data?.rows?.length) {
+        // edited by hand: [label, heading, details] per column
+        return (
+          <div className="grid grid-cols-2 gap-5">
+            {b.data.rows.slice(0, 2).map((c, i) => (
+              <div key={i}>
+                <H>{c[0] || (i ? 'Visit' : 'Patient')}</H>
+                <div className="mt-1 text-[16px] font-bold">{c[1]}</div>
+                <div className="whitespace-pre-line text-[12px] leading-[18px] text-slate-700">{c[2]}</div>
+              </div>
+            ))}
+          </div>
+        )
+      }
       const team = [r.primaryStaff, ...(r.secondaryStaff ?? [])].filter(Boolean)
       const s = r.scheduledAt
       const slotRange = r.slot ? clock(r.slot) : s ? `${time(s)} – ${time(new Date(new Date(s).getTime() + (r.expectedDurationMin ?? 45) * 60_000))}` : ''
@@ -152,20 +244,15 @@ function Block({ b, d }: { b: ReportBlock; d: ReportData }) {
       )
     }
     case 'stamps': {
-      const late = minutesBetween(r.scheduledAt, t.checkInAt)
-      const cells: [string, string][] = [
-        ['Requested', t.requestedAt ? `${dayNum(t.requestedAt)} ${time(t.requestedAt)}` : '—'],
-        ['Confirmed', t.confirmedAt ? `${dayNum(t.confirmedAt)} ${time(t.confirmedAt)}` : '—'],
-        ['Check-in', t.checkInAt ? `${time(t.checkInAt)}${late != null && late !== 0 ? ` (${late > 0 ? '+' : ''}${late})` : ''}` : '—'],
-        ['Check-out', time(t.checkOutAt)],
-        ['Duration', dur(v.durationMin)],
-      ]
+      const cells = b.data?.rows?.length ? b.data.rows.map((x) => [x[0] ?? '', x[1] ?? ''] as [string, string]) : stampCells(d)
       return (
-        <div className="grid grid-cols-5 gap-2">
+        <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(Math.max(cells.length, 1), 6)}, minmax(0, 1fr))` }}>
           {cells.map(([l, val]) => (
             <div key={l} className="rounded-lg border border-slate-200 px-2.5 py-2">
               <div className="text-[10px] font-semibold uppercase tracking-[.05em] text-slate-500">{l}</div>
-              <div className="mt-0.5 text-[13px] font-bold">{val}</div>
+              <div className="mt-0.5 truncate text-[13px] font-bold" title={val}>
+                {val}
+              </div>
             </div>
           ))}
         </div>
@@ -201,18 +288,30 @@ function Block({ b, d }: { b: ReportBlock; d: ReportData }) {
         </div>
       )
     }
-    case 'vitals':
+    case 'vitals': {
+      const rows = (b.data?.rows ?? autoRows('vitals', d)).filter((x) => (x[0] ?? '').trim() || (x[1] ?? '').trim())
+      const out = rows.filter((x) => ['high', 'low'].includes(vitalFlag(x[0], x[1], x[2]).status)).length
+      return (
+        <div>
+          <H className="mb-1.5 flex items-center gap-2">
+            <span>
+              {title}
+              {v.vitals?.recordedAt ? ` · ${time(v.vitals.recordedAt)}` : ''}
+            </span>
+            {rows.length > 0 && <span className={`rounded-full px-1.5 py-px text-[9.5px] tracking-[.04em] ${out ? 'bg-[#FEE2E2] text-[#B91C1C]' : 'bg-[#DCFCE7] text-[#15803D]'}`}>{out ? `${out} out of range` : 'all within range'}</span>}
+          </H>
+          {rows.length ? <VitalTiles rows={rows} /> : <div className="text-[12px] text-slate-500">Not recorded</div>}
+          {v.vitals?.flagged && !b.data?.rows && <div className="mt-1.5 text-[11px] text-[#B45309]">Flagged to coordinator and on-call doctor at {time(v.vitals.recordedAt)}.</div>}
+        </div>
+      )
+    }
     case 'medications': {
       const rows = b.data?.rows ?? autoRows(b.type, d)
       return (
         <div>
-          <H className="mb-1.5">
-            {title}
-            {b.type === 'vitals' && v.vitals?.recordedAt ? ` · ${time(v.vitals.recordedAt)}` : ''}
-          </H>
-          {rows.length ? <Table cols={def.cols!} rows={rows} /> : <div className="text-[12px] text-slate-500">{b.type === 'vitals' ? 'Not recorded' : 'No medication given'}</div>}
-          {b.type === 'vitals' && v.vitals?.flagged && !b.data?.rows && <div className="mt-1.5 text-[11px] text-[#B45309]">Flagged to coordinator and on-call doctor at {time(v.vitals.recordedAt)}.</div>}
-          {b.type === 'medications' && (v.consumables ?? []).length > 0 && <div className="mt-1 text-[12px] text-slate-500">Consumables: {v.consumables.map((c: any) => `${c.item} × ${c.qty}`).join(' · ')}</div>}
+          <H className="mb-1.5">{title}</H>
+          {rows.length ? <Table cols={def.cols!} rows={rows} /> : <div className="text-[12px] text-slate-500">No medication given</div>}
+          {(v.consumables ?? []).length > 0 &&<div className="mt-1 text-[12px] text-slate-500">Consumables: {v.consumables.map((c: any) => `${c.item} × ${c.qty}`).join(' · ')}</div>}
         </div>
       )
     }
