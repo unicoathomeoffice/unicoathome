@@ -355,7 +355,35 @@ function CountdownTiles({ at, checkInAt, status, now, big, className }: { at: st
       : sec != null && sec < 2 * 3600
         ? { wrap: 'bg-[#FEF3C7] text-[#B45309] ring-[#FCD34D]', tile: 'text-[#92400E]', label: 'Starts in' }
         : { wrap: 'bg-primary-50 text-primary-700 ring-primary/25', tile: 'text-navy', label: 'Starts in' }
-  const colon = <span className={cx('hc-blink font-extrabold', big ? 'pb-3 text-[20px]' : 'text-[15px]')}>:</span>
+  const colon = <span className={cx('hc-blink font-extrabold', big ? 'pb-3 text-[20px]' : 'text-[13px]')}>:</span>
+  if (!big) {
+    // board card (narrow column): label on its own line, then compact tiles that always fit — "2d 17:53:41"
+    const mini = (v: string) => (
+      <span className={cx('min-w-[24px] overflow-hidden rounded-md bg-white/90 px-1 text-center text-[14px] font-extrabold leading-[22px] tabular-nums ring-1 ring-black/5', theme.tile)}>
+        <span key={v} className="hc-tick block">
+          {v}
+        </span>
+      </span>
+    )
+    return (
+      <span className={cx('flex w-full min-w-0 flex-col gap-1 rounded-xl px-2.5 py-1.5 ring-1', theme.wrap, urgent && 'hc-pulse', className)} suppressHydrationWarning>
+        <span className="text-[10px] font-bold uppercase tracking-[.06em]">⏱ {theme.label}</span>
+        <span className="flex items-center gap-[3px]">
+          {d > 0 && sec != null && (
+            <>
+              {mini(`${d}d`)}
+              <span className="w-0.5" />
+            </>
+          )}
+          {mini(parts[0])}
+          {colon}
+          {mini(parts[1])}
+          {colon}
+          {mini(parts[2])}
+        </span>
+      </span>
+    )
+  }
   return (
     <span
       className={cx('relative inline-flex items-center gap-2 rounded-xl ring-1', big ? 'px-3 py-1' : 'w-full justify-between px-2.5 py-1.5', theme.wrap, urgent && 'hc-pulse', className)}

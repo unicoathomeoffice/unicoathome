@@ -441,7 +441,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
       <div className="flex flex-col gap-4">
         {/* main content on the left; the Visit desk as a sticky sidebar on the right (stacked above on smaller screens) */}
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px] xl:items-start">
-          <aside className="flex min-w-0 flex-col gap-4 xl:sticky xl:top-4 xl:order-last xl:max-h-[calc(100dvh-6rem)] xl:overflow-y-auto xl:pb-20 hc-scroll">
+          <aside className="flex min-w-0 flex-col gap-3 xl:sticky xl:top-0 xl:order-last xl:max-h-[calc(100dvh-5.5rem)] xl:overflow-y-auto xl:overscroll-contain xl:pb-24 xl:pr-1 hc-scroll [&>*]:shrink-0">
             {/* ① status & actions */}
             <section className="overflow-hidden rounded-card bg-white shadow-card ring-1 ring-slate-200/60">
               <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-gradient-to-r from-primary-50 to-white px-4 py-3">
