@@ -17,7 +17,15 @@ export function ExportImageButton({ fileName, kind = 'o' }: { fileName: string; 
       if (!sheets.length) throw new Error('Nothing to export')
       document.body.classList.add('hc-exporting') // hides the editor's toolbars while drawing
       for (const [i, el] of sheets.entries()) {
-        const url = await toPng(el, { pixelRatio: 2, backgroundColor: '#ffffff', cacheBust: true })
+        // draw the sheet alone at its own size: no centring margin (it shifted the page right and cut the edge), no shadow
+        const url = await toPng(el, {
+          pixelRatio: 2,
+          backgroundColor: '#ffffff',
+          cacheBust: true,
+          width: el.offsetWidth,
+          height: el.scrollHeight,
+          style: { margin: '0', boxShadow: 'none', transform: 'none' },
+        })
         const a = document.createElement('a')
         a.href = url
         a.download = `${fileName}${sheets.length > 1 ? `-${i + 1}` : ''}.png`

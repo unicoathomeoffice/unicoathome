@@ -61,8 +61,7 @@ export function ReportSheet({ data, blocks, edit }: { data: ReportData; blocks: 
           return <div key={b.id}>{edit ? edit(b, view) : view}</div>
         })}
       </div>
-      <div className="mt-4 flex justify-between text-[10px] text-slate-400">
-        <span>Confidential medical record · retained 7 years{data.auditId ? ` · audit id ${data.auditId.slice(0, 4)}…${data.auditId.slice(-3)}` : ''}</span>
+      <div className="mt-4 flex justify-end text-[10px] text-slate-400">
         <span>Unico HomeCare · {r.requestNo}</span>
       </div>
     </div>
@@ -259,6 +258,31 @@ function Block({ b, d }: { b: ReportBlock; d: ReportData }) {
       )
     }
     case 'checklist': {
+      const edited = b.data?.rows?.length ? b.data.rows : null
+      if (edited) {
+        const done = edited.filter((x) => x[0] === '1').length
+        return (
+          <div>
+            <H className="mb-1.5">
+              {title} · {done} / {edited.length}
+            </H>
+            <table className="w-full border-collapse text-[12px]">
+              <tbody>
+                {edited.map((x, i) => (
+                  <tr key={i} className="border-t border-slate-100">
+                    <td className={`w-4 py-[5px] ${x[0] === '1' ? 'text-[#15803D]' : 'text-slate-300'}`}>{x[0] === '1' ? '✓' : '○'}</td>
+                    <td className={`py-[5px] ${x[0] === '1' ? '' : 'text-slate-500'}`}>
+                      {x[1]}
+                      {x[2] && <span className="text-slate-500"> — {x[2]}</span>}
+                    </td>
+                    <td className="whitespace-nowrap py-[5px] text-right text-slate-500">{x[3] || (x[0] === '1' ? '' : 'not done')}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )
+      }
       const hide = new Set(b.data?.hide ?? [])
       const list: any[] = (v.checklist ?? []).filter((c: any) => !hide.has(c.key))
       return (

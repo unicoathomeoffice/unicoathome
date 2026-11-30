@@ -44,6 +44,8 @@ import {
   Trash2,
   Type,
   Underline,
+  Undo2,
+  Redo2,
   Unlock,
   User,
   type LucideIcon,
@@ -92,10 +94,60 @@ export function ReportEditor({ requestId, requestNo, data, initial, saved, statu
   const blocksRef = useRef(blocks)
   blocksRef.current = blocks
 
+  // undo / redo: every change keeps the report as it was; quick typing in one field counts as one step
+  const past = useRef<ReportBlock[][]>([])
+  const future = useRef<ReportBlock[][]>([])
+  const lastPush = useRef(0)
+  const [rev, setRev] = useState(0) // bumped on undo / redo so the text editors show the restored text
+  const [, setHist] = useState(0)
   const change = (next: ReportBlock[]) => {
+    const now = Date.now()
+    if (now - lastPush.current > 800 || !past.current.length) {
+      past.current = [...past.current.slice(-79), blocksRef.current]
+      future.current = []
+    }
+    lastPush.current = now
     setBlocks(next)
     setDirty(true)
+    setHist((h) => h + 1)
   }
+  const undo = () => {
+    const prev = past.current.pop()
+    if (!prev) return
+    future.current.push(blocksRef.current)
+    lastPush.current = 0
+    setBlocks(prev)
+    setDirty(true)
+    setRev((r) => r + 1)
+  }
+  const redo = () => {
+    const next = future.current.pop()
+    if (!next) return
+    past.current.push(blocksRef.current)
+    lastPush.current = 0
+    setBlocks(next)
+    setDirty(true)
+    setRev((r) => r + 1)
+  }
+  // Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z) when not typing in a field — inside a field the browser's own undo works first
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey)) return
+      const t = e.target as HTMLElement | null
+      if (t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return
+      const k = e.key.toLowerCase()
+      if (k === 'z' && !e.shiftKey) {
+        e.preventDefault()
+        undo()
+      } else if (k === 'y' || (k === 'z' && e.shiftKey)) {
+        e.preventDefault()
+        redo()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const patch = (id: string, p: Partial<ReportBlock>) => change(blocksRef.current.map((b) => (b.id === id ? { ...b, ...p, data: p.data ? { ...b.data, ...p.data } : b.data } : b)))
   const move = (id: string, dir: -1 | 1) => {
     const i = blocks.findIndex((b) => b.id === id)
@@ -165,7 +217,7 @@ export function ReportEditor({ requestId, requestNo, data, initial, saved, statu
     const def = blockDef(b.type)
     const i = blocks.findIndex((x) => x.id === b.id)
     return (
-      <div id={`blk-${b.id}`} className={cx('group relative -mx-3 rounded-xl px-3 py-2 ring-1 transition', b.hidden ? 'opacity-40 ring-dashed ring-slate-300' : 'ring-transparent hover:ring-primary/30', !final && 'hover:bg-primary-50/30')}>
+      <div id={`blk-${b.id}`} data-blk="" data-hidden={b.hidden ? '1' : undefined} className={cx('group relative -mx-3 rounded-xl px-3 py-2 ring-1 transition', b.hidden ? 'opacity-40 ring-dashed ring-slate-300' : 'ring-transparent hover:ring-primary/30', !final && 'hover:bg-primary-50/30')}>
         {!final && (
           <div className="hc-edit-ui absolute -top-3.5 right-2 z-10 hidden items-center gap-0.5 rounded-lg bg-white px-1 py-0.5 shadow-md ring-1 ring-slate-200 group-hover:flex">
             <span className="flex items-center gap-1 px-1.5 text-[11px] font-semibold text-slate-500">
@@ -201,7 +253,7 @@ export function ReportEditor({ requestId, requestNo, data, initial, saved, statu
 
   return (
     <div className="hc-scroll min-h-0 min-w-0 flex-1 overflow-y-auto bg-slate-100 print:overflow-visible">
-      <style>{`@page { size: A4; margin: 0 } @media print { html, body { background: #fff } .sheet { box-shadow: none !important; margin: 0 !important } .hc-edit-ui, .no-print { display: none !important } } .hc-exporting .hc-edit-ui { display: none !important } @media print { body * { visibility: hidden !important } .sheet, .sheet * { visibility: visible !important } .sheet { position: absolute; left: 0; top: 0 } .hc-edit-ui { display: none !important } }`}</style>
+      <style>{`@page { size: A4; margin: 0 } @media print { html, body { background: #fff } .sheet { box-shadow: none !important; margin: 0 !important } .hc-edit-ui, .no-print { display: none !important } } .hc-exporting .hc-edit-ui, .hc-exporting [data-hidden="1"] { display: none !important } .hc-exporting [data-blk] { box-shadow: none !important; background: transparent !important; opacity: 1 !important } @media print { [data-hidden="1"] { display: none !important } [data-blk] { box-shadow: none !important; background: transparent !important } } @media print { body * { visibility: hidden !important } .sheet, .sheet * { visibility: visible !important } .sheet { position: absolute; left: 0; top: 0 } .hc-edit-ui { display: none !important } }`}</style>
       {/* top bar */}
       <div className="no-print sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-2 px-4 py-2.5">
@@ -236,6 +288,16 @@ export function ReportEditor({ requestId, requestNo, data, initial, saved, statu
                 ))}
               </select>
             </label>
+          )}
+          {!final && (
+            <span className="flex overflow-hidden rounded-lg border border-slate-300">
+              <button type="button" title="Undo (Ctrl+Z)" aria-label="Undo" disabled={!past.current.length} onClick={undo} className="flex h-9 w-9 items-center justify-center bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-35">
+                <Undo2 size={16} />
+              </button>
+              <button type="button" title="Redo (Ctrl+Y)" aria-label="Redo" disabled={!future.current.length} onClick={redo} className="flex h-9 w-9 items-center justify-center border-l border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-35">
+                <Redo2 size={16} />
+              </button>
+            </span>
           )}
           {!final && (
             <button type="button" className={btnClass('o', 'sm')} disabled={!!busy} onClick={() => save()}>
@@ -320,7 +382,7 @@ export function ReportEditor({ requestId, requestNo, data, initial, saved, statu
               <Lock size={15} /> This report is final. {canReopen ? 'Reopen it to make changes.' : 'Ask a coordinator to reopen it.'}
             </div>
           )}
-          <ReportSheet data={data} blocks={blocks} edit={edit} />
+          <ReportSheet key={rev} data={data} blocks={blocks} edit={edit} />
         </div>
       </div>
     </div>
@@ -353,7 +415,7 @@ function BlockEditor({ b, d, view, onPatch }: { b: ReportBlock; d: ReportData; v
     )
   }
   if (b.type === 'vitals') {
-    return <VitalsEditor title={b.title || def.label} rows={b.data?.rows ?? autoRows('vitals', d)} edited={!!b.data?.rows} recordedAt={d.r.visit?.vitals?.recordedAt} onChange={(rows) => onPatch({ data: { rows } })} />
+    return <VitalsEditor title={b.title || def.label} onTitle={(title) => onPatch({ title })} rows={b.data?.rows ?? autoRows('vitals', d)} edited={!!b.data?.rows} recordedAt={d.r.visit?.vitals?.recordedAt} onChange={(rows) => onPatch({ data: { rows } })} />
   }
   if (def.kind === 'table') {
     const rows = b.data?.rows ?? autoRows(b.type as 'vitals' | 'medications', d)
@@ -361,7 +423,7 @@ function BlockEditor({ b, d, view, onPatch }: { b: ReportBlock; d: ReportData; v
     const set = (next: string[][]) => onPatch({ data: { rows: next } })
     return (
       <div>
-        <div className="mb-1.5 text-[11px] font-bold uppercase tracking-[.08em] text-primary-700">{b.title || def.label}</div>
+        <TitleInput value={b.title} placeholder={def.label} onChange={(title) => onPatch({ title })} />
         <table className="w-full border-collapse text-[12px]">
           <thead>
             <tr className="bg-slate-50 text-left text-[10.5px] uppercase tracking-[.04em] text-slate-500">
@@ -402,9 +464,22 @@ function BlockEditor({ b, d, view, onPatch }: { b: ReportBlock; d: ReportData; v
   if (b.type === 'checklist') {
     const all: any[] = d.r.visit?.checklist ?? []
     const hide = new Set(b.data?.hide ?? [])
+    const rows = b.data?.rows?.length ? b.data.rows : null
+    if (rows) return <ChecklistRowsEditor title={b.title} placeholder={blockDef(b.type).label} onTitle={(title) => onPatch({ title })} rows={rows} onChange={(next) => onPatch({ data: { rows: next } })} />
+    // start editing from exactly what the sheet shows (hidden steps left out)
+    const startEdit = () => {
+      const time = (x?: string) => (x ? new Date(x).toLocaleTimeString('en-US', { timeZone: 'Asia/Dhaka', hour: 'numeric', minute: '2-digit' }) : '')
+      const seed = all
+        .filter((c) => !hide.has(c.key))
+        .map((c) => [c.done ? '1' : '', `${c.label}${c.mandatory ? ' *' : ''}`, c.note ?? '', c.done ? [time(c.doneAt), d.names[String(c.doneBy)]].filter(Boolean).join(' · ') : ''])
+      onPatch({ data: { rows: seed.length ? seed : [['', '', '', '']] } })
+    }
     return (
       <div>
         {view}
+        <button type="button" onClick={startEdit} className="hc-edit-ui mt-1.5 inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11.5px] font-semibold text-primary-700 shadow-sm ring-1 ring-primary/25 transition hover:bg-primary-50">
+          <PenLine size={12} /> Edit text
+        </button>
         {all.length > 0 && (
           <div className="hc-edit-ui mt-1.5 flex flex-wrap gap-1.5">
             {all.map((c) => (
@@ -419,6 +494,68 @@ function BlockEditor({ b, d, view, onPatch }: { b: ReportBlock; d: ReportData; v
     )
   }
   return <>{view}</>
+}
+
+/** A block heading you can rename in place (empty = the block's usual name). */
+function TitleInput({ value, placeholder, onChange, className, size }: { value?: string; placeholder: string; onChange: (t: string) => void; className?: string; size?: number }) {
+  return (
+    <input
+      aria-label="Heading"
+      title="Click to rename this heading"
+      size={size}
+      className={cx('mb-1.5 w-full rounded border border-transparent bg-transparent px-0.5 text-[11px] font-bold uppercase tracking-[.08em] text-primary-700 outline-none placeholder:text-primary-700 hover:border-slate-200 focus:border-primary focus:bg-white', className)}
+      value={value ?? ''}
+      placeholder={placeholder}
+      onChange={(e) => onChange(e.target.value)}
+    />
+  )
+}
+
+/** The checklist written by hand: tick / untick, the step, a note, and when / by whom — rows can be added and removed. */
+function ChecklistRowsEditor({ title, placeholder, onTitle, rows, onChange }: { title?: string; placeholder: string; onTitle: (t: string) => void; rows: string[][]; onChange: (rows: string[][]) => void }) {
+  const field = 'w-full min-w-0 rounded-md border border-transparent bg-transparent px-1.5 py-1 outline-none hover:border-slate-200 focus:border-primary focus:bg-white'
+  const set = (i: number, j: number, val: string) => onChange(rows.map((r, k) => (k === i ? [0, 1, 2, 3].map((m) => (m === j ? val : (r[m] ?? ''))) : r)))
+  const done = rows.filter((x) => x[0] === '1').length
+  return (
+    <div>
+      <div className="mb-1.5 flex items-center gap-1">
+        <TitleInput value={title} placeholder={placeholder} onChange={onTitle} className="mb-0 w-auto min-w-[120px] flex-none" size={Math.max((title || placeholder).length, 8)} />
+        <span className="text-[11px] font-bold uppercase tracking-[.08em] text-primary-700">
+          · {done} / {rows.length}
+        </span>
+      </div>
+      <div className="flex flex-col">
+        <div className="hc-edit-ui grid grid-cols-[28px_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,0.9fr)_22px] gap-1 px-0.5 pb-1 text-[10.5px] font-semibold uppercase tracking-[.04em] text-slate-400">
+          <span />
+          <span>Step</span>
+          <span>Note</span>
+          <span>Time · by</span>
+          <span />
+        </div>
+        {rows.map((x, i) => (
+          <div key={i} className="group/r grid grid-cols-[28px_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,0.9fr)_22px] items-center gap-1 border-t border-slate-100 py-0.5 text-[12px]">
+            <button
+              type="button"
+              aria-label={x[0] === '1' ? 'Mark not done' : 'Mark done'}
+              onClick={() => set(i, 0, x[0] === '1' ? '' : '1')}
+              className={cx('mx-auto flex size-5 items-center justify-center rounded-md text-[12px] font-bold', x[0] === '1' ? 'bg-[#16A34A] text-white' : 'border-2 border-slate-300 bg-white')}
+            >
+              {x[0] === '1' ? '✓' : ''}
+            </button>
+            <input aria-label="Step" className={cx(field, x[0] !== '1' && 'text-slate-500')} value={x[1] ?? ''} placeholder="Step" onChange={(e) => set(i, 1, e.target.value)} />
+            <input aria-label="Note" className={cx(field, 'text-slate-500')} value={x[2] ?? ''} placeholder="Note" onChange={(e) => set(i, 2, e.target.value)} />
+            <input aria-label="Time and by whom" className={cx(field, 'text-right text-slate-500')} value={x[3] ?? ''} placeholder={x[0] === '1' ? '10:20 AM · name' : 'not done'} onChange={(e) => set(i, 3, e.target.value)} />
+            <button type="button" aria-label="Remove step" onClick={() => onChange(rows.filter((_, k) => k !== i))} className="hc-edit-ui text-slate-300 hover:text-[#B91C1C]">
+              <Trash2 size={13} />
+            </button>
+          </div>
+        ))}
+      </div>
+      <button type="button" onClick={() => onChange([...rows, ['', '', '', '']])} className="hc-edit-ui mt-1 inline-flex items-center gap-1 text-[12px] font-semibold text-primary-700 hover:underline">
+        <Plus size={13} /> Add a step
+      </button>
+    </div>
+  )
 }
 
 const escapeText = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -491,7 +628,7 @@ function AutoBlockEditor({ b, d, view, onPatch }: { b: ReportBlock; d: ReportDat
   if (editedHtml != null) {
     return (
       <div>
-        <div className="mb-1.5 text-[11px] font-bold uppercase tracking-[.08em] text-primary-700">{b.title || def.label}</div>
+        <TitleInput value={b.title} placeholder={def.label} onChange={(title) => onPatch({ title })} />
         <RichEditor html={editedHtml} placeholder={def.hint} onChange={(html) => onPatch({ data: { html } })} />
       </div>
     )
@@ -509,7 +646,7 @@ function AutoBlockEditor({ b, d, view, onPatch }: { b: ReportBlock; d: ReportDat
  * reading shows at once whether it is normal, high or low against the adult range. BMI is offered from weight + height.
  * Rows stay plain [label, value, unit] so the saved report and the print sheet are unchanged.
  */
-function VitalsEditor({ title, rows, edited, recordedAt, onChange }: { title: string; rows: string[][]; edited: boolean; recordedAt?: string; onChange: (rows: string[][]) => void }) {
+function VitalsEditor({ title, onTitle, rows, edited, recordedAt, onChange }: { title: string; onTitle?: (t: string) => void; rows: string[][]; edited: boolean; recordedAt?: string; onChange: (rows: string[][]) => void }) {
   const wrap = useRef<HTMLDivElement>(null)
   const focusValue = (i: number) =>
     setTimeout(() => {
@@ -546,7 +683,7 @@ function VitalsEditor({ title, rows, edited, recordedAt, onChange }: { title: st
     <div ref={wrap}>
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[.08em] text-primary-700">
-          <HeartPulse size={14} /> {title}
+          <HeartPulse size={14} /> {onTitle ? <TitleInput value={title} placeholder="Vital signs" onChange={onTitle} className="mb-0 w-auto" size={Math.max(title.length, 8)} /> : title}
           {recordedAt && !edited ? <span className="font-semibold normal-case tracking-normal text-slate-400">· from the visit</span> : null}
         </span>
         {rows.length > 0 && (

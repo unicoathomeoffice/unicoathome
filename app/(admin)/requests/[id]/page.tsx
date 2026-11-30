@@ -425,15 +425,18 @@ export default async function RequestDetailPage({ params, searchParams }: { para
   return (
     <AdminPage
       title={
-        <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="truncate">{r.requestNo}</span>
+        <span className="flex min-w-0 items-center gap-x-2">
+          <span className="min-w-0 truncate text-xl leading-tight">{r.patientSnapshot?.name ?? patient?.name ?? 'Patient'}</span>
+          {(patient?.uhid ?? r.patientSnapshot?.uhid) && (
+            <span className="inline-flex h-7 flex-none items-center whitespace-nowrap rounded-full bg-slate-100 px-2.5 text-[12.5px] font-bold text-slate-600">UHID {patient?.uhid ?? r.patientSnapshot?.uhid}</span>
+          )}
           {r.scheduledAt && (
-            <span className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full bg-navy px-3 text-[13px] font-bold text-white">
+            <span className="inline-flex h-8 flex-none items-center gap-1.5 whitespace-nowrap rounded-full bg-navy px-3 text-[13px] font-bold text-white">
               <CalendarDays size={14} /> {dayNum(r.scheduledAt)} · {time(r.scheduledAt)}
             </span>
           )}
-          <VisitCountdown size="lg" className="hidden xl:inline-flex" at={r.scheduledAt ? new Date(r.scheduledAt).toISOString() : null} checkInAt={t.checkInAt ? new Date(t.checkInAt).toISOString() : null} status={status} />
-          <VisitCountdown className="xl:hidden" at={r.scheduledAt ? new Date(r.scheduledAt).toISOString() : null} checkInAt={t.checkInAt ? new Date(t.checkInAt).toISOString() : null} status={status} />
+          <VisitCountdown size="lg" className="hidden flex-none xl:inline-flex" at={r.scheduledAt ? new Date(r.scheduledAt).toISOString() : null} checkInAt={t.checkInAt ? new Date(t.checkInAt).toISOString() : null} status={status} />
+          <VisitCountdown className="flex-none xl:hidden" at={r.scheduledAt ? new Date(r.scheduledAt).toISOString() : null} checkInAt={t.checkInAt ? new Date(t.checkInAt).toISOString() : null} status={status} />
         </span>
       }
     >

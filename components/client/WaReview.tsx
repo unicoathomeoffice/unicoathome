@@ -290,18 +290,17 @@ export function WaReviewProvider({ overlay = false }: { overlay?: boolean } = {}
 
   return (
     <>
-      {/* the toggle: a green tab on the right edge while messages wait */}
+      {/* the toggle: a direct WhatsApp icon on the right edge while messages wait */}
       {!open && (
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="fixed bottom-24 right-0 z-[70] flex items-center gap-1.5 rounded-l-2xl bg-[#25D366] py-2.5 pl-3 pr-2.5 text-white shadow-[0_6px_20px_rgba(37,211,102,.45)] transition hover:pr-4 sm:bottom-28"
+          className="fixed bottom-24 right-4 z-[70] flex size-14 items-center justify-center rounded-full bg-[#25D366] text-white shadow-[0_6px_20px_rgba(37,211,102,.45)] transition hover:bg-[#1DA851] sm:bottom-28 sm:right-5"
           aria-label="Open WhatsApp messages waiting for approval"
           title="WhatsApp waiting for approval"
         >
-          <MessageCircle size={20} />
-          <span className="hidden text-[13px] font-bold sm:inline">WhatsApp</span>
-          <OutboxBadge className="ring-2 ring-white" />
+          <MessageCircle size={26} />
+          <OutboxBadge className="absolute -right-1 -top-1 ring-2 ring-white" />
         </button>
       )}
       {open && (

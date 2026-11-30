@@ -1,7 +1,7 @@
 'use client'
 // Request page → Invoice tab: the visit's hospital bills (uploaded here, or from H360 once connected), payment status
 // (Paid / Partially paid / Due / Waived) and sending the bill files on WhatsApp to the patient and care team.
-import { Fragment, useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { QrCode, Banknote, Building2, Check, CheckCircle2, ClipboardPaste, Download, Eye, FileText, Loader2, MessageCircle, Pencil, Plus, RefreshCw, Replace, Search, Trash2, Upload } from 'lucide-react'
 import { api, Drawer, useToast, compressImage } from '@/components/client'
@@ -724,6 +724,23 @@ function H360Bills({ requestId, canEdit, hasNumbered }: { requestId: string; can
     const t = setTimeout(() => load(q.trim()), q ? 400 : 0)
     return () => clearTimeout(t)
   }, [q, load])
+  // paid / due follow H360 by themselves: when the tab opens, this visit's H360 invoices are re-read once (quietly),
+  // so a bill paid at the counter after it was added shows as paid without pressing "Refresh paid / due"
+  const autoSynced = useRef(false)
+  useEffect(() => {
+    if (!hasNumbered || !canEdit || autoSynced.current) return
+    autoSynced.current = true
+    api<{ changed: number }>(`/requests/${requestId}/bills/h360/sync`, { method: 'POST' })
+      .then((r) => {
+        if (r.changed) {
+          toast(`${r.changed} invoice${r.changed === 1 ? '' : 's'} updated from H360`, 'ok')
+          router.refresh()
+          load(q.trim())
+        }
+      })
+      .catch(() => {}) // H360 down: the stored figures stay; the button still works
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requestId, hasNumbered, canEdit])
 
   async function add(b: H360Bill) {
     if (!b.samePatient && !confirm(`Invoice ${b.invoiceNo} is for ${b.name} (UHID ${b.uhid}), not this patient. Add it anyway?`)) return
