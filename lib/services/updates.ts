@@ -6,7 +6,7 @@ import { TRANSPORT_MODE_LABEL, VITALS } from '../constants'
 import { getSettings } from '../settings'
 import { renderTemplate, stripRequestNo, waNumber } from '../messaging'
 import { canQueue } from '../wa/status'
-import { ageGender, clock, date as fmtDate, taka, time as fmtTime } from '../format'
+import { ageGender, clock, date as fmtDate, phone as fmtPhone, taka, time as fmtTime } from '../format'
 import { bad } from '../api'
 import { withPeople } from './requests'
 
@@ -109,7 +109,16 @@ export async function buildGroupMessage(requestId: unknown) {
   await withPeople([r])
   const ps = r.patientSnapshot ?? {}
   // filled here (not templateVars): that one also makes short links, which this message does not use
-  const uhid = String(ps.uhid || (r.patientId ? (await Patient.findById(r.patientId).select('uhid').lean<any>())?.uhid ?? '' : '')).trim()
+  const pt = r.patientId ? await Patient.findById(r.patientId).select('uhid phone altPhone guardian').lean<any>() : null
+  const uhid = String(ps.uhid || pt?.uhid || '').trim()
+  // the patient's mobile (+ the alternate number, if any) — the team calls before leaving
+  const phones = [...new Set([ps.phone || pt?.phone, pt?.altPhone].filter(Boolean).map((p: string) => fmtPhone(p)))]
+  // guardian / emergency contact from the patient's profile; else the relative who booked this visit
+  const rq = r.requester?.type === 'RELATIVE' ? r.requester : null
+  const g = pt?.guardian?.phone ? pt.guardian : rq?.phone ? rq : null
+  const gName = g && g.name && !/^emergency contact$/i.test(g.name) ? g.name : ''
+  const gPhone = g?.phone ? fmtPhone(g.phone) : ''
+  const guardian = gPhone && !phones.includes(gPhone) ? [gName && `${gName}${g.relation ? ` (${g.relation})` : ''}`, gPhone].filter(Boolean).join(' · ') : ''
   const base = {
     patientName: ps.name,
     uhid,
@@ -136,6 +145,8 @@ export async function buildGroupMessage(requestId: unknown) {
     headline,
     ageSex: [ps.ageYears != null ? `${ps.ageYears} y` : '', ps.gender ?? ''].filter(Boolean).join(' · '),
     area: ps.area ?? '',
+    patientPhone: phones.join(' / '),
+    guardian,
     team: team.join(', ') || (['NEW', 'VERIFIED', 'CONFIRMED'].includes(r.status) ? 'Not assigned yet' : ''),
     transport,
     // ROUTINE is the norm — only urgent / emergency get a line

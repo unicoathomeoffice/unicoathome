@@ -23,6 +23,7 @@ export type FormPatient = {
   _id: string
   name: string
   phone: string
+  altPhone?: string
   ageYears?: number
   gender?: string
   uhid?: string
@@ -50,10 +51,22 @@ export type RepeatFrom = {
 const SOURCE_LABEL: Record<string, string> = { PHONE: 'Phone call', WALK_IN: 'Walk-in', WHATSAPP: 'WhatsApp', WEBSITE: 'Website', APP: 'App' }
 const DRAFT_KEY = 'hc:new-request-draft'
 
+type Primary = 'phone' | 'alt'
+type PhoneSet = { phone: string; altPhone: string; primary?: Primary }
+/** The two numbers as stored: the one marked primary becomes the patient's phone, the other the alternate. */
+const phonePair = (p: PhoneSet) => {
+  const a = p.phone.trim()
+  const b = p.altPhone.trim()
+  return p.primary === 'alt' && b ? { phone: b, altPhone: a } : { phone: a, altPhone: b }
+}
+const digitsOk = (p: string) => p.replace(/\D/g, '').length >= 6
+
 const blank = (today: string) => ({
   mode: 'existing' as 'existing' | 'new',
   patient: null as FormPatient | null,
-  np: { name: '', phone: '', altPhone: '', ageYears: '', gender: '' as '' | 'M' | 'F' | 'O', uhid: '', email: '' },
+  np: { name: '', phone: '', altPhone: '', primary: 'phone' as Primary, ageYears: '', gender: '' as '' | 'M' | 'F' | 'O', uhid: '', email: '' },
+  /** an existing patient's two numbers, editable here (saved to the patient on submit) */
+  xp: { phone: '', altPhone: '', primary: 'phone' as Primary },
   addr: { area: '', full: '', house: '', flat: '', landmark: '', lat: null as number | null, lng: null as number | null },
   requester: { type: 'SELF' as 'SELF' | 'RELATIVE', name: '', relation: '', phone: '' },
   serviceCodes: [] as string[],
@@ -162,7 +175,7 @@ export function RequestForm({
   const lastStep = steps[steps.length - 1].n as Step
 
   const set = <K extends keyof F>(k: K, v: F[K]) => setF((x) => ({ ...x, [k]: v }))
-  const setIn = <K extends 'np' | 'addr' | 'requester'>(k: K, patch: Partial<F[K]>) => setF((x) => ({ ...x, [k]: { ...x[k], ...patch } }))
+  const setIn = <K extends 'np' | 'addr' | 'requester' | 'xp'>(k: K, patch: Partial<F[K]>) => setF((x) => ({ ...x, [k]: { ...x[k], ...patch } }))
 
   // ---------------------------------------------------------------- draft autosave (per browser)
   useEffect(() => {
@@ -177,7 +190,8 @@ export function RequestForm({
         const date = d.f.date && d.f.date >= today ? d.f.date : startDate
         // an old fixed-list slot ("09–11") is not on the live grid: drop it so the coordinator picks again
         const slot = booking.enabled && d.f.slot && !/^\d{2}:\d{2}/.test(d.f.slot) ? '' : (d.f.slot ?? '')
-        setF({ ...blank(startDate), ...d.f, date, slot })
+        const xp = d.f.patient && !d.f.xp?.phone && !d.f.xp?.altPhone ? { phone: d.f.patient.phone ?? '', altPhone: d.f.patient.altPhone ?? '', primary: 'phone' as const } : d.f.xp
+        setF({ ...blank(startDate), ...d.f, ...(xp && { xp }), date, slot })
         setSavedAt(new Date(d.at))
         toast('Restored your unsaved draft', 'info')
       }
@@ -217,7 +231,7 @@ export function RequestForm({
   const chosen = services.filter((s) => f.serviceCodes.includes(s.code))
   const autoFee = chosen.reduce((a, s) => a + s.fee, 0) + testsTotal(f.testItems) // services + H360 test prices
   const autoDuration = chosen.length ? Math.max(30, ...chosen.map((s) => s.duration)) : 45
-  const wa = { paired: waPaired, phone: f.mode === 'existing' ? f.patient?.phone ?? '' : f.np.phone.trim(), optOut: false }
+  const wa = { paired: waPaired, phone: f.mode === 'existing' ? (f.xp?.phone || f.xp?.altPhone ? phonePair(f.xp).phone : f.patient?.phone ?? '') : phonePair(f.np).phone, optOut: false }
   const notifyParams: NotifyParams = {
     events: step === 4 && team.length ? ['NEW_REQUEST', 'ASSIGNED'] : canConfirm ? ['NEW_REQUEST', 'CONFIRMED'] : ['NEW_REQUEST'],
     serviceCodes: f.serviceCodes,
@@ -230,9 +244,16 @@ export function RequestForm({
     const e: Record<string, string> = {}
     if (upTo >= 1) {
       if (f.mode === 'existing' && !f.patient) e.patient = 'Search and select a patient, or add a new patient'
+      if (f.mode === 'existing' && f.patient && f.xp) {
+        const pp = phonePair(f.xp)
+        if (!digitsOk(pp.phone)) e.phone = 'Enter a valid phone number'
+        if (pp.altPhone && !digitsOk(pp.altPhone)) e.altPhone = 'Enter a valid phone number'
+      }
       if (f.mode === 'new') {
         if (f.np.name.trim().length < 2) e.name = 'Enter the patient’s name'
-        if (f.np.phone.replace(/\D/g, '').length < 6) e.phone = 'Enter a valid phone number'
+        const pp = phonePair(f.np)
+        if (!digitsOk(pp.phone)) e.phone = 'Enter a valid phone number'
+        if (pp.altPhone && !digitsOk(pp.altPhone)) e.altPhone = 'Enter a valid phone number'
         if (f.np.email && !/^\S+@\S+\.\S+$/.test(f.np.email)) e.email = 'Invalid email'
         if (f.np.ageYears && (Number(f.np.ageYears) < 0 || Number(f.np.ageYears) > 120)) e.ageYears = '0–120'
       }
@@ -246,7 +267,7 @@ export function RequestForm({
     setErrors(e)
     const first = Object.keys(e)[0]
     if (first) {
-      const s = ['patient', 'name', 'phone', 'email', 'ageYears', 'full'].includes(first) ? 1 : ['services', 'date', 'time'].includes(first) ? 2 : 3
+      const s = ['patient', 'name', 'phone', 'altPhone', 'email', 'ageYears', 'full'].includes(first) ? 1 : ['services', 'date', 'time'].includes(first) ? 2 : 3
       setStep(s as Step)
       toast(e[first], 'err')
       return false
@@ -285,6 +306,11 @@ export function RequestForm({
     setBusy(kind)
     setDup(null)
     try {
+      // Existing patient with changed numbers (added alternate / swapped primary): update the patient first
+      if (f.mode === 'existing' && f.patient && f.xp && (f.xp.phone || f.xp.altPhone)) {
+        const pp = phonePair(f.xp)
+        if (pp.phone !== (f.patient.phone ?? '') || pp.altPhone !== (f.patient.altPhone ?? '')) await api(`/patients/${f.patient._id}`, { method: 'PATCH', body: { phone: pp.phone, altPhone: pp.altPhone } })
+      }
       // Existing patient with a changed address: update the patient record first (keeps address history)
       if (f.mode === 'existing' && f.patient) {
         const a = f.patient.address ?? {}
@@ -300,8 +326,8 @@ export function RequestForm({
           : {
               patient: {
                 name: f.np.name.trim(),
-                phone: f.np.phone.trim(),
-                altPhone: f.np.altPhone.trim() || undefined,
+                phone: phonePair(f.np).phone,
+                altPhone: phonePair(f.np).altPhone || undefined,
                 ageYears: f.np.ageYears === '' ? undefined : Number(f.np.ageYears),
                 gender: f.np.gender || undefined,
                 uhid: f.np.uhid.trim() || undefined,
@@ -513,6 +539,7 @@ function pickPatient(f: F, p: FormPatient): F {
     ...f,
     mode: 'existing',
     patient: p,
+    xp: { phone: p.phone ?? '', altPhone: p.altPhone ?? '', primary: 'phone' },
     addr: { area: p.address?.area ?? '', full: roadOf(p.address?.full, p.address?.house, p.address?.flat), house: p.address?.house ?? '', flat: p.address?.flat ?? '', landmark: p.address?.landmark ?? '', lat: p.address?.lat ?? null, lng: p.address?.lng ?? null },
     allergies: f.allergies || (p.allergies ?? []).join(', '),
   }
@@ -543,8 +570,45 @@ function Field({ label, error, children, className, hint }: { label: ReactNode; 
 
 const errCls = (e?: string) => (e ? 'border-[#DC2626] focus:border-[#DC2626] focus:ring-[#DC2626]/20' : '')
 
+/** Phone + alternate phone; either can be marked primary (that one is saved as the patient's main number). */
+function PhonePair({ value, onChange, errors }: { value: PhoneSet; onChange: (v: Partial<PhoneSet>) => void; errors: Record<string, string> }) {
+  const primary: Primary = value.primary === 'alt' && value.altPhone.trim() ? 'alt' : 'phone'
+  const one = (key: 'phone' | 'altPhone', which: Primary, title: string) => {
+    const on = primary === which
+    const err = on ? errors.phone : errors.altPhone
+    const empty = !value[key].trim()
+    return (
+      <div className="min-w-0">
+        <div className="flex items-center justify-between gap-2">
+          <span className="hc-label">
+            {title}
+            {on && ' *'}
+          </span>
+          {on ? (
+            <span className="mb-1 inline-flex items-center gap-1 rounded-full bg-primary-50 px-2 py-0.5 text-[11px] font-bold text-primary-700">
+              <Check size={12} /> Primary
+            </span>
+          ) : (
+            <button type="button" disabled={empty} onClick={() => onChange({ primary: which })} title={empty ? 'Enter the number first' : 'Use this as the main number'} className="mb-1 rounded-full border border-slate-300 px-2 py-0.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40">
+              Set primary
+            </button>
+          )}
+        </div>
+        <input className={cx('hc-input', errCls(err))} value={value[key]} onChange={(e) => onChange({ [key]: e.target.value } as Partial<PhoneSet>)} inputMode="tel" placeholder={which === 'phone' ? '01711 234567' : 'Another number (optional)'} aria-label={title} />
+        {err && <span className="mt-1 block text-[12px] font-semibold text-[#B91C1C]">{err}</span>}
+      </div>
+    )
+  }
+  return (
+    <>
+      {one('phone', 'phone', 'Phone')}
+      {one('altPhone', 'alt', 'Alternate phone')}
+    </>
+  )
+}
+
 type SetF = <K extends keyof F>(k: K, v: F[K]) => void
-type SetIn = <K extends 'np' | 'addr' | 'requester'>(k: K, patch: Partial<F[K]>) => void
+type SetIn = <K extends 'np' | 'addr' | 'requester' | 'xp'>(k: K, patch: Partial<F[K]>) => void
 
 // ==================================================================== step 1
 function StepPatient({ f, set, setIn, zones, errors, initialQuery }: { f: F; set: SetF; setIn: SetIn; zones: string[]; errors: Record<string, string>; initialQuery?: string }) {
@@ -622,6 +686,7 @@ function StepPatient({ f, set, setIn, zones, errors, initialQuery }: { f: F; set
   const choose = (p: FormPatient) => {
     set('mode', 'existing')
     set('patient', p)
+    set('xp', { phone: p.phone ?? '', altPhone: p.altPhone ?? '', primary: 'phone' })
     set('addr', { area: p.address?.area ?? '', full: roadOf(p.address?.full, p.address?.house, p.address?.flat), house: p.address?.house ?? '', flat: p.address?.flat ?? '', landmark: p.address?.landmark ?? '', lat: p.address?.lat ?? null, lng: p.address?.lng ?? null })
     if (!f.allergies && p.allergies?.length) set('allergies', p.allergies.join(', '))
     // a HomeCare patient with no address yet: take it from H360 when we know the UHID
@@ -721,6 +786,18 @@ function StepPatient({ f, set, setIn, zones, errors, initialQuery }: { f: F; set
         <H360PatientSearch q={q} onUse={useH360} className="mt-2.5" />
         {errors.patient && f.mode === 'existing' && !f.patient && <div className="mt-2 text-[12px] font-semibold text-[#B91C1C]">{errors.patient}</div>}
 
+        {f.mode === 'existing' && f.patient && f.xp && (
+          <div className="mt-3 rounded-[10px] border border-slate-200 bg-slate-50/60 p-3">
+            <div className="mb-2 text-[12.5px] font-semibold text-slate-700">
+              Phone numbers · {f.patient.name}
+              <span className="ml-1.5 font-normal text-slate-500">add an alternate number or change the primary — saved to the patient</span>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <PhonePair value={f.xp} onChange={(v) => setIn('xp', v)} errors={errors} />
+            </div>
+          </div>
+        )}
+
         {openLatest && (
           <div className="mt-3 flex items-center gap-2.5 rounded-lg bg-[#FEF3C7] px-3 py-2.5 text-[13px] text-[#B45309]">
             <AlertTriangle size={16} className="flex-none" />
@@ -738,12 +815,7 @@ function StepPatient({ f, set, setIn, zones, errors, initialQuery }: { f: F; set
             <Field label="Patient name *" error={errors.name} className="xl:col-span-2">
               <input className={cx('hc-input', errCls(errors.name))} value={f.np.name} onChange={(e) => setIn('np', { name: e.target.value })} autoFocus />
             </Field>
-            <Field label="Phone *" error={errors.phone}>
-              <input className={cx('hc-input', errCls(errors.phone))} value={f.np.phone} onChange={(e) => setIn('np', { phone: e.target.value })} inputMode="tel" placeholder="01711 234567" />
-            </Field>
-            <Field label="Alternate phone">
-              <input className="hc-input" value={f.np.altPhone} onChange={(e) => setIn('np', { altPhone: e.target.value })} inputMode="tel" />
-            </Field>
+            <PhonePair value={f.np} onChange={(v) => setIn('np', v)} errors={errors} />
             <Field label="Age" error={errors.ageYears}>
               <input className={cx('hc-input', errCls(errors.ageYears))} value={f.np.ageYears} onChange={(e) => setIn('np', { ageYears: e.target.value.replace(/\D/g, '').slice(0, 3) })} inputMode="numeric" placeholder="Years" />
             </Field>
