@@ -1,0 +1,43 @@
+// Areas of Dhaka city (DNCC + DSCC thanas and the neighbourhoods people name in an address) — suggestions for the
+// "Area / thana" box in every address form, after the zones set in Settings → Zones. Free typing still works.
+export const DHAKA_AREAS = [
+  // DNCC — north
+  'Adabor', 'Aftabnagar', 'Agargaon', 'Badda', 'Banani', 'Banani DOHS', 'Banasree', 'Baridhara', 'Baridhara DOHS', 'Bashundhara R/A',
+  'Bhashantek', 'Bhatara', 'Cantonment', 'Dakshinkhan', 'Darus Salam', 'Dhanmondi', 'Diabari', 'Ibrahimpur', 'Gabtoli', 'Gulshan 1',
+  'Gulshan 2', 'Hatirjheel', 'Jatrabari', 'Kafrul', 'Kalabagan', 'Kalshi', 'Kawran Bazar', 'Khilkhet', 'Kuril', 'Mirpur 1',
+  'Mirpur 2', 'Mirpur 6', 'Mirpur 10', 'Mirpur 11', 'Mirpur 12', 'Mirpur 13', 'Mirpur 14', 'Mirpur DOHS', 'Mohakhali', 'Mohakhali DOHS',
+  'Mohammadpur', 'Middle Badda', 'Merul Badda', 'Nadda', 'Nikunja 1', 'Nikunja 2', 'Niketan', 'Pallabi', 'Paikpara', 'Rampura',
+  'Rupnagar', 'Shah Ali', 'Shahjadpur', 'Shewrapara', 'Kazipara', 'Sher-e-Bangla Nagar', 'Shyamoli', 'Tejgaon', 'Tejgaon I/A', 'Tejkunipara',
+  'Turag', 'Uttara Sector 1', 'Uttara Sector 3', 'Uttara Sector 4', 'Uttara Sector 6', 'Uttara Sector 7', 'Uttara Sector 9', 'Uttara Sector 10',
+  'Uttara Sector 11', 'Uttara Sector 12', 'Uttara Sector 13', 'Uttara Sector 14', 'Uttara Sector 18', 'Uttarkhan', 'Uttar Badda', 'Vatara',
+  'Ashkona', 'Azampur', 'Abdullahpur', 'Dakshin Khan', 'Kallyanpur', 'Lalmatia', 'Mohammadi Housing', 'Japan Garden City', 'Asad Gate',
+  'Agargaon Taltola', 'Monipuripara', 'Farmgate', 'Panthapath', 'Green Road', 'Kathalbagan', 'Hatirpool', 'Sukrabad', 'Rayer Bazar',
+  'Jigatola', 'Zigatola', 'Shankar', 'Shekhertek', 'Baitul Aman Housing', 'Bosila', 'Beribadh', 'Mohakhali Wireless Gate', 'Tejturi Bazar',
+  'Indira Road', 'Rajabazar', 'Nakhalpara', 'Arjatpara', 'Begunbari', 'Gudaraghat', 'Notun Bazar', 'Bawaliapara', 'Khilgaon Taltola',
+  // DSCC — south
+  'Azimpur', 'Bakshibazar', 'Bangshal', 'Banglamotor', 'Basabo', 'Chawkbazar', 'Demra', 'Dhaka University Area', 'Dholaikhal', 'Elephant Road',
+  'Eskaton', 'Fakirapool', 'Gandaria', 'Gendaria', 'Goran', 'Gulistan', 'Hazaribagh', 'Jigatala', 'Kamalapur', 'Kamrangirchar',
+  'Kakrail', 'Kalabagan', 'Khilgaon', 'Kotwali', 'Lalbagh', 'Lalbagh Fort Area', 'Malibagh', 'Malibagh Chowdhury Para', 'Manda', 'Mitford',
+  'Mogbazar', 'Motijheel', 'Mugda', 'Mughdapara', 'Naya Paltan', 'Nawabpur', 'New Market', 'Nilkhet', 'Old Dhaka', 'Paltan',
+  'Purana Paltan', 'Rajarbagh', 'Ramna', 'Rayerbagh', 'Sabujbagh', 'Sadarghat', 'Santinagar', 'Sayedabad', 'Segunbagicha', 'Shahbagh',
+  'Shahjahanpur', 'Shantibagh', 'Shyampur', 'Siddheswari', 'Sutrapur', 'Tikatuli', 'Wari', 'Dhanmondi R/A', 'Science Lab', 'Kalabagan',
+  'Moghbazar', 'Moulvibazar', 'Islampur', 'Armanitola', 'Babubazar', 'Postogola', 'Dayaganj', 'Jurain', 'Matuail', 'Sarulia',
+  'Konapara', 'Dania', 'Rayerbag', 'Shonir Akhra', 'Kadamtali', 'Shekher Jaiga', 'Bashabo', 'Madartek', 'Nandipara', 'Meradia',
+  'Banasree Block C', 'South Banasree', 'Goran Tempu Stand', 'Kalachandpur', 'Shiddheshwari', 'Mouchak', 'Paribagh', 'Kataban', 'Bata Signal',
+  'Puran Dhaka', 'Hazaribag', 'Lalbag', 'Kamrangir Char', 'Keraniganj', 'Zinzira', 'Aganagar',
+  // edges people often give as "Dhaka"
+  'Savar', 'Ashulia', 'Tongi', 'Gazipur', 'Narayanganj', 'Siddhirganj', 'Fatullah', 'Purbachal', 'Rupganj',
+] as const
+
+/** The zones first (in their order), then every Dhaka area not already listed — case-insensitive, no repeats. */
+export function areaSuggestions(zones: string[]): string[] {
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const a of [...zones, ...[...DHAKA_AREAS].sort((x, y) => x.localeCompare(y))]) {
+    const k = a.trim().toLowerCase()
+    if (!k || seen.has(k)) continue
+    seen.add(k)
+    out.push(a.trim())
+  }
+  return out
+}

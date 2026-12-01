@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom'
 import { Check, Crosshair, Loader2, MapPin } from 'lucide-react'
 import { AddressSearchInput, PinPicker, reportUsage, reverseGeocode } from './maps'
 import { cx } from '@/lib/format'
+import { areaSuggestions } from '@/lib/dhaka-areas'
 
 export type AddressValue = { road: string; house: string; flat: string; area: string; landmark: string; lat: number | null; lng: number | null }
 export type AddressMeta = { source: 'typed' | 'gps' | 'search' | 'pin'; accuracyM?: number; autoFields: string[] }
@@ -319,7 +320,8 @@ export function AddressBlock({
         <Field {...fp('area')} label={L.area}>
           <input id={`${idPrefix}-area`} className={input} value={v.area} onChange={(e) => set('area', e.target.value)} list={`${idPrefix}-zones`} placeholder={L.areaPh} autoComplete="off" />
           <datalist id={`${idPrefix}-zones`}>
-            {zones.map((z) => (
+            {/* the zones from Settings first, then every Dhaka city area */}
+            {areaSuggestions(zones).map((z) => (
               <option key={z} value={z} />
             ))}
           </datalist>
