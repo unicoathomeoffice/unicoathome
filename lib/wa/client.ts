@@ -1,7 +1,7 @@
 import 'server-only'
 import { listenForReceipts } from './receipts'
 import { listenForInbound } from './inbound'
-import makeWASocket, { Browsers, DisconnectReason, fetchLatestBaileysVersion, makeCacheableSignalKeyStore, type WASocket } from '@whiskeysockets/baileys'
+import makeWASocket, { Browsers, DisconnectReason, fetchLatestBaileysVersion, fetchLatestWaWebVersion, makeCacheableSignalKeyStore, type WASocket } from '@whiskeysockets/baileys'
 import pino from 'pino'
 import { WaAuth } from '../models'
 import { mongoAuthState } from './auth-state'
@@ -13,16 +13,18 @@ import { mongoAuthState } from './auth-state'
 
 const logger = pino({ level: 'silent' })
 
+// WhatsApp refuses an old web version (connection closed 405). The version Baileys ships with — and the one
+// fetchLatestBaileysVersion reports — lags behind, so ask WhatsApp Web itself first and keep the highest we know.
 let versionCache: { at: number; version: [number, number, number] } | null = null
 async function waVersion() {
-  if (versionCache && Date.now() - versionCache.at < 6 * 3600_000) return versionCache.version
-  try {
-    const v = await fetchLatestBaileysVersion({ signal: AbortSignal.timeout(5000) } as RequestInit)
-    versionCache = { at: Date.now(), version: v.version }
-    return v.version
-  } catch {
-    return undefined
-  }
+  if (versionCache && Date.now() - versionCache.at < 3 * 3600_000) return versionCache.version
+  const opts = () => ({ signal: AbortSignal.timeout(5000) }) as RequestInit
+  const [web, lib] = await Promise.all([fetchLatestWaWebVersion(opts()).catch(() => null), fetchLatestBaileysVersion(opts()).catch(() => null)])
+  const found = [web?.version, lib?.version].filter((v): v is [number, number, number] => Array.isArray(v) && v.length === 3)
+  if (!found.length) return versionCache?.version
+  const best = found.sort((a, b) => b[0] - a[0] || b[1] - a[1] || b[2] - a[2])[0]
+  versionCache = { at: Date.now(), version: best }
+  return best
 }
 
 /** Session lease. Returns null when another function holds it. */
@@ -45,8 +47,8 @@ export async function connect(opts: { onQr?: (qr: string) => void; onSocket?: (s
     version: await waVersion(),
     auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, logger) },
     logger,
-    // a standard WhatsApp Web identity — custom browser names are increasingly refused when a phone links the device
-    browser: Browsers.macOS('Desktop'),
+    // a standard WhatsApp Web (Chrome) identity — WhatsApp now drops "Desktop" and custom names right after login (428)
+    browser: Browsers.macOS('Chrome'),
     markOnlineOnConnect: false,
     syncFullHistory: false,
     generateHighQualityLinkPreview: false,
