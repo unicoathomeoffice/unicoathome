@@ -48,6 +48,7 @@ export const POST = route(
       ...input,
       roles: input.roles.filter((r) => r !== input.role),
       email: clean(input.email),
+      gender: clean(input.gender),
       departmentId: clean(input.departmentId),
       designationId: clean(input.designationId),
       customRoleId: clean(input.customRoleId),

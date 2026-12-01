@@ -8,7 +8,7 @@ import { forget, memo } from './memo'
 export const HOD_CATEGORIES = ['Doctor', 'Nursing', 'Lab', 'Physio'] as const
 /** groupId: which alert group; services: optional ServiceType codes this person is limited to.
  *  category: first-version field (contacts keyed by category) — read as group `cat-<category>`. */
-export type HodContact = { id: string; groupId?: string; category?: (typeof HOD_CATEGORIES)[number]; name: string; designation: string; phone: string; services?: string[]; active: boolean }
+export type HodContact = { id: string; groupId?: string; category?: (typeof HOD_CATEGORIES)[number]; name: string; designation: string; phone: string; /** "Respected Sir" (M) / "Madam" (F) in messages */ gender?: 'M' | 'F'; services?: string[]; active: boolean }
 /** category: built-in group following a ServiceType category; services: codes, or 'ALL'; message: own WhatsApp text
  *  (new requests only); events: what the group hears about (missing = new requests only); system: built-in Security /
  *  Transport group (lib/services/hod.ts), can't be deleted */

@@ -74,6 +74,7 @@ const HodPatch = z
           name: z.string().trim().min(2, 'Name is required').max(80),
           designation: z.string().trim().min(2, 'Designation is required').max(80),
           phone: z.string().trim().refine((v) => v.replace(/[^0-9]/g, '').length >= 10, 'Enter a full mobile number'),
+          gender: z.enum(['M', 'F']).optional(), // "Respected Sir" / "Madam"
           services: z.array(z.string().max(40)).max(100).optional(),
           active: z.boolean(),
         }),

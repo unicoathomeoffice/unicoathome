@@ -2,11 +2,11 @@ import 'server-only'
 import { requestTests } from '../visit-details'
 import { z } from 'zod'
 import { HomecareRequest, Patient } from '../models'
-import { VITALS } from '../constants'
+import { TRANSPORT_MODE_LABEL, VITALS } from '../constants'
 import { getSettings } from '../settings'
-import { renderTemplate, waNumber } from '../messaging'
+import { renderTemplate, stripRequestNo, waNumber } from '../messaging'
 import { canQueue } from '../wa/status'
-import { ageGender, date as fmtDate, taka, time as fmtTime } from '../format'
+import { ageGender, clock, date as fmtDate, taka, time as fmtTime } from '../format'
 import { bad } from '../api'
 import { withPeople } from './requests'
 
@@ -83,6 +83,73 @@ export async function buildVisitUpdate(requestId: unknown, opts: { forPatient?: 
     .lean<any>()
   if (next) lines.push(`Next: ${(next.services ?? []).map((s: any) => s.name).join(', ')} ${fmtDate(next.scheduledAt)} ${fmtTime(next.scheduledAt)}`)
   return { r, text: lines.join('\n') }
+}
+
+const GROUP_HEADLINE: Record<string, string> = {
+  NEW: 'New home visit request',
+  VERIFIED: 'New home visit request',
+  CONFIRMED: 'Visit confirmed',
+  ASSIGNED: 'Team assigned',
+  ACCEPTED: 'Team assigned',
+  EN_ROUTE: 'Team on the way',
+  IN_PROGRESS: 'Visit in progress',
+  COMPLETED: 'Visit completed',
+  CLOSED: 'Visit completed',
+  CANCELLED: 'Visit cancelled',
+}
+
+/**
+ * The "group message": a tidy update about one request for the team's WhatsApp group — copied (or opened in
+ * WhatsApp) by a person; never sent automatically. Template 'group_message'; lines without data are left out and
+ * the HC number is never in it.
+ */
+export async function buildGroupMessage(requestId: unknown) {
+  const r = await HomecareRequest.findById(requestId).lean<any>()
+  if (!r) throw bad('Request not found')
+  await withPeople([r])
+  const ps = r.patientSnapshot ?? {}
+  // filled here (not templateVars): that one also makes short links, which this message does not use
+  const uhid = String(ps.uhid || (r.patientId ? (await Patient.findById(r.patientId).select('uhid').lean<any>())?.uhid ?? '' : '')).trim()
+  const base = {
+    patientName: ps.name,
+    uhid,
+    uhidTag: uhid ? ` · UHID ${uhid}` : '',
+    tests: requestTests(r).join(', '),
+    serviceType: (r.services ?? []).map((x: any) => x.name).join(', '),
+    date: r.scheduledAt ? fmtDate(r.scheduledAt) : r.preferred?.date ?? '',
+    slot: clock(r.slot ?? r.preferred?.slot) || (r.scheduledAt ? fmtTime(r.scheduledAt) : ''),
+    address: ps.address,
+    priority: r.priority ? r.priority[0] + String(r.priority).slice(1).toLowerCase() : '',
+  }
+  const team = [r.primaryStaff, ...(r.secondaryStaff ?? [])].filter(Boolean).map((p: any) => `${p.name}${p.designation ? ` (${p.designation})` : ''}`)
+  const tr = r.transport ?? {}
+  const transport =
+    tr.mode === 'UNICO_CAR' || (tr.needed && !tr.mode)
+      ? ['Unico car', tr.pickupAt && tr.timesSetAt ? `pick-up ${fmtTime(tr.pickupAt)}` : tr.needed && !tr.mode ? 'requested' : '', r.vehicle?.name, r.driver?.name ? `driver ${r.driver.name}` : ''].filter(Boolean).join(' · ')
+      : tr.mode
+        ? (TRANSPORT_MODE_LABEL as Record<string, string>)[tr.mode] ?? tr.mode
+        : 'Own / not needed'
+  let headline = GROUP_HEADLINE[r.status] ?? 'Home visit update'
+  if (r.status === 'CANCELLED' && r.cancellation?.reason) headline += ` (${r.cancellation.reason})`
+  const vars: Record<string, unknown> = {
+    ...base,
+    headline,
+    ageSex: [ps.ageYears != null ? `${ps.ageYears} y` : '', ps.gender ?? ''].filter(Boolean).join(' · '),
+    area: ps.area ?? '',
+    team: team.join(', ') || (['NEW', 'VERIFIED', 'CONFIRMED'].includes(r.status) ? 'Not assigned yet' : ''),
+    transport,
+    // ROUTINE is the norm — only urgent / emergency get a line
+    priority: r.priority && r.priority !== 'ROUTINE' ? base.priority : '',
+    notes: r.clinical?.complaint || r.assignment?.instructions || '',
+    slot: base.slot || 'any time',
+  }
+  const { text } = await renderTemplate('group_message', vars)
+  const out = text
+    .split('\n')
+    // a placeholder left unfilled, or a "*Label:*" with nothing (or only "—") after it → the line goes
+    .filter((line) => !/\{\w+\}/.test(line) && !/^\s*\*?[^*:\n]+:\*?\s*(—)?\s*$/.test(line))
+    .join('\n')
+  return stripRequestNo(out)
 }
 
 type Recipient = { name: string; phone: string; kind: 'hod' | 'extra' | 'staff' | 'patient' }

@@ -360,7 +360,8 @@ export function RequestForm({
         return
       }
       toast(kind === 'save' ? `${r.requestNo} created` : kind === 'confirm' ? `${r.requestNo} created and confirmed` : `${r.requestNo} created and assigned`, 'ok')
-      router.push(`/requests/${r.id}`)
+      // opens the "Share with the team group" pop-up (copy / WhatsApp — nothing is sent by itself)
+      router.push(`/requests/${r.id}?share=1`)
     } catch (e: any) {
       tab?.close()
       if (e?.code === 'DUPLICATE') setDup({ message: e.message, requestNo: e.fields?.requestNo, kind })

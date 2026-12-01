@@ -13,7 +13,7 @@ import { cx } from '@/lib/format'
 import { ALERT_EVENTS, ALERT_EVENT_LABEL, CAR_EVENTS, VISIT_EVENTS, type AlertEvent } from '@/lib/constants'
 
 type Group = { id: string; name: string; category?: string; services: 'ALL' | string[]; message?: string; active: boolean; events?: AlertEvent[]; system?: 'security' | 'transport' | 'live' }
-type Contact = { id: string; groupId: string; name: string; designation: string; phone: string; services?: string[]; active: boolean }
+type Contact = { id: string; groupId: string; name: string; designation: string; phone: string; gender?: 'M' | 'F'; services?: string[]; active: boolean }
 type Svc = { code: string; name: string; category: string }
 
 const newId = () => Math.random().toString(36).slice(2, 10)
@@ -256,10 +256,15 @@ export function HodContacts({ initial, services, wa }: { initial: { enabled: boo
                   const bad = showErrors ? problem(c) : null
                   return (
                     <div key={c.id} className={cx('rounded-lg bg-slate-50 p-2.5', !c.active && 'opacity-60')}>
-                      <div className="grid gap-2 sm:grid-cols-[1fr_1fr_150px_auto]">
+                      <div className="grid gap-2 sm:grid-cols-[1fr_1fr_150px_92px_auto]">
                         <input className={cx('hc-input h-9', bad === 'name' && 'border-[#DC2626]')} placeholder="Name" value={c.name} onChange={(e) => upd(c.id, { name: e.target.value })} aria-label="Name" />
                         <input className={cx('hc-input h-9', bad === 'designation' && 'border-[#DC2626]')} placeholder="Designation" value={c.designation} onChange={(e) => upd(c.id, { designation: e.target.value })} aria-label="Designation" />
                         <input className={cx('hc-input h-9', bad === 'phone' && 'border-[#DC2626]')} placeholder="WhatsApp 01XXXXXXXXX" inputMode="tel" value={c.phone} onChange={(e) => upd(c.id, { phone: e.target.value })} aria-label="WhatsApp number" />
+                        <select className="hc-input h-9 px-2" value={c.gender ?? ''} onChange={(e) => upd(c.id, { gender: (e.target.value || undefined) as Contact['gender'] })} aria-label="Respected Sir or Madam" title="How messages greet this person">
+                          <option value="">Sir/Madam</option>
+                          <option value="M">Sir</option>
+                          <option value="F">Madam</option>
+                        </select>
                         <div className="flex items-center gap-1.5">
                           <Toggle on={c.active} onChange={(v) => upd(c.id, { active: v })} label={`${c.name || 'Person'} active`} />
                           <button type="button" title="Send a test WhatsApp" disabled={!wa.paired || testing === c.id || digits(c.phone).length < 10} onClick={() => test(c)} className="flex size-8 items-center justify-center rounded-lg text-slate-500 hover:bg-white hover:text-primary-700 disabled:opacity-40">

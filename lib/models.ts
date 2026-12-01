@@ -242,6 +242,7 @@ const UserSchema = new Schema<any>(
     phone: { type: String, required: true, unique: true },
     whatsapp: String,
     email: { type: String, lowercase: true, trim: true },
+    gender: { type: String, enum: ['M', 'F', 'O'] }, // "Respected Sir / Madam" in messages (empty: the H360 roster's)
     passwordHash: { type: String, select: false },
     role: { type: String, enum: ROLES, required: true },
     roles: [{ type: String, enum: ROLES }], // extra roles the person also acts as (e.g. NURSE + HC_ADMIN); permissions are the union

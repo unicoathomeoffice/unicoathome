@@ -44,6 +44,7 @@ export const UserInput = z.object({
   phone: z.string().min(6),
   whatsapp: z.string().optional(),
   email: z.string().email().optional().or(z.literal('')),
+  gender: z.enum(['M', 'F', 'O']).optional().or(z.literal('')), // '' clears it
   role: z.enum(ROLES),
   roles: z.array(z.enum(ROLES)).max(8).default([]), // additional roles ("also acts as")
   customRoleId: z.string().optional().or(z.literal('')), // A2 custom role; '' clears it

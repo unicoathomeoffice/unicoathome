@@ -58,6 +58,9 @@ export const PLACEHOLDERS = [
   'update',
   'team',
   'area',
+  'headline', // group message: "New home visit request", "Team assigned", … (by status)
+  'ageSex',
+  'transport',
 ] as const
 
 export const DEFAULT_TEMPLATES: TemplateDef[] = [
@@ -268,6 +271,14 @@ export const DEFAULT_TEMPLATES: TemplateDef[] = [
     audience: 'Department',
     subject: 'Visit update · {requestNo}',
     body: '{summary}\n— Unico HomeCare',
+  },
+  {
+    key: 'group_message',
+    name: 'Group message (copy for the team group)',
+    channel: ['WHATSAPP'],
+    audience: 'Department',
+    subject: 'Group message · {requestNo}',
+    body: '*Unico HomeCare · {headline}*\n\n*Patient:* {patientName}{uhidTag}\n*Age / Sex:* {ageSex}\n*Area:* {area}\n*Address:* {address}\n\n*Service:* {serviceType}\n*Tests:* {tests}\n*Date & time:* {date} · {slot}\n*Priority:* {priority}\n\n*Team:* {team}\n*Transport:* {transport}\n*Note:* {notes}\n\n— Unico HomeCare',
   },
   {
     key: 'patient_visit_summary',

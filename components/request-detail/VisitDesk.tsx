@@ -9,11 +9,11 @@ import { cx } from '@/lib/format'
 
 export type DeskRow =
   | { key: string; kind: 'inline'; content: ReactNode }
-  | { key: string; kind: 'fold'; icon: ReactNode; title: string; summary: string; tone: 'done' | 'todo' | 'idle'; open?: boolean; action?: ReactNode; content: ReactNode }
+  | { key: string; kind: 'fold'; icon: ReactNode; title: string; summary: string; tone: 'done' | 'todo' | 'idle'; open?: boolean; action?: ReactNode; content: ReactNode; /** a tool, not a task: left out of "x / y done" */ tool?: boolean }
 
 export function VisitDesk({ title, sub, rows }: { title: string; sub?: string; rows: DeskRow[] }) {
   if (!rows.length) return null
-  const folds = rows.filter((r) => r.kind === 'fold') as Extract<DeskRow, { kind: 'fold' }>[]
+  const folds = rows.filter((r) => r.kind === 'fold' && !r.tool) as Extract<DeskRow, { kind: 'fold' }>[]
   const done = folds.filter((r) => r.tone === 'done').length
   return (
     <section className="overflow-hidden rounded-card bg-white shadow-card ring-1 ring-slate-200/60">

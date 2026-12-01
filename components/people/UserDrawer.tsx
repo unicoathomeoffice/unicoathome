@@ -28,6 +28,7 @@ export type StaffUser = {
   phone: string
   whatsapp?: string
   email?: string
+  gender?: string
   role: Role
   roles?: Role[]
   departmentId?: string
@@ -118,6 +119,7 @@ function initial(u?: StaffUser) {
     phone: u?.phone ?? '',
     whatsapp: u?.whatsapp && u.whatsapp !== u.phone ? u.whatsapp : '',
     email: u?.email ?? '',
+    gender: u?.gender ?? '',
     role,
     roles: (u?.roles ?? []).filter((r) => r !== role) as Role[],
     customRoleId: (u as any)?.customRoleId ?? '',
@@ -211,6 +213,7 @@ export function UserDrawer({ user, options, canManage, onClose, presetRole }: { 
       phone: v.phone.trim(),
       whatsapp: v.whatsapp.trim() || v.phone.trim(),
       email: v.email.trim(),
+      gender: v.gender,
       role: v.role,
       roles: v.roles.filter((r) => r !== v.role),
       customRoleId: v.customRoleId,
@@ -422,6 +425,13 @@ export function UserDrawer({ user, options, canManage, onClose, presetRole }: { 
             </select>
           </Field>
         )}
+        <Field label="Gender (for Sir / Madam in messages)" error={err('gender')}>
+          <select className="hc-input" value={v.gender} onChange={set('gender')}>
+            <option value="">From H360 / not set</option>
+            <option value="M">Male · “Respected Sir”</option>
+            <option value="F">Female · “Respected Madam”</option>
+          </select>
+        </Field>
         <Field label="Shift" error={err('shift')}>
           <select className="hc-input" value={v.shift} onChange={set('shift')}>
             {SHIFTS.map((s) => (

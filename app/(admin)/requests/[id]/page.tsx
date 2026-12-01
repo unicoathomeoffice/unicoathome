@@ -5,7 +5,7 @@ import { householdView } from '@/lib/services/household'
 import { revertPreview } from '@/lib/services/requests'
 import { AdminPage } from '@/components/admin/AdminPage'
 import { AutoRefresh, VisitCountdown } from '@/components/client'
-import { Bike, Briefcase, Building2, CalendarDays, PackageOpen } from 'lucide-react'
+import { Bike, Briefcase, Building2, CalendarDays, MessageSquareShare, PackageOpen } from 'lucide-react'
 import { PriorityBadge, SlaPill, StatusChip, Tabs } from '@/components/ui'
 import { requireWebUser } from '@/lib/auth'
 import { db, plain } from '@/lib/db'
@@ -24,6 +24,7 @@ import { h360Status } from '@/lib/h360'
 import { ConfirmationStatus } from '@/components/request-detail/PatientWhatsApp'
 import { LiveTrackingCard } from '@/components/request-detail/LiveTrackingCard'
 import { VisitUpdateCard } from '@/components/request-detail/VisitUpdateCard'
+import { GroupMessageCard, GroupMessagePopup } from '@/components/request-detail/GroupMessageCard'
 import { InvoiceTab } from '@/components/request-detail/InvoiceTab'
 import { TransportDocsBox } from '@/components/request-detail/TransportDocsBox'
 import { AfterReturnCard } from '@/components/request-detail/AfterReturnCard'
@@ -314,6 +315,17 @@ export default async function RequestDetailPage({ params, searchParams }: { para
   // ---- the "Visit desk": one tidy card for everything around the visit (one line each, opens where action is needed)
   async function deskRows(): Promise<DeskRow[]> {
     const rows: DeskRow[] = []
+    // a ready message for the team's WhatsApp group — copied / opened in WhatsApp by a person, never sent from here
+    rows.push({
+      key: 'group',
+      kind: 'fold',
+      tool: true,
+      icon: <MessageSquareShare size={16} />,
+      title: 'Group message',
+      summary: 'Ready to edit and copy for the team group',
+      tone: 'idle',
+      content: <GroupMessageCard requestId={id} canEditFormat={can(user, 'templates.manage')} />,
+    })
     const done = ['COMPLETED', 'CLOSED', 'CANCELLED'].includes(status)
     const closed = ['CLOSED', 'CANCELLED'].includes(status)
     if (!['NEW', 'VERIFIED', 'CANCELLED'].includes(status))
@@ -441,6 +453,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
       }
     >
       {ACTIVE_VISIT.includes(status) && <AutoRefresh seconds={45} />}
+      {sp.share === '1' && sp.assign !== '1' && <GroupMessagePopup requestId={id} canEditFormat={can(user, 'templates.manage')} />}
       <div className="flex flex-col gap-4">
         {/* main content on the left; the Visit desk as a sticky sidebar on the right (stacked above on smaller screens) */}
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px] xl:items-start">

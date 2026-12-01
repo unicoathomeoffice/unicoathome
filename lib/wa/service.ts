@@ -4,6 +4,7 @@ import { MessageLog, WaAuth } from '../models'
 import { getSettings } from '../settings'
 import { waBatch } from './context'
 import { background, stripRequestNo, waNumber } from '../messaging'
+import { saluteFor } from '../salutation'
 import { acquireLock, connect, type Conn } from './client'
 import { finishInbound, settleInbound } from './inbound'
 import { isSpecialKey, jidOf } from './inbound-parse'
@@ -25,6 +26,8 @@ export { waStatus } from './status'
  *  photo as an image) and `text` becomes its caption. Delivery follows the sending-safety rules (lib/wa/guard.ts). */
 export async function queueWhatsApp(input: { to: string; toName?: string; text: string; templateKey?: string; requestId?: unknown; patientId?: unknown; initiatedBy?: string; attachmentId?: unknown; fileName?: string; priority?: number; approved?: boolean }) {
   input = { ...input, text: stripRequestNo(input.text ?? ''), fileName: input.fileName ? stripRequestNo(input.fileName).replace(/-+(?=\.)/, '') : undefined }
+  // "Respected Sir/Madam" → Sir or Madam, from the recipient's gender (lib/salutation.ts)
+  input.text = await saluteFor(input.text, { phone: input.to, patientId: input.patientId })
   // people: phone digits · groups (g:…) and hidden numbers (lid:…) keep their chat key (lib/wa/inbound-parse.ts)
   const to = isSpecialKey(input.to ?? '') ? input.to : waNumber(input.to)
   const c = to ? await contactState(to) : null

@@ -118,8 +118,14 @@ const idFilter = (ids: Ids, batch?: string | null) => ({ ...PENDING, ...(ids ===
 /** Send: edits applied, then QUEUED for the normal sender. `at` restarts so "too late" counts from the approval. */
 export async function approve(ids: Ids, user: SessionUser, opts: { edits?: Record<string, string>; batch?: string | null } = {}, meta: Meta = {}) {
   for (const [id, text] of Object.entries(opts.edits ?? {})) await editPending(id, text, user, meta)
-  const rows = await MessageLog.find(idFilter(ids, opts.batch)).select('_id toName to').lean<any[]>()
+  const rows = await MessageLog.find(idFilter(ids, opts.batch)).select('_id toName to renderedText patientId').lean<any[]>()
   if (!rows.length) return 0
+  // drafts made before the salutation rule (or edited back to it): "Sir/Madam" → Sir or Madam for this recipient
+  const { needsSalute, saluteFor } = await import('../salutation')
+  for (const m of rows.filter((x) => needsSalute(x.renderedText))) {
+    const next = await saluteFor(m.renderedText, { phone: m.to, patientId: m.patientId })
+    if (next !== m.renderedText) await MessageLog.updateOne({ _id: m._id, status: 'PENDING' }, { $set: { renderedText: next } })
+  }
   const now = new Date()
   await MessageLog.updateMany(
     { _id: { $in: rows.map((r) => r._id) }, status: 'PENDING' },

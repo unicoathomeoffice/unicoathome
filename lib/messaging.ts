@@ -5,6 +5,7 @@ import { MessageLog, Notification, Template, User } from './models'
 import { DEFAULT_TEMPLATES, emailShell, renderText, type TemplateDef } from './templates'
 import type { Role } from './constants'
 import { getSettings, ruleAllows } from './settings'
+import { saluteFor } from './salutation'
 
 /** Run work after the response is sent (Vercel-safe). Falls back to fire-and-forget outside a request. */
 export function background(fn: () => Promise<unknown>) {
@@ -62,6 +63,7 @@ type EmailInput = {
 
 /** Log the email, then deliver after the response. Every send lands in message_logs. */
 export async function queueEmail(input: EmailInput) {
+  input = { ...input, text: await saluteFor(input.text, { email: input.to, patientId: input.patientId }) }
   const html = input.html ?? emailShell({ title: input.subject, bodyText: input.text, cta: input.cta, preheader: input.text.slice(0, 90) })
   const log = await MessageLog.create({
     channel: 'EMAIL',
@@ -153,7 +155,7 @@ export function stripRequestNo(text: string) {
 
 /** Render and log a WhatsApp message; the user's device opens the link and taps Send. */
 export async function prepareWhatsApp(input: { to: string; toName?: string; text: string; templateKey?: string; requestId?: unknown; patientId?: unknown; initiatedBy?: string }) {
-  input = { ...input, text: stripRequestNo(input.text) }
+  input = { ...input, text: await saluteFor(stripRequestNo(input.text), { phone: input.to, patientId: input.patientId }) }
   const log = await MessageLog.create({
     channel: 'WHATSAPP',
     provider: 'wa_deeplink',
