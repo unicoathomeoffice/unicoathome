@@ -58,15 +58,12 @@ export async function sendTransportDocs(requestId: unknown, stage: 'requested' |
   const r = await HomecareRequest.findById(requestId).lean<any>()
   if (!r || !r.transport?.needed || r.status === 'CANCELLED') return { sent: 0 }
   if (r.transport.mode && r.transport.mode !== 'UNICO_CAR') return { sent: 0 } // own transport: no car paperwork
-  // Section A must name the staff who travel: never make or send a requisition before the care team is assigned
-  // (it would name whoever asked for the car instead). Assigning the team sends it.
-  if (!r.assignment?.primaryStaffId) return { sent: 0, skipped: 'no staff assigned yet' }
+  // Sent by hand before the team is assigned, Section A names whoever asked for the car; assigning the team sends an
+  // UPDATED form naming them. (The automatic send still waits for the assignment and for admin-set times, in carRequested.)
   // household: one car for the whole trip — only one visit (the lead) makes the requisition, naming every patient
   const hh = await import('./household')
   if (!(await hh.carriesCar(r))) return { sent: 0, skipped: 'household: the car goes with the lead visit' }
   const hhPurpose = await hh.householdPurpose(r)
-  // and the car times must have been chosen by an admin (no automatic "40 min before" on an official form)
-  if (!r.transport?.timesSetAt) return { sent: 0, skipped: 'car times not set' }
   await withPeople([r])
   const team = [r.primaryStaff, ...(r.secondaryStaff ?? [])].filter(Boolean)
   const [requester, allotter, patient, vehicle] = await Promise.all([
@@ -76,9 +73,11 @@ export async function sendTransportDocs(requestId: unknown, stage: 'requested' |
     r.transport.vehicleId ? Vehicle.findById(r.transport.vehicleId).lean<any>() : null,
   ])
   const approver = cfg.approverId ? await User.findById(cfg.approverId).select('autoSignApprover').lean<any>() : null
-  // Section A names the primary assigned staff (who travels); before assignment, whoever asked for the car.
+  // Section A names the primary assigned staff (who travels); before assignment, the person who sent it by hand (with
+  // the designation they chose, e.g. Home Care Coordinator), else whoever asked for the car.
   // Their e-signature is only stamped when they asked for the car themselves (signatures are for own actions).
-  const lead = r.primaryStaff ?? requester
+  const as = !r.primaryStaff && r.transport.requestedAs?.name ? r.transport.requestedAs : null
+  const lead = r.primaryStaff ?? (as && requester ? { ...requester, name: as.name, designation: as.designation || requester.designation, department: as.designation ? 'Home Care' : requester.department } : requester)
   const [requesterSign, headSign, allotterSign] = await Promise.all([
     lead && requester && lead.id === requester.id ? signatureOf(lead.id) : null,
     approver?.autoSignApprover ? signatureOf(cfg.approverId) : null,
@@ -145,7 +144,7 @@ export async function sendTransportDocs(requestId: unknown, stage: 'requested' |
   const caption =
     stage === 'allotted'
       ? `Unico @ Home car allotted · ${who}\n${when}\nVehicle ${vehicle?.plate ?? ''} · driver ${r.driver?.name ?? ''}\nTo: ${r.patientSnapshot?.area ?? ''}`
-      : `${stage === 'updated' ? 'UPDATED · ' : ''}Unico @ Home car requested · ${who}\n${when}\nTo: ${address || r.patientSnapshot?.area || ''}\nRequested by ${requester?.name ?? 'Home Care'}`
+      : `${stage === 'updated' ? 'UPDATED · ' : ''}Unico @ Home car requested · ${who}\n${when}\nTo: ${address || r.patientSnapshot?.area || ''}\nRequested by ${as ? `${as.name}${as.designation ? ` (${as.designation})` : ''}` : requester?.name ?? 'Home Care'}`
   if ((await canQueue()) && (wantReq || wantGate)) {
     const { queueWhatsApp } = await import('../wa/service')
     // on-call security supervisors + everyone in an alert group that takes the car paperwork (Security / Transport)

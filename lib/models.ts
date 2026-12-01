@@ -525,6 +525,8 @@ const RequestSchema = new Schema<any>(
       assignedBy: { type: ObjectId, ref: 'User' },
       assignedAt: Date,
       requestedBy: { type: ObjectId, ref: 'User' }, // who asked for the Unico car (requisition "Requester")
+      // sent by hand before the team is assigned: Section A names the sender as they chose (e.g. Home Care Coordinator)
+      requestedAs: { name: String, designation: String },
       requisitionSentAt: Date, // Vehicle Requisition Form sent to the on-call security supervisor
       requisitionId: { type: ObjectId, ref: 'Attachment' },
       gatePassId: { type: ObjectId, ref: 'Attachment' },

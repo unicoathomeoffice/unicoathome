@@ -347,6 +347,9 @@ export default async function RequestDetailPage({ params, searchParams }: { para
             to={(settings.transportDocs?.supervisors ?? []).filter((x: any) => x.active !== false && x.phone).map((x: any) => ({ name: x.name, phone: x.phone }))}
             linked={waPaired}
             assigned={!!r.assignment?.primaryStaffId}
+            timesSet={!!r.transport.timesSetAt}
+            me={{ name: user.name }}
+            requestedAs={r.transport.requestedAs?.name ? { name: r.transport.requestedAs.name, designation: r.transport.requestedAs.designation } : null}
           />
         ),
       })
