@@ -9,6 +9,7 @@ import { parseBill } from '../bill-parse'
 import { storeFile } from '../files'
 import { shrinkPdfFonts } from '../forms/pdf-fonts'
 import { amounts, recompute } from './billing'
+import { afterMatch, followBill } from './bill-sync'
 import type { SessionUser } from '../auth'
 
 type Meta = { ip?: string; userAgent?: string; client?: string }
@@ -102,8 +103,10 @@ export async function importH360Bill(r: any, invoiceNo: string, opts: { otherPat
   if (existing) Object.assign(existing, fields, { updatedAt: now })
   else r.billing.invoices.push({ ...fields, addedBy: user.id, addedAt: now })
   recompute(r)
+  const m = await followBill(r, user) // the visit's tests follow the bill's lines
   await r.save()
   await audit(user, existing ? 'request.bill_update' : 'request.bill_link', 'request', r._id, { after: { invoiceNo, total: fields.total, paid: fields.paid, due: fields.due, source: 'H360', items: fields.items?.length ?? 0, date: dhakaDay(b.at) }, label: r.requestNo }, meta)
+  await afterMatch(r, m, user, meta)
   return { invoiceNo, status: r.billing.status }
 }
 
@@ -199,7 +202,9 @@ export async function applyRebill(r: any, invoiceId: string, input: { invoiceNo:
     again.replacedByUser = user.id
   }
   recompute(r)
+  const m = input.mode === 'replace' ? await followBill(r, user) : null // the replaced bill's lines no longer count
   await r.save()
+  await afterMatch(r, m, user, meta)
   if (input.mode === 'replace') await audit(user, 'request.bill_replace', 'request', r._id, { before: { invoiceNo: old.invoiceNo, payable: old.payable, due: old.due }, after: { replacedBy: input.invoiceNo }, label: r.requestNo }, meta)
   return { status: r.billing.status }
 }

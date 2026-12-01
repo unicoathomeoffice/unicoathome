@@ -77,7 +77,7 @@ export default async function AccountPage() {
               <KV k="Email" v={u?.email ?? '—'} />
               <KV k="Department" v={dept?.name ?? '—'} />
               <KV k="Designation" v={desig?.title ?? '—'} />
-              {(u?.zones ?? []).length > 0 && <KV k="Zones" v={u.zones.join(', ')} />}
+              {(u?.zones ?? []).length > 0 && <KV k="Zones" v={u.zones.length > 12 ? `${u.zones.slice(0, 8).join(', ')} + ${u.zones.length - 8} more` : u.zones.join(', ')} />}
               <KV k="Last sign-in" v={u?.lastLoginAt ? dateTime(u.lastLoginAt) : '—'} />
               <KV k="Account created" v={u?.createdAt ? dateTime(u.createdAt) : '—'} />
             </div>

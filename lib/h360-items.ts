@@ -89,3 +89,21 @@ export async function h360ItemByCode(code: string, corporateId?: string): Promis
   const hits = await searchH360Items(c, { corporateId })
   return hits.find((h) => h.code.toLowerCase() === c.toLowerCase()) ?? null
 }
+
+const normName = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+
+/**
+ * One catalog item by the name printed on a bill: the full name first, then its first words (the bill may add
+ * "… Unico @ Home (Selected Areas)" to the catalog name). Null when nothing in the catalog has that name.
+ */
+export async function catalogItemByName(name: string, corporateId?: string): Promise<H360Item | null> {
+  const n = name.trim()
+  if (n.length < 2) return null
+  const short = n.split(/\s+/).slice(0, 3).join(' ')
+  for (const term of [...new Set([n.slice(0, 60), short])]) {
+    const hits = await searchH360Items(term, { corporateId })
+    const hit = hits.find((h) => normName(h.name) === normName(n)) ?? hits.find((h) => normName(h.name).length >= 6 && normName(n).startsWith(normName(h.name)))
+    if (hit) return hit
+  }
+  return null
+}

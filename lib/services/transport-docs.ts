@@ -6,13 +6,14 @@ import { canQueue } from '../wa/status'
 import { readFile, storeFile } from '../files'
 import { fillRequisition } from '../forms/requisition'
 import { makeGatePass } from '../forms/gatepass'
-import { date as fmtDate, dateTime, isoDay, time as fmtTime } from '../format'
+import { date as fmtDate, dateTime, isoDay, phone as fmtPhone, time as fmtTime } from '../format'
 import { withPeople } from './requests'
 
 // Unico car paperwork. Once the care team is assigned (so Section A names who travels) the hospital's Vehicle
 // Requisition Form (Annex-3) is filled and sent on WhatsApp to the on-call security supervisor. When the transport
-// section allots a car, Section B is added and a gate pass is made; both go to the supervisor, the gate pass also to
-// the driver. `only`: the people ticked in "Notify on WhatsApp" (unset = everyone the settings name).
+// section allots a car, Section B is added and a gate pass is made; both go to the supervisor. The driver never gets
+// the gate pass — only the trip details as text (patient, phone, address). `only`: the people ticked in "Notify on
+// WhatsApp" (unset = everyone the settings name).
 // E-signatures are stamped only for the person who did that step (and the approver only if they allowed it).
 
 type Sign = { data: Buffer; mime: string } | null
@@ -44,6 +45,41 @@ const inShift = (from: string, to: string, at: Date) => {
   return from <= to ? t >= from && t < to : t >= from || t < to // night shift crosses midnight
 }
 
+/**
+ * The driver's trip message (text only — the gate pass file is for security, never the driver): where to go and whom to call — patient, age, phone, address (with the map pin when
+ * the address has one) and the care team travelling. No request number (WhatsApp rule); empty lines are left out.
+ */
+export async function driverTripText(r: any, o: { when: string; plate?: string; address: string; patient: any; team: any[] }) {
+  const ps = r.patientSnapshot ?? {}
+  const a = o.patient?.address ?? {}
+  const who = (x: any) => [x?.ageYears != null ? `${x.ageYears} y` : '', x?.gender ?? ''].filter(Boolean).join(' · ')
+  const tel = (x?: string | null) => (x ? fmtPhone(x) : '')
+  // one car for a household: the other patients of the trip, each with a number to call
+  const others = r.household?.key
+    ? await HomecareRequest.find({ 'household.key': r.household.key, _id: { $ne: r._id }, deletedAt: null, status: { $ne: 'CANCELLED' } }).select('patientSnapshot').sort({ createdAt: 1 }).lean<any[]>()
+    : []
+  // house / flat / road / area, each part once (the saved address often repeats the house or the area)
+  const place: string[] = []
+  for (const part of `${o.address},${ps.area ?? ''}`.split(',').map((x) => x.trim()).filter(Boolean)) if (!place.some((x) => x.toLowerCase() === part.toLowerCase())) place.push(part)
+  const lines = [
+    '*Unico @ Home trip*',
+    `*Trip:* ${o.when}`,
+    o.plate ? `*Vehicle:* ${o.plate}` : '',
+    '',
+    `*Patient:* ${ps.name ?? ''}`,
+    who(ps) ? `*Age / Sex:* ${who(ps)}` : '',
+    tel(ps.phone || o.patient?.phone) ? `*Phone:* ${tel(ps.phone || o.patient?.phone)}` : '',
+    place.length ? `*Address:* ${place.join(', ')}` : '',
+    a.landmark && !place.some((x) => x.toLowerCase() === String(a.landmark).trim().toLowerCase()) ? `*Landmark:* ${a.landmark}` : '',
+    a.lat != null && a.lng != null ? `*Map:* https://www.google.com/maps?q=${a.lat},${a.lng}` : '',
+    ...others.map((m) => `*Also on this trip:* ${[m.patientSnapshot?.name, who(m.patientSnapshot), tel(m.patientSnapshot?.phone)].filter(Boolean).join(' · ')}`),
+    '',
+    o.team.length ? `*Team:* ${o.team.map((p: any) => [`${p.name}${p.designation ? ` (${p.designation})` : ''}`, tel(p.phone)].filter(Boolean).join(' · ')).join(' ; ')}` : '',
+  ]
+  // no two empty lines in a row, none at the ends
+  return lines.filter((l, i) => l || (i > 0 && lines[i - 1])).join('\n').trim()
+}
+
 /** The security supervisors on call right now (all active ones when nobody's shift matches). */
 export async function onCallSupervisors(at = new Date()) {
   const list = (await getSettings()).transportDocs.supervisors.filter((s) => s.active && waNumber(s.phone))
@@ -69,7 +105,7 @@ export async function sendTransportDocs(requestId: unknown, stage: 'requested' |
   const [requester, allotter, patient, vehicle] = await Promise.all([
     person(r.transport.requestedBy ?? r.createdBy),
     person(r.transport.assignedBy),
-    Patient.findById(r.patientId).select('address').lean<any>(),
+    Patient.findById(r.patientId).select('address phone').lean<any>(),
     r.transport.vehicleId ? Vehicle.findById(r.transport.vehicleId).lean<any>() : null,
   ])
   const approver = cfg.approverId ? await User.findById(cfg.approverId).select('autoSignApprover').lean<any>() : null
@@ -145,7 +181,7 @@ export async function sendTransportDocs(requestId: unknown, stage: 'requested' |
     stage === 'allotted'
       ? `Unico @ Home car allotted · ${who}\n${when}\nVehicle ${vehicle?.plate ?? ''} · driver ${r.driver?.name ?? ''}\nTo: ${r.patientSnapshot?.area ?? ''}`
       : `${stage === 'updated' ? 'UPDATED · ' : ''}Unico @ Home car requested · ${who}\n${when}\nTo: ${address || r.patientSnapshot?.area || ''}\nRequested by ${as ? `${as.name}${as.designation ? ` (${as.designation})` : ''}` : requester?.name ?? 'Home Care'}`
-  if ((await canQueue()) && (wantReq || wantGate)) {
+  if ((await canQueue()) && (wantReq || wantGate || stage === 'allotted')) {
     const { queueWhatsApp } = await import('../wa/service')
     // on-call security supervisors + everyone in an alert group that takes the car paperwork (Security / Transport)
     const { groupRecipients } = await import('./hod')
@@ -161,8 +197,9 @@ export async function sendTransportDocs(requestId: unknown, stage: 'requested' |
         sent++
       }
     }
-    if (wantGate && r.driver?.phone && picked(only, waNumber(r.driver.phone))) {
-      await queueWhatsApp({ to: r.driver.phone, toName: `${r.driver.name} (driver)`, text: `Gate pass · ${who} · ${when}`, templateKey: 'gate_pass', requestId: r._id, initiatedBy, attachmentId: gate._id, fileName: `Gate-Pass-${tag}.pdf` })
+    // the driver never gets the gate pass: only the trip details (patient, phone, address) to reach the house
+    if (stage === 'allotted' && r.driver?.phone && picked(only, waNumber(r.driver.phone))) {
+      await queueWhatsApp({ to: r.driver.phone, toName: `${r.driver.name} (driver)`, text: await driverTripText(r, { when, plate: [vehicle?.name, /^unknown$/i.test(vehicle?.plate ?? '') ? '' : vehicle?.plate].filter(Boolean).join(' · '), address, patient, team }), templateKey: 'driver_trip', requestId: r._id, initiatedBy })
       sent++
     }
   }

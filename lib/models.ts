@@ -570,7 +570,9 @@ const RequestSchema = new Schema<any>(
           note: String,
           trxId: String,
           /** bill lines read from the bill (H360 PDF text or a photo) */
-          items: [{ _id: false, name: String, rate: Number, qty: Number, discount: Number, amount: Number }],
+          /** code / dept: the H360 catalog item found by the line's name; kind 'service' = the home care charge of one
+           *  of the visit's services, 'test' = everything else (lib/services/bill-sync.ts) */
+          items: [{ _id: false, name: String, rate: Number, qty: Number, discount: Number, amount: Number, code: String, dept: String, kind: String }],
           /** the bill file was saved before its invoice no / amounts were filled in */
           needsDetails: Boolean,
           /** last time paid / due were refreshed from H360 */
@@ -588,6 +590,16 @@ const RequestSchema = new Schema<any>(
           updatedAt: Date,
         },
       ],
+      /** the visit's tests were replaced by the bill's lines (lib/services/bill-sync.ts); `before` = the list to undo to */
+      match: {
+        at: Date,
+        by: { type: ObjectId, ref: 'User' },
+        auto: Boolean,
+        invoiceNos: [String],
+        before: { testItems: [{ _id: false, code: String, name: String, price: Number, dept: String }], tests: [String], other: [String] },
+      },
+      /** "Undo" was pressed: the automatic match leaves this visit alone until someone presses the button */
+      matchOff: Boolean,
       paidAmount: Number,
       dueAmount: Number,
       collectedBy: { type: ObjectId, ref: 'User' },

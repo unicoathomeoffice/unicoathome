@@ -125,3 +125,20 @@ export const MASTER: Record<string, Master> = {
       }),
   },
 }
+
+/**
+ * Settings → Zones → "Add all Dhaka city areas": every area of lib/dhaka-areas.ts that is not a zone yet becomes one
+ * (active, 45 min buffer, A–Z after the current zones). Staff who cover every current active zone get the new ones too,
+ * so assignment suggestions keep working; hand-picked subsets are left alone. Pressing it again adds nothing.
+ */
+export async function addDhakaZones() {
+  const { dhakaZoneAreas } = await import('./dhaka-areas')
+  const zones = await Zone.find({}).select('name sortOrder isActive').lean<any[]>()
+  const names = dhakaZoneAreas(zones.map((z) => String(z.name ?? '')))
+  if (!names.length) return { added: [] as string[], staff: 0 }
+  let order = Math.max(-1, ...zones.map((z) => Number(z.sortOrder) || 0)) + 1
+  await Zone.insertMany(names.map((name) => ({ name, travelBufferMin: 45, isActive: true, sortOrder: order++ })))
+  const current = zones.filter((z) => z.isActive !== false).map((z) => z.name)
+  const staff = current.length ? (await User.updateMany({ deletedAt: null, zones: { $all: current } }, { $addToSet: { zones: { $each: names } } })).modifiedCount : 0
+  return { added: names, staff }
+}

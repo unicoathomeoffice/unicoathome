@@ -16,6 +16,7 @@ import { PettyTag } from './actions'
 import { AddressChange } from './AddressChange'
 import { ChecklistEditor, MedicationAddButton, NotesEditButton, VitalsEntryButton } from './VisitRecordsEdit'
 import { ComposeButton } from '@/components/comms/Compose'
+import { billMatch } from '@/lib/services/bill-match'
 
 const card = 'min-w-0 rounded-card bg-white shadow-card'
 
@@ -44,6 +45,9 @@ export function OverviewTab({
   const late = minutesBetween(r.scheduledAt, t.checkInAt)
   // hospital bills on the Invoice tab that still count (a re-billed one is replaced and left out)
   const bills: any[] = (r.billing?.invoices ?? []).filter((b: any) => !b.replacedBy)
+  // the bill's lines read and the visit lists the same tests: one list (the bill's) instead of two
+  const billed = bills.some((b: any) => b.items?.length)
+  const sameAsBill = billed && billMatch(r).ok
   const vit = vitalRows(r.visit?.vitals)
   const list = r.visit?.checklist ?? []
   const ticked = list.filter((c: any) => c.done && c.doneAt).sort((a: any, b: any) => String(b.doneAt).localeCompare(String(a.doneAt)))
@@ -144,13 +148,14 @@ export function OverviewTab({
               {[r.source ? r.source.charAt(0) + r.source.slice(1).toLowerCase().replace('_', '-') : null, r.createdByUser ? ROLE_LABEL[r.createdByUser.role as Role] ?? r.createdByUser.name : null].filter(Boolean).join(' · ')}
             </Field>
             {bills.length > 0 && (
-              <Field k={`Billed services · ${bills.map((b: any) => b.invoiceNo).join(', ')}`} className="col-span-2">
+              <Field k={`${sameAsBill ? 'Services & tests · billed' : 'Billed services'} · ${bills.map((b: any) => b.invoiceNo).join(', ')}`} className="col-span-2">
                 {bills.some((b: any) => b.items?.length) ? (
                   bills.flatMap((b: any) =>
                     (b.items ?? []).map((it: any, i: number) => {
                       const net = it.amount ?? (it.rate != null ? it.rate * (it.qty || 1) - (it.discount ?? 0) : null)
                       return (
                         <div key={`${b._id}-${i}`} className="flex gap-2">
+                          {sameAsBill && <span className="w-[76px] flex-none truncate font-mono text-[12px] font-semibold text-primary-700">{it.code || '—'}</span>}
                           <span className="min-w-0 flex-1">
                             {it.name}
                             {(it.qty ?? 1) > 1 && <span className="text-slate-500"> × {it.qty}</span>}
@@ -166,7 +171,15 @@ export function OverviewTab({
                 )}
               </Field>
             )}
-            {r.tests?.length > 0 && (
+            {billed && !sameAsBill && (
+              <div className="col-span-2 rounded-lg bg-[#FFFBEB] px-3 py-2 text-[12.5px] text-[#92400E] ring-1 ring-[#FDE68A]">
+                The visit&rsquo;s list below is not the same as the bill.{' '}
+                <Link href={`/requests/${r._id}?tab=invoice`} className="font-bold underline">
+                  Make it match on the Invoice tab
+                </Link>
+              </div>
+            )}
+            {r.tests?.length > 0 && !sameAsBill && (
               <Field k="Tests / procedures" className="col-span-2">
                 {(r.testItems ?? []).length > 0 ? (
                   <>

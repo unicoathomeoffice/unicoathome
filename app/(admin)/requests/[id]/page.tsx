@@ -26,6 +26,7 @@ import { LiveTrackingCard } from '@/components/request-detail/LiveTrackingCard'
 import { VisitUpdateCard } from '@/components/request-detail/VisitUpdateCard'
 import { GroupMessageCard, GroupMessagePopup } from '@/components/request-detail/GroupMessageCard'
 import { InvoiceTab } from '@/components/request-detail/InvoiceTab'
+import { billMatch } from '@/lib/services/bill-match'
 import { TransportDocsBox } from '@/components/request-detail/TransportDocsBox'
 import { AfterReturnCard } from '@/components/request-detail/AfterReturnCard'
 import { afterRows } from '@/lib/services/after-checklist'
@@ -436,6 +437,8 @@ export default async function RequestDetailPage({ params, searchParams }: { para
   }
 
   const R = plain(r)
+  // Invoice tab: the bill's lines against the visit's tests (shown at the top; no extra call from the browser)
+  const invoiceMatch = tab === 'invoice' ? billMatch(r) : null
   const contactP = tab === 'messages' ? await Patient.findById(r.patientId).select('name email phone whatsapp').lean<any>() : null
   return (
     <AdminPage
@@ -572,6 +575,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
             items={(r.testItems ?? []).map((t: any) => ({ code: t.code ?? '', name: t.name, price: t.price ?? 0, dept: t.dept }))}
             plain={(r.tests ?? []).filter((n: string) => !(r.testItems ?? []).some((t: any) => t.name === n))}
             services={(r.services ?? []).map((s: any) => s.name)}
+            billedOn={invoiceMatch?.ok && invoiceMatch.lines ? (r.billing?.invoices ?? []).filter((i: any) => !i.replacedBy && i.invoiceNo && i.items?.length).map((i: any) => i.invoiceNo) : []}
           />
         )}
         {tab === 'invoice' && (
@@ -586,6 +590,9 @@ export default async function RequestDetailPage({ params, searchParams }: { para
             waPaired={waPaired}
             h360={h360On}
             patientUhid={patient?.uhid ?? r.patientSnapshot?.uhid ?? ''}
+            match={invoiceMatch ? plain(invoiceMatch) : undefined}
+            matchSync={r.billing?.match?.at ? plain({ at: r.billing.match.at, auto: !!r.billing.match.auto, invoiceNos: r.billing.match.invoiceNos ?? [] }) : null}
+            matchOff={!!r.billing?.matchOff}
           />
         )}
         {tab === 'attachments' && <AttachmentsTab requestId={id} atts={plain(atts)} people={people} canUpload={perms.edit} me={{ id: user.id, admin: isCoordinator(user) }} />}

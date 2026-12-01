@@ -1,7 +1,7 @@
 'use client'
 import { useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowDown, ArrowUp, Loader2, Pencil, Plus, Trash2, TriangleAlert } from 'lucide-react'
+import { ArrowDown, ArrowUp, Loader2, Pencil, Plus, Search, Trash2, TriangleAlert } from 'lucide-react'
 import { api, Drawer, Toggle, useToast } from '@/components/client'
 import { btnClass } from '@/components/ui'
 import { Field, FormError, useFieldErrors } from '@/components/people/form'
@@ -37,6 +37,8 @@ export function MasterList({
   addKind = 'p',
   footer,
   extraAddFields,
+  headerExtra,
+  search = false,
 }: {
   kind: string
   title: ReactNode
@@ -50,6 +52,10 @@ export function MasterList({
   addKind?: 'p' | 'o'
   footer?: ReactNode
   extraAddFields?: Record<string, unknown>
+  /** more buttons beside "Add" (e.g. an import) */
+  headerExtra?: ReactNode
+  /** long lists: a search box above, and the rows scroll inside the card */
+  search?: boolean
 }) {
   const router = useRouter()
   const toast = useToast()
@@ -58,6 +64,7 @@ export function MasterList({
   const [editing, setEditing] = useState<MasterItem | 'new' | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [warning, setWarning] = useState<{ item: MasterItem; message: string } | null>(null)
+  const [q, setQ] = useState('')
   if (items !== prevItems) {
     setPrevItems(items)
     setRows(items)
@@ -65,6 +72,9 @@ export function MasterList({
 
   const grid = `28px ${cols.map((c) => c.width).join(' ')} ${usageLabel ? '60px ' : ''}64px ${canEdit ? '72px' : ''}`
   const label = (it: MasterItem) => String(it[nameKey] ?? '')
+  const term = search ? q.trim().toLowerCase() : ''
+  // while searching, rows keep their real position (the arrows move by position, so they are hidden then)
+  const shown = rows.map((it, i) => ({ it, i })).filter(({ it }) => !term || label(it).toLowerCase().includes(term))
 
   async function patch(it: MasterItem, body: Record<string, unknown>, ok?: string) {
     setBusyId(it._id)
@@ -127,16 +137,24 @@ export function MasterList({
     <div>
       <div className="mb-4 flex items-center gap-3">
         <div className="flex-1 text-[15px] font-bold">{title}</div>
+        {headerExtra}
         {canEdit && (
           <button type="button" className={btnClass(addKind)} onClick={() => setEditing('new')}>
             <Plus size={16} /> {addLabel}
           </button>
         )}
       </div>
+      {search && rows.length > 12 && (
+        <label className="mb-3 flex h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 focus-within:border-primary">
+          <Search size={16} className="flex-none text-slate-400" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${rows.length}…`} className="min-w-0 flex-1 bg-transparent text-sm outline-none" aria-label="Search the list" />
+          {term && <span className="flex-none text-[12px] text-slate-500">{shown.length} found</span>}
+        </label>
+      )}
       <div className="overflow-hidden rounded-card border border-slate-200">
-        <div className="overflow-x-auto">
+        <div className={cx('overflow-x-auto', search && 'max-h-[620px] overflow-y-auto')}>
           <div className="min-w-fit">
-            <div className="grid h-11 items-center border-b border-slate-200 bg-slate-50 px-3 text-[11.5px] font-bold uppercase tracking-[.05em] text-slate-500" style={{ gridTemplateColumns: grid }}>
+            <div className="sticky top-0 z-[1] grid h-11 items-center border-b border-slate-200 bg-slate-50 px-3 text-[11.5px] font-bold uppercase tracking-[.05em] text-slate-500" style={{ gridTemplateColumns: grid }}>
               <span />
               {cols.map((c) => (
                 <span key={c.key} className="truncate pr-3">
@@ -148,10 +166,11 @@ export function MasterList({
               {canEdit && <span />}
             </div>
             {rows.length === 0 && <div className="px-5 py-10 text-center text-sm text-slate-400">Nothing here yet — add the first one.</div>}
-            {rows.map((it, i) => (
+            {rows.length > 0 && shown.length === 0 && <div className="px-5 py-8 text-center text-sm text-slate-400">Nothing matches “{q.trim()}”.</div>}
+            {shown.map(({ it, i }) => (
               <div key={it._id} className={cx('grid min-h-[50px] items-center border-t border-slate-100 px-3 py-1.5 text-sm first:border-t-0', it.isActive === false && 'bg-slate-50/70 text-slate-500')} style={{ gridTemplateColumns: grid }}>
                 <span className="flex flex-col items-center">
-                  {canEdit && (
+                  {canEdit && !term && (
                     <>
                       <button type="button" disabled={i === 0 || !!busyId} onClick={() => move(i, -1)} className="text-slate-400 hover:text-primary disabled:opacity-30" aria-label={`Move ${label(it)} up`}>
                         <ArrowUp size={14} />

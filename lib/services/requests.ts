@@ -378,6 +378,9 @@ export async function buildChecklist(serviceTypeIds: unknown[]) {
   return list
 }
 
+/** Text typed as "other service": no stray commas / spaces at the ends (it is shown in messages and on the bill sheet). */
+const tidyTyped = (s?: string | null) => String(s ?? '').replace(/^[\s,;]+|[\s,;]+$/g, '').replace(/\s+/g, ' ')
+
 /** Statuses after which the services of a visit can no longer change. */
 const SERVICES_LOCKED = ['COMPLETED', 'CLOSED', 'CANCELLED']
 /** Until the team leaves, the bag follows the services; after that it stays as packed. */
@@ -392,7 +395,7 @@ export async function changeServices(r: any, input: { serviceCodes: string[]; ot
   if (SERVICES_LOCKED.includes(r.status)) throw bad('Services can only change before the visit is completed')
   const types = await ServiceType.find({ code: { $in: input.serviceCodes } }).lean<any[]>()
   const services: any[] = types.map((t) => ({ serviceTypeId: t._id, code: t.code, name: t.name }))
-  const other = input.otherService?.trim()
+  const other = tidyTyped(input.otherService)
   if (other) services.push({ serviceTypeId: undefined, code: 'OTHER', name: other })
   if (!services.length) throw bad('Pick at least one service', { serviceCodes: 'Required' })
   const before = (r.services ?? []).map((x: any) => x.name)
@@ -458,7 +461,8 @@ export async function createRequest(input: CreateRequestInput, user: SessionUser
 
   const types = await ServiceType.find({ code: { $in: input.serviceCodes } }).lean<any[]>()
   const services = types.map((t) => ({ serviceTypeId: t._id, code: t.code, name: t.name }))
-  if (input.otherService) services.push({ serviceTypeId: undefined, code: 'OTHER', name: input.otherService })
+  const typedOther = tidyTyped(input.otherService)
+  if (typedOther) services.push({ serviceTypeId: undefined, code: 'OTHER', name: typedOther })
   if (!services.length) throw bad('Pick at least one service', { serviceCodes: 'Required' })
 
   // Duplicate guard: same phone + service within the same preferred day, created < 2 h ago

@@ -114,7 +114,7 @@ export async function notifyOptions(input: NotifyPreviewInput, r?: any) {
       if (!driverId && input.vehicleId && isOid(input.vehicleId)) driverId = (await Vehicle.findById(input.vehicleId).select('driverId').lean<any>())?.driverId
       if (driverId && isOid(String(driverId))) {
         const d = await User.findById(driverId).select('name phone whatsapp').lean<any>()
-        if (d) add({ key: waNumber(d.whatsapp || d.phone), kind: 'driver', name: d.name, role: 'Driver', phone: d.whatsapp || d.phone, defaultOn: s.transportDocs.sendGatePass !== false }, 'Gate pass')
+        if (d) add({ key: waNumber(d.whatsapp || d.phone), kind: 'driver', name: d.name, role: 'Driver', phone: d.whatsapp || d.phone, defaultOn: true }, 'Trip details (patient, phone, address)')
       }
       await groups('CAR_ALLOTTED', 'Car allotted')
     }

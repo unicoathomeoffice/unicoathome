@@ -8,6 +8,7 @@ import { renderTemplate } from '../messaging'
 import { canQueue } from '../wa/status'
 import { date as fmtDate, taka } from '../format'
 import { templateVars } from './requests'
+import { afterMatch, followBill } from './bill-sync'
 import type { SessionUser } from '../auth'
 
 // Invoice tab: the hospital bills of a visit (uploaded here or fetched from H360), its payment status
@@ -108,8 +109,10 @@ export async function addInvoice(r: any, input: z.infer<typeof InvoiceInput>, us
     addedAt: now,
   })
   recompute(r)
+  const m = await followBill(r, user) // the visit's tests follow the bill's lines
   await r.save()
   await audit(user, 'request.bill_link', 'request', r._id, { after: { invoiceNo: input.invoiceNo || '(details later)', ...amounts(input), source: input.source, items: input.items?.length }, label: r.requestNo }, meta)
+  await afterMatch(r, m, user, meta)
 }
 
 export async function updateInvoice(r: any, invoiceId: string, patch: z.infer<typeof InvoicePatch>, user: SessionUser, meta: Meta) {
@@ -129,8 +132,10 @@ export async function updateInvoice(r: any, invoiceId: string, patch: z.infer<ty
   if (inv.needsDetails && inv.invoiceNo && (inv.total ?? 0) > 0) inv.needsDetails = undefined
   inv.updatedAt = new Date()
   recompute(r)
+  const m = patch.items ? await followBill(r, user) : null
   await r.save()
   await audit(user, 'request.bill_update', 'request', r._id, { before, after: { invoiceNo: inv.invoiceNo, total: inv.total, discount: inv.discount, payable: inv.payable, paid: inv.paid, due: inv.due }, label: r.requestNo }, meta)
+  await afterMatch(r, m, user, meta)
 }
 
 export async function removeInvoice(r: any, invoiceId: string, user: SessionUser, meta: Meta) {
@@ -140,8 +145,10 @@ export async function removeInvoice(r: any, invoiceId: string, user: SessionUser
   const before = { invoiceNo: inv.invoiceNo, payable: inv.payable, paid: inv.paid }
   inv.deleteOne()
   recompute(r)
+  const m = await followBill(r, user) // the bills that are left; none left = back to the list from before
   await r.save()
   await audit(user, 'request.bill_unlink', 'request', r._id, { before, label: r.requestNo }, meta)
+  await afterMatch(r, m, user, meta)
 }
 
 /** Paid at the counter, marked by hand: in full (no amount) or a given amount, with the receipt / MR no. */

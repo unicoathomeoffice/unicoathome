@@ -41,3 +41,26 @@ export function areaSuggestions(zones: string[]): string[] {
   }
   return out
 }
+
+// Second spellings of an area already in the list, and single spots inside an area — fine as address suggestions,
+// but not zones of their own (Settings → Zones → "Add all Dhaka city areas").
+const NOT_A_ZONE = new Set(
+  [
+    'Zigatola', 'Jigatala', 'Gendaria', 'Lalbag', 'Hazaribag', 'Rayerbag', 'Kamrangir Char', 'Moghbazar', 'Bashabo', 'Shiddheshwari',
+    'Puran Dhaka', 'Dakshin Khan', 'Vatara', 'Mughdapara', 'Dhanmondi R/A', 'Bashundhara R/A', 'Lalbagh Fort Area', 'Banasree Block C',
+    'South Banasree', 'Goran Tempu Stand', 'Mohakhali Wireless Gate', 'Malibagh Chowdhury Para', 'Agargaon Taltola', 'Khilgaon Taltola',
+  ].map((x) => x.toLowerCase()),
+)
+
+/** Dhaka areas to add as zones: one spelling each, A–Z, without the ones already there (case-insensitive). */
+export function dhakaZoneAreas(existing: string[] = []): string[] {
+  const seen = new Set(existing.map((x) => x.trim().toLowerCase()))
+  const out: string[] = []
+  for (const a of [...DHAKA_AREAS].sort((x, y) => x.localeCompare(y))) {
+    const k = a.trim().toLowerCase()
+    if (!k || seen.has(k) || NOT_A_ZONE.has(k)) continue
+    seen.add(k)
+    out.push(a.trim())
+  }
+  return out
+}

@@ -70,6 +70,7 @@ const TEMPLATE_STEP: Record<string, string> = {
   patient_completed: 'COMPLETED',
   vehicle_requisition: 'CAR_DOCS',
   gate_pass: 'CAR_DOCS',
+  driver_trip: 'CAR_DOCS',
   car_requested: 'CAR_REQUESTED',
   car_allotted: 'CAR_ALLOTTED',
   car_changed: 'CAR_CHANGED',

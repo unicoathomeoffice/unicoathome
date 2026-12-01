@@ -24,7 +24,7 @@ export function sameItem(a?: string | null, b?: string | null) {
   return common / Math.min(wa.length, wb.length) >= 0.75
 }
 
-export type BillLine = { name: string; rate?: number; amount?: number; invoiceNo?: string }
+export type BillLine = { name: string; rate?: number; amount?: number; invoiceNo?: string; code?: string; dept?: string; kind?: string }
 
 /**
  * Bill against request: lines on the invoices (H360 or uploaded) that the request does not have, and tests on the
@@ -33,20 +33,25 @@ export type BillLine = { name: string; rate?: number; amount?: number; invoiceNo
 export function billMatch(r: any) {
   const lines: BillLine[] = (r.billing?.invoices ?? [])
     .filter((i: any) => !i.replacedBy)
-    .flatMap((i: any) => (i.items ?? []).map((it: any) => ({ name: String(it.name ?? '').trim(), rate: it.rate ?? undefined, amount: it.amount ?? undefined, invoiceNo: i.invoiceNo })))
+    .flatMap((i: any) => (i.items ?? []).map((it: any) => ({ name: String(it.name ?? '').trim(), rate: it.rate ?? undefined, amount: it.amount ?? undefined, invoiceNo: i.invoiceNo, code: it.code || undefined, dept: it.dept || undefined, kind: it.kind || undefined })))
     .filter((l: BillLine) => l.name)
   const tests = requestTests(r)
-  const services = (r.services ?? []).map((s: any) => s.name).filter(Boolean) as string[]
-  const known = [...tests, ...services]
+  // real service types (they drive the checklist) against the text typed as "other service"
+  const real = (r.services ?? []).filter((s: any) => s.code !== 'OTHER').map((s: any) => s.name).filter(Boolean) as string[]
+  const typed = (r.services ?? []).filter((s: any) => s.code === 'OTHER').map((s: any) => s.name).filter(Boolean) as string[]
+  // a line is the home care charge of a service (marked so by the bill sync, or by its name), else a test
+  const testLines = lines.filter((l) => l.kind !== 'service' && !real.some((n) => sameItem(n, l.name)))
   const seen = new Set<string>()
-  const billedOnly = lines.filter((l) => {
+  const billedOnly = testLines.filter((l) => {
     const k = norm(l.name)
-    if (seen.has(k) || known.some((n) => sameItem(n, l.name))) return false
+    if (seen.has(k) || tests.some((n) => sameItem(n, l.name))) return false
     seen.add(k)
     return true
   })
   const requestedOnly = lines.length ? tests.filter((t) => !lines.some((l) => sameItem(t, l.name))) : []
-  return { lines: lines.length, billedOnly, requestedOnly, ok: !billedOnly.length && !requestedOnly.length }
+  // typed text is replaced by the billed tests (never when it is the visit's only service)
+  const typedOnly = testLines.length && real.length ? typed : []
+  return { lines: lines.length, billedOnly, requestedOnly, typedOnly, ok: !billedOnly.length && !requestedOnly.length && !typedOnly.length }
 }
 
 export const BillMatchInput = z.object({ add: z.array(z.string()).max(60).default([]), remove: z.array(z.string()).max(60).default([]) })
@@ -61,7 +66,7 @@ export async function applyBillMatch(r: any, input: z.infer<typeof BillMatchInpu
   const remove = m.requestedOnly.filter((t) => input.remove.includes(t))
   if (!add.length && !remove.length) return { ok: true, added: [], removed: [], refreshed: 0, match: m }
   const off = (n?: string | null) => remove.some((x) => x === n)
-  const testItems = [...(r.testItems ?? []).map((t: any) => (t.toObject ? t.toObject() : t)), ...add.map((l) => ({ code: '', name: l.name, price: l.rate ?? l.amount ?? 0 }))].filter((t: any) => !off(t.name))
+  const testItems = [...(r.testItems ?? []).map((t: any) => (t.toObject ? t.toObject() : t)), ...add.map((l) => ({ code: l.code ?? '', name: l.name, price: l.rate ?? l.amount ?? 0, dept: l.dept }))].filter((t: any) => !off(t.name))
   const tests = [...new Set([...(r.tests ?? []), ...add.map((l) => l.name)])].filter((t) => !off(t))
   r.set({ testItems, tests })
   await r.save()

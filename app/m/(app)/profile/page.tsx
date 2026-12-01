@@ -84,11 +84,13 @@ export default async function Profile() {
                 {SKILL_LABEL(s)}
               </span>
             ))}
-            {user.zones.map((z) => (
+            {/* a long list (e.g. every Dhaka area): the first few, then the count */}
+            {user.zones.slice(0, user.zones.length > 12 ? 8 : 12).map((z) => (
               <span key={z} className="inline-flex h-7 items-center gap-1 rounded-full bg-slate-100 px-2.5 text-[12px] font-semibold text-slate-700">
                 <MapPin size={12} /> {z}
               </span>
             ))}
+            {user.zones.length > 12 && <span className="inline-flex h-7 items-center rounded-full bg-slate-100 px-2.5 text-[12px] font-semibold text-slate-500">+ {user.zones.length - 8} more zones</span>}
           </div>
         </div>
       )}

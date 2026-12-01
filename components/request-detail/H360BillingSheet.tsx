@@ -1,6 +1,6 @@
 'use client'
 import { useState } from 'react'
-import { Check, ClipboardCopy, Receipt } from 'lucide-react'
+import { Check, CheckCircle2, ChevronDown, ClipboardCopy, Receipt } from 'lucide-react'
 import { btnClass } from '@/components/ui'
 import { taka } from '@/lib/format'
 import { testsTotal, type TestItem } from '@/lib/schemas'
@@ -9,8 +9,9 @@ import { testsTotal, type TestItem } from '@/lib/schemas'
  * Invoice tab → "For H360 billing": everything the cash counter needs to bill this visit in H360 (UHID, category, the
  * tests / procedures with H360 code and price). View only — this app never saves anything in H360.
  */
-export function H360BillingSheet({ uhid, category, items, plain, services }: { uhid?: string; category?: string; items: TestItem[]; plain: string[]; services: string[] }) {
+export function H360BillingSheet({ uhid, category, items, plain, services, billedOn = [] }: { uhid?: string; category?: string; items: TestItem[]; plain: string[]; services: string[]; /** invoice nos, when the bill already lists everything on the visit */ billedOn?: string[] }) {
   const [copied, setCopied] = useState<string | null>(null)
+  const [open, setOpen] = useState(false)
   const codes = items.map((i) => i.code).filter(Boolean)
   async function copy(what: 'codes' | 'uhid', text: string) {
     try {
@@ -22,6 +23,19 @@ export function H360BillingSheet({ uhid, category, items, plain, services }: { u
     }
   }
   if (!items.length && !plain.length) return null
+  // already billed in H360: nothing left to enter — one line, the codes still a click away
+  if (billedOn.length && !open)
+    return (
+      <section className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-card bg-white px-5 py-3.5 shadow-card">
+        <CheckCircle2 size={18} className="flex-none text-[#15803D]" />
+        <span className="min-w-0 flex-1 text-[13.5px]">
+          <b>Billed in H360</b> · invoice {billedOn.join(', ')} · {items.length + plain.length} test{items.length + plain.length === 1 ? '' : 's'} · nothing left to enter
+        </span>
+        <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-primary-700 hover:underline">
+          Show the codes <ChevronDown size={14} />
+        </button>
+      </section>
+    )
   return (
     <section className="mb-5 rounded-card bg-white p-5 shadow-card">
       <div className="flex flex-wrap items-start gap-3">

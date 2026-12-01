@@ -6,7 +6,7 @@ import { AlertTriangle, Calculator, CheckCircle2, Loader2, RefreshCw } from 'luc
 import { api } from '@/components/client'
 import { cx, taka } from '@/lib/format'
 
-type Line = { kind: 'service' | 'test'; code?: string; name: string; rate: number; discountPct: number; discount: number; net: number; source: 'H360' | 'SAVED' | 'HOMECARE' | 'NONE' }
+type Line = { kind: 'service' | 'test'; code?: string; name: string; rate: number; discountPct: number; discount: number; net: number; source: 'H360' | 'SAVED' | 'HOMECARE' | 'NONE'; billed?: boolean; billedNet?: number }
 type Check = { invoiceNo: string; name: string; rate: number; discount: number; expectedPct: number | null; expected: number | null; status: 'OK' | 'LOW' | 'HIGH' | 'UNKNOWN' }
 type Bill = {
   uhid: string | null
@@ -34,10 +34,11 @@ export function LiveBill({ requestId, stamp }: { requestId: string; stamp: strin
   const [b, setB] = useState<Bill | null>(null)
   const [busy, setBusy] = useState(true)
   const [err, setErr] = useState<string | null>(null)
-  const load = useCallback(async () => {
+  // the answer is kept on the server for a while; the Refresh button asks H360 again
+  const load = useCallback(async (fresh = false) => {
     setBusy(true)
     try {
-      setB(await api<Bill>(`/requests/${requestId}/live-bill`))
+      setB(await api<Bill>(`/requests/${requestId}/live-bill${fresh ? '?fresh=1' : ''}`))
       setErr(null)
     } catch (e: any) {
       setErr(e.message)
@@ -51,6 +52,8 @@ export function LiveBill({ requestId, stamp }: { requestId: string; stamp: strin
 
   const wrong = b?.checks.filter((c) => c.status === 'LOW' || c.status === 'HIGH') ?? []
   const checked = b?.checks.filter((c) => c.status !== 'UNKNOWN') ?? []
+  // on the bill, but for another amount than H360's price (e.g. the counter charged the "selected areas" rate)
+  const otherAmount = b?.lines.filter((l) => l.billed && l.billedNet != null && Math.abs(l.billedNet - l.net) > 1) ?? []
 
   return (
     <section className="rounded-card bg-white p-5 shadow-card">
@@ -67,7 +70,7 @@ export function LiveBill({ requestId, stamp }: { requestId: string; stamp: strin
           ) : (
             <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[12px] font-semibold text-slate-600">{b.uhid ? `UHID ${b.uhid} not found in H360` : 'No UHID'} · full price</span>
           ))}
-        <button type="button" onClick={load} disabled={busy} className="ml-auto inline-flex items-center gap-1.5 text-[13px] font-semibold text-primary-700 hover:underline disabled:opacity-50">
+        <button type="button" onClick={() => load(true)} disabled={busy} className="ml-auto inline-flex items-center gap-1.5 text-[13px] font-semibold text-primary-700 hover:underline disabled:opacity-50">
           {busy ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />} Refresh
         </button>
       </div>
@@ -101,6 +104,9 @@ export function LiveBill({ requestId, stamp }: { requestId: string; stamp: strin
                       <span className="font-semibold">{l.name}</span>
                       {l.code && <span className="ml-1.5 font-mono text-[11.5px] text-slate-400">{l.code}</span>}
                       <span className="ml-1.5 text-[11.5px] text-slate-400">{l.kind === 'service' ? '· home care' : ''}</span>
+                      {l.billed === true && <span className="ml-1.5 rounded-full bg-[#DCFCE7] px-1.5 py-px text-[11px] font-semibold text-[#15803D]">billed ✓</span>}
+                      {l.billed === false && <span className="ml-1.5 rounded-full bg-[#FEF3C7] px-1.5 py-px text-[11px] font-semibold text-[#B45309]">not on the bill</span>}
+                      {l.billed && l.billedNet != null && Math.abs(l.billedNet - l.net) > 1 && <div className="text-[11.5px] font-semibold text-[#B45309]">the bill charges {taka(l.billedNet)} for this</div>}
                       {SOURCE[l.source] && <div className={cx('text-[11.5px]', l.source === 'NONE' ? 'text-[#B45309]' : 'text-slate-500')}>{SOURCE[l.source]}</div>}
                     </td>
                     <td className="py-2 pr-3 text-right">{taka(l.rate)}</td>
@@ -132,7 +138,16 @@ export function LiveBill({ requestId, stamp }: { requestId: string; stamp: strin
               <div className="mt-3 flex items-start gap-2 rounded-lg bg-[#FEF3C7] px-3 py-2.5 text-[13px] text-[#92400E]">
                 <AlertTriangle size={16} className="mt-0.5 flex-none" />
                 <span>
-                  H360 bill <b>{taka(b.billed.payable)}</b> · live total <b>{taka(b.net)}</b> · {b.diff! > 0 ? 'bill is' : 'bill is'} <b>{taka(Math.abs(b.diff!))} {b.diff! > 0 ? 'more' : 'less'}</b>. The bill has items the request doesn&rsquo;t (or the other way round) — see the suggestion below, or the line check.
+                  H360 bill <b>{taka(b.billed.payable)}</b> · live total <b>{taka(b.net)}</b> · the bill is <b>{taka(Math.abs(b.diff!))} {b.diff! > 0 ? 'more' : 'less'}</b>.{' '}
+                  {b.lines.some((l) => l.billed === false)
+                    ? 'Lines marked “not on the bill” above are on the visit only — use “Make the visit match the bill” at the top of this tab.'
+                    : otherAmount.length
+                      ? `The items are the same. The bill charges another amount than the H360 price for: ${otherAmount.map((l) => `${l.name} (bill ${taka(l.billedNet)} · H360 ${taka(l.net)})`).join(', ')}.`
+                      : wrong.length
+                        ? 'The items are the same; a discount on the bill differs — see the bill check below.'
+                      : b.lines.some((l) => l.source === 'NONE' || l.source === 'SAVED')
+                        ? 'A line above has no live H360 price, so the live total is not complete.'
+                        : 'The bill has a line the visit does not — use “Make the visit match the bill” at the top of this tab.'}
                 </span>
               </div>
             )

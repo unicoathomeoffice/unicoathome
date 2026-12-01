@@ -8,6 +8,8 @@ import { AdminPage } from '@/components/admin/AdminPage'
 import { Card } from '@/components/ui'
 import { MasterList } from '@/components/admin-settings/MasterList'
 import { RulesEditor } from '@/components/admin-settings/RulesEditor'
+import { AddDhakaZones } from '@/components/admin-settings/AddDhakaZones'
+import { dhakaZoneAreas } from '@/lib/dhaka-areas'
 
 export const metadata = { title: 'Zones, slots & rules · Unico HomeCare' }
 
@@ -34,6 +36,8 @@ export default async function ZonesPage() {
             usageLabel="Staff"
             usageNoun="staff member"
             canEdit={canZones}
+            search
+            headerExtra={canZones ? <AddDhakaZones missing={dhakaZoneAreas(zones.map((z) => String(z.name ?? ''))).length} /> : undefined}
             items={plain(zones)}
             cols={[
               { key: 'name', label: 'Zone', width: 'minmax(120px,1.4fr)', bold: true, placeholder: 'Lalmatia' },

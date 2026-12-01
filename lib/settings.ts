@@ -90,7 +90,7 @@ export const DEFAULT_SETTINGS = {
   /** Unico car paperwork (Settings → Fleet & drivers): Vehicle Requisition Form (Annex-3) + gate pass, sent on WhatsApp */
   transportDocs: {
     sendRequisition: true, // as soon as a Unico car is requested
-    sendGatePass: true, // when a car is allotted (also to the driver)
+    sendGatePass: true, // when a car is allotted, to security (the driver gets the trip details as text, never the gate pass)
     vehicleType: 'Car' as 'Car' | 'Micro' | 'Ambulance',
     approverId: '' as string, // dept. head whose signature is stamped (only if they allowed it on their account)
     emailCopy: '' as string, // e.g. ruhul.security@unicohospitals.com

@@ -1,7 +1,7 @@
 'use client'
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Check, Copy, KeyRound, Loader2, ShieldCheck, Clock } from 'lucide-react'
+import { Check, ChevronDown, Copy, KeyRound, Loader2, ShieldCheck, Clock } from 'lucide-react'
 import { api, ChipPicker, Drawer, Segmented, useToast } from '@/components/client'
 import { ApiClientError } from '@/components/client/api'
 import { btnClass } from '@/components/ui'
@@ -173,6 +173,8 @@ export function UserDrawer({ user, options, canManage, onClose, presetRole }: { 
     return inDept.length ? inDept : options.designations
   }, [options.designations, v.departmentId])
   const isDriver = v.role === 'DRIVER'
+  // driver details are optional: folded until opened, unless something is already filled in
+  const [driverOpen, setDriverOpen] = useState(() => !!(v.vehicleId || v.supervisorId || v.licenceNo || v.licenceExpiry))
   const isField = ['DOCTOR', 'NURSE', 'ALLIED'].includes(v.role)
   const defaults = defaultPlatformAccess(v.role)
 
@@ -444,7 +446,14 @@ export function UserDrawer({ user, options, canManage, onClose, presetRole }: { 
 
         {isDriver && (
           <div className="col-span-2 grid grid-cols-2 gap-x-3 gap-y-3 rounded-card border border-[#FED7AA] bg-[#FFF7ED] p-4">
-            <div className="col-span-2 text-[13px] font-bold text-[#C2410C]">Driver details</div>
+            <button type="button" onClick={() => setDriverOpen((x) => !x)} aria-expanded={driverOpen} className="col-span-2 flex items-center gap-2 text-left">
+              <span className="text-[13px] font-bold text-[#C2410C]">Driver details</span>
+              <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-[#C2410C] ring-1 ring-[#FED7AA]">optional</span>
+              {!driverOpen && <span className="min-w-0 flex-1 truncate text-[12px] text-[#9A3412]">Car, supervisor and licence can be added later</span>}
+              <ChevronDown size={16} className={cx('ml-auto flex-none text-[#C2410C] transition-transform', driverOpen && 'rotate-180')} />
+            </button>
+            {driverOpen && (
+              <>
             <Field label="Assigned car" error={err('vehicleId')}>
               <select className="hc-input" value={v.vehicleId} onChange={set('vehicleId')}>
                 <option value="">No car</option>
@@ -472,6 +481,8 @@ export function UserDrawer({ user, options, canManage, onClose, presetRole }: { 
             <Field label="Licence expiry" error={err('licenceExpiry')}>
               <input className="hc-input" type="date" value={v.licenceExpiry} onChange={set('licenceExpiry')} />
             </Field>
+              </>
+            )}
           </div>
         )}
 
@@ -508,7 +519,7 @@ export function UserDrawer({ user, options, canManage, onClose, presetRole }: { 
             {readOnly ? (
               <div className="text-sm text-slate-700">{v.zones.join(', ') || '—'}</div>
             ) : (
-              <ChipPicker options={[...new Set([...options.zones, ...v.zones])]} value={v.zones} onChange={(zones) => setV((s) => ({ ...s, zones }))} />
+              <ZonePicker options={[...new Set([...options.zones, ...v.zones])]} value={v.zones} onChange={(zones) => setV((s) => ({ ...s, zones }))} />
             )}
           </div>
         )}
@@ -552,5 +563,33 @@ export function UserDrawer({ user, options, canManage, onClose, presetRole }: { 
         )}
       </fieldset>
     </Drawer>
+  )
+}
+
+/** Zone chips; with a long list (all Dhaka areas): "All zones" / "Clear", a filter, and the chips scroll in a box. */
+function ZonePicker({ options, value, onChange }: { options: string[]; value: string[]; onChange: (v: string[]) => void }) {
+  const [q, setQ] = useState('')
+  if (options.length <= 14) return <ChipPicker options={options} value={value} onChange={onChange} />
+  const term = q.trim().toLowerCase()
+  const shown = term ? options.filter((o) => o.toLowerCase().includes(term)) : options
+  const all = value.length >= options.length
+  return (
+    <div>
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <button type="button" onClick={() => onChange(all ? [] : [...options])} className={cx('inline-flex h-8 items-center rounded-full px-3 text-[12.5px] font-semibold', all ? 'bg-primary text-white' : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50')}>
+          {all ? <Check size={14} className="mr-1" /> : null} All zones · {options.length}
+        </button>
+        {value.length > 0 && !all && (
+          <button type="button" onClick={() => onChange([])} className="text-[12.5px] font-semibold text-slate-500 hover:underline">
+            Clear
+          </button>
+        )}
+        <span className="text-[12px] text-slate-500">{value.length} selected</span>
+        <input className="hc-input ml-auto h-8 w-40 text-[13px]" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a zone" aria-label="Find a zone" />
+      </div>
+      <div className="max-h-44 overflow-y-auto rounded-lg border border-slate-200 p-2">
+        {shown.length ? <ChipPicker options={shown} value={value} onChange={onChange} /> : <div className="px-1 py-2 text-[13px] text-slate-400">No zone matches.</div>}
+      </div>
+    </div>
   )
 }
