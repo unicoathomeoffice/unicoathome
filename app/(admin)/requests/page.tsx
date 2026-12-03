@@ -2,7 +2,7 @@ import { isoDay } from '@/lib/format'
 import { requireWebUser } from '@/lib/auth'
 import { after } from 'next/server'
 import { ACTIVE_STATUSES, can, PRIORITIES, STATUS_LABEL, STATUSES, type Status } from '@/lib/constants'
-import { User } from '@/lib/models'
+import { HomecareRequest, User } from '@/lib/models'
 import { sweep } from '@/lib/services/jobs'
 import { boardRows, type BoardFilters as Filters } from '@/lib/services/dashboard'
 import { AdminPage } from '@/components/admin/AdminPage'
@@ -24,11 +24,13 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
     try { await sweep() } catch (e) { console.error('sweep failed', e) }
   })
   const filters: Filters = { status: sp.status, priority: sp.priority, service: sp.service, zone: sp.zone, staff: sp.staff, date: sp.date, q: sp.q }
-  const [rows, services, zones, staff] = await Promise.all([
+  const [rows, services, zones, staff, doneCount] = await Promise.all([
     boardRows(filters),
     activeServices(),
     activeZones(),
     User.find({ role: { $in: ['DOCTOR', 'NURSE', 'ALLIED'] }, status: 'ACTIVE', deletedAt: null }).sort({ name: 1 }).select('name').lean<any[]>(),
+    // the actual number of visits done (all time): completed or closed — cancelled and deleted never count
+    HomecareRequest.countDocuments({ deletedAt: null, status: { $in: ['COMPLETED', 'CLOSED'] } }),
   ])
   const openCount = rows.filter((r) => ACTIVE_STATUSES.includes(r.status as Status)).length
 
@@ -80,7 +82,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
   ]
 
   return (
-    <AdminPage title={`Requests board · ${openCount} open`} className="flex flex-col gap-5">
+    <AdminPage title={`Requests board · ${openCount} open · ${doneCount} visit${doneCount === 1 ? '' : 's'} done`} className="flex flex-col gap-5">
       <AutoRefresh seconds={45} />
       <BoardFilters view={view} selects={selects} canCreate={can(user, 'requests.create')} rows={rows} />
       {view === 'table' ? (

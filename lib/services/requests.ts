@@ -34,11 +34,37 @@ const url = (id: unknown) => `/requests/${id}`
 const appUrl = (id: unknown) => `/m/visits/${id}`
 
 // ============================================================== numbering
+/** One running number for every day (the board shows #0020, #0021 … and never repeats); the date stays in the number. */
+export const RUNNING_KEY = 'HC-running'
+
+/** First use only: start above every number already given (the old numbers restarted at 0001 each day). */
+async function seedRunning() {
+  if (await Counter.exists({ key: RUNNING_KEY })) return
+  const [top] = await HomecareRequest.aggregate([
+    { $match: { requestNo: /^HC-\d{6}-\d+$/ } },
+    { $group: { _id: null, max: { $max: { $toInt: { $arrayElemAt: [{ $split: ['$requestNo', '-'] }, 2] } } }, n: { $sum: 1 } } },
+  ])
+  const start = Math.max(top?.max ?? 0, top?.n ?? 0)
+  await Counter.updateOne({ key: RUNNING_KEY }, { $max: { seq: start } }, { upsert: true }) // $max: two first calls at once stay safe
+}
+
 export async function nextRequestNo(at = new Date()) {
   const ymd = isoDay(at).replace(/-/g, '').slice(2) // 260924
-  const key = `HC-${ymd}`
-  const c = await Counter.findOneAndUpdate({ key }, { $inc: { seq: 1 } }, { upsert: true, new: true })
-  return `${key}-${String(c.seq).padStart(4, '0')}`
+  await seedRunning()
+  const c = await Counter.findOneAndUpdate({ key: RUNNING_KEY }, { $inc: { seq: 1 } }, { upsert: true, new: true })
+  return `HC-${ymd}-${String(c.seq).padStart(4, '0')}`
+}
+
+/** The number the next request will get (preview on the New request page; read only). */
+export async function peekRequestNo(at = new Date()) {
+  const ymd = isoDay(at).replace(/-/g, '').slice(2)
+  const c = await Counter.findOne({ key: RUNNING_KEY }).lean<any>()
+  let seq = c?.seq
+  if (seq == null) {
+    const last = await HomecareRequest.find({ requestNo: /^HC-\d{6}-\d+$/ }).select('requestNo').lean<any[]>()
+    seq = Math.max(last.length, ...last.map((r) => Number(String(r.requestNo).split('-')[2]) || 0))
+  }
+  return `HC-${ymd}-${String(seq + 1).padStart(4, '0')}`
 }
 
 // ============================================================== access

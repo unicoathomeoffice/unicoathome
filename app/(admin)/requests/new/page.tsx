@@ -1,6 +1,7 @@
 import { requireWebUser } from '@/lib/auth'
 import { can } from '@/lib/constants'
-import { Counter, HomecareRequest, isOid, Patient } from '@/lib/models'
+import { HomecareRequest, isOid, Patient } from '@/lib/models'
+import { peekRequestNo } from '@/lib/services/requests'
 import { getSettings } from '@/lib/settings'
 import { plain } from '@/lib/db'
 import { isoDay } from '@/lib/format'
@@ -34,12 +35,11 @@ export default async function NewRequestPage({ searchParams }: { searchParams: P
         instructions: src.assignment?.instructions ?? '',
       }
     : null
-  const ymd = isoDay().replace(/-/g, '').slice(2)
   const [settings, services, zones, counter, pre] = await Promise.all([
     getSettings(),
     activeServices(),
     activeZones(),
-    Counter.findOne({ key: `HC-${ymd}` }).lean<any>(),
+    peekRequestNo(),
     patientId && isOid(patientId) ? Patient.findOne({ _id: patientId, deletedAt: null }).lean<any>() : null,
   ])
 
@@ -56,7 +56,7 @@ export default async function NewRequestPage({ searchParams }: { searchParams: P
   return (
     <AdminPage title={repeat ? `Book again · ${repeat.requestNo}` : 'New request'} crumbs={repeat ? 'Requests · New · same as an earlier visit (pick the new date)' : 'Requests · New'}>
       <RequestForm
-        nextNo={`HC-${ymd}-${String((counter?.seq ?? 0) + 1).padStart(4, '0')}`}
+        nextNo={counter}
         today={isoDay()}
         slots={settings.general.slots}
         booking={{ enabled: !!settings.booking.enabled, days: plain(days) }}
