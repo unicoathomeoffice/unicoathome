@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { route, body, clientMeta, forbidden, bad } from '@/lib/api'
 import { ALERT_EVENTS, can, canOpenSettings } from '@/lib/constants'
-import { getSettings, saveSetting, DEFAULT_SETTINGS, HOD_CATEGORIES } from '@/lib/settings'
+import { getSettings, saveSetting, DEFAULT_SETTINGS, HOD_CATEGORIES, QUICK_TO } from '@/lib/settings'
 import { emailConfigured, queueEmail } from '@/lib/messaging'
 import { getGmailStatus } from '@/lib/gmail'
 import { audit } from '@/lib/audit'
@@ -176,6 +176,39 @@ export const PATCH = route(
         .strict()
         .safeParse(input.value)
       if (!r.success) throw bad(`Daily summary: ${r.error.issues[0]?.path.join('.')} ${r.error.issues[0]?.message}`)
+      input.value = r.data
+    }
+    if (input.key === 'quickMessages') {
+      const Phone = z.string().trim().refine((v) => v.replace(/[^0-9]/g, '').length >= 10, 'Enter a full mobile number')
+      const r = z
+        .object({
+          types: z
+            .array(
+              z.object({
+                id: z.string().min(1).max(40),
+                name: z.string().trim().min(2, 'Give every message type a name').max(60),
+                body: z.string().trim().min(5, 'Write the message text').max(1500),
+                to: z.array(z.enum(QUICK_TO)).max(QUICK_TO.length),
+                groups: z.array(z.string().max(40)).max(30),
+                people: z.array(z.object({ id: z.string().min(1).max(40), name: z.string().trim().min(2, 'Give every person a name').max(80), designation: z.string().trim().max(80).optional(), phone: Phone, gender: z.enum(['M', 'F']).optional(), active: z.boolean() })).max(20),
+                visit: z.boolean(),
+                app: z.boolean(),
+                active: z.boolean(),
+              }),
+            )
+            .max(30),
+        })
+        .strict()
+        .safeParse(input.value)
+      if (!r.success) throw bad(`Message types: ${r.error.issues[0]?.message}`)
+      input.value = r.data
+    }
+    if (input.key === 'groupMessage') {
+      const r = z
+        .object({ lines: z.array(z.object({ id: z.string().min(1).max(40), label: z.string().trim().min(1, 'Give every line a short name').max(40), text: z.string().trim().min(2, 'Write the line').max(300), active: z.boolean() })).max(20) })
+        .strict()
+        .safeParse(input.value)
+      if (!r.success) throw bad(`Group message lines: ${r.error.issues[0]?.message}`)
       input.value = r.data
     }
     if (input.key === 'booking') {

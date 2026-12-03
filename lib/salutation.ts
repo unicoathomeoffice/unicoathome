@@ -42,8 +42,12 @@ async function byPhone(phone: string, patientId?: unknown): Promise<G> {
   }
   // 2) a department head / alert-group contact with Sir or Madam set (Settings → Notification rules)
   const { getSettings } = await import('./settings')
-  const hc = ((await getSettings()).hodAlerts?.contacts ?? []).find((c: any) => c.gender && last10(c.phone) === d)
+  const s = await getSettings()
+  const hc = (s.hodAlerts?.contacts ?? []).find((c: any) => c.gender && last10(c.phone) === d)
   if (hc) return normGender(hc.gender)
+  // a saved person of a "Send a message" type (e.g. the billing desk), Settings → Message types
+  const qp = (s.quickMessages?.types ?? []).flatMap((t: any) => t.people ?? []).find((p: any) => p.gender && last10(p.phone) === d)
+  if (qp) return normGender(qp.gender)
   // 3) any hospital employee by phone (department heads, supervisors, alert groups)
   const his = await HisEmployee.findOne({ phoneDigits: d }).select('gender').lean<any>()
   if (normGender(his?.gender)) return normGender(his?.gender)

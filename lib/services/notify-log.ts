@@ -53,6 +53,7 @@ const STEP_LABEL: Record<string, string> = {
   ABNORMAL_VITALS: 'Abnormal vitals',
   CHAT: 'Chat',
   APPROVAL: 'Approval',
+  BY_HAND: 'Messages sent by hand',
   OTHER: 'Other messages',
 }
 const TEMPLATE_STEP: Record<string, string> = {
@@ -131,7 +132,12 @@ export async function notifyTimeline(r: any): Promise<NotifyStep[]> {
   }
 
   for (const l of logs) {
-    const step = l.templateKey === 'visit_live' ? (LIVE_STEP.find(([rx]) => rx.test(String(l.renderedText ?? '').split('\n')[0]))?.[1] ?? 'OTHER') : (TEMPLATE_STEP[l.templateKey] ?? 'OTHER')
+    const step =
+      l.templateKey === 'visit_live'
+        ? (LIVE_STEP.find(([rx]) => rx.test(String(l.renderedText ?? '').split('\n')[0]))?.[1] ?? 'OTHER')
+        : /^(staff_request|bill_request|quick_|custom$)/.test(String(l.templateKey ?? ''))
+          ? 'BY_HAND' // "Send a message" (lib/services/quick-messages.ts) and own messages
+          : (TEMPLATE_STEP[l.templateKey] ?? 'OTHER')
     const at = new Date(l.at)
     const n = nodeFor(step, at)
     if (!n.by && l.initiatedBy) n.by = who(l.initiatedBy)?.name

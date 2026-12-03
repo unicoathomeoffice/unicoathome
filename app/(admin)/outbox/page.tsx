@@ -7,6 +7,7 @@ import { listChats } from '@/lib/wa/history'
 import { linkState } from '@/lib/wa/status'
 import { AdminPage } from '@/components/admin/AdminPage'
 import { WaInbox } from '@/components/comms/WaInbox'
+import { QuickMessageButton } from '@/components/comms/QuickMessage'
 
 export const metadata: Metadata = { title: 'WhatsApp' }
 
@@ -17,7 +18,7 @@ export default async function OutboxPage({ searchParams }: { searchParams: Promi
   const [chats, link, s] = await Promise.all([listChats(), linkState(), getSettings()])
   const to = sp.to ? waNumber(sp.to) : null
   return (
-    <AdminPage title="WhatsApp" crumbs="Every message · waiting for approval, sent, read, failed" pad={false} className="flex flex-col">
+    <AdminPage title="WhatsApp" crumbs="Every message · waiting for approval, sent, read, failed" actions={<QuickMessageButton pickVisit label="New message" variant="p" />} pad={false} className="flex flex-col">
       {s.whatsapp.approval === 'OFF' && (
         <div className="flex-none bg-[#FFF8E1] px-4 py-2 text-[13px] text-[#92400E]">
           Approval is off — new WhatsApp messages go out on their own.{' '}

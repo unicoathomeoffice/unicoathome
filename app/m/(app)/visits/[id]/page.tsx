@@ -65,7 +65,7 @@ export default async function VisitDetail({ params, searchParams }: { params: Pr
 
   return (
     <MScreen
-      header={<FHeader back="/m/visits" title={r.requestNo} sub={<HeadChips r={r} />} right={<OverflowMenu r={r} team={team} canFollowUp={canFollowUp} coordinatorPhone={coord?.phone} />} />}
+      header={<FHeader back="/m/visits" title={r.requestNo} sub={<HeadChips r={r} />} right={<OverflowMenu r={r} team={team} canFollowUp={canFollowUp} coordinatorPhone={coord?.phone} canMessage={can(user, 'messages.send')} />} />}
       bottom={
         <VisitActionBar
           r={r}

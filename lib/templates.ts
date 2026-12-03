@@ -62,6 +62,8 @@ export const PLACEHOLDERS = [
   'ageSex',
   'guardian',
   'transport',
+  'senderName', // "Send a message": the person sending it
+  'billItems', // "Send a message": one line per test with its H360 code
 ] as const
 
 export const DEFAULT_TEMPLATES: TemplateDef[] = [

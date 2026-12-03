@@ -16,6 +16,7 @@ import { PettyTag } from './actions'
 import { AddressChange } from './AddressChange'
 import { ChecklistEditor, MedicationAddButton, NotesEditButton, VitalsEntryButton } from './VisitRecordsEdit'
 import { ComposeButton } from '@/components/comms/Compose'
+import { QuickMessageButton } from '@/components/comms/QuickMessage'
 import { billMatch } from '@/lib/services/bill-match'
 
 const card = 'min-w-0 rounded-card bg-white shadow-card'
@@ -855,7 +856,12 @@ export function MessagesTab({ msgs, chat, people, canResend, compose }: { msgs: 
             <div className="text-[15px] font-bold">Messages · {msgs.length}</div>
             <div className="text-[13px] text-slate-500">Email, WhatsApp and push sent for this request. Click a row to preview.</div>
           </div>
-          {compose && canResend && <ComposeButton requestId={compose.requestId} contact={compose.contact} whatsappLive={compose.whatsappLive} />}
+          {compose && canResend && (
+            <div className="flex flex-wrap justify-end gap-2">
+              <QuickMessageButton requestId={compose.requestId} />
+              <ComposeButton requestId={compose.requestId} contact={compose.contact} whatsappLive={compose.whatsappLive} />
+            </div>
+          )}
         </div>
         <div className="grid h-11 grid-cols-[110px_1.1fr_1.3fr_120px_24px] items-center gap-2 border-y border-slate-200 bg-slate-50 px-5 text-[11.5px] font-bold uppercase tracking-[.05em] text-slate-500">
           <div>Channel</div>

@@ -16,6 +16,7 @@ import {
   LogIn,
   LogOut,
   MessageCircle,
+  MessageSquarePlus,
   MessageSquareText,
   MoreVertical,
   Navigation,
@@ -336,7 +337,7 @@ export function VisitActionBar({
 }
 
 // ---------------------------------------------------------------- overflow menu
-export function OverflowMenu({ r, team, canFollowUp, coordinatorPhone }: { r: any; team: boolean; canFollowUp: boolean; coordinatorPhone?: string | null }) {
+export function OverflowMenu({ r, team, canFollowUp, coordinatorPhone, canMessage = false }: { r: any; team: boolean; canFollowUp: boolean; coordinatorPhone?: string | null; /** "Send a message" (staff request to HOD, bill request) */ canMessage?: boolean }) {
   const [open, setOpen] = useState(false)
   const id = r._id
   const active = !['COMPLETED', 'CLOSED', 'CANCELLED'].includes(r.status)
@@ -361,6 +362,7 @@ export function OverflowMenu({ r, team, canFollowUp, coordinatorPhone }: { r: an
       <Sheet open={open} onClose={() => setOpen(false)} title="Visit actions" sub={`${r.requestNo} · ${r.patientSnapshot?.name}`}>
         <div className="pb-2">
           <Row href={`/m/visits/${id}/chat`} icon={MessageSquareText} label="Chat with coordinator" sub="Thread for this visit" />
+          {canMessage && <Row href={`/m/visits/${id}/message`} icon={MessageSquarePlus} label="Send a message" sub="Staff request to HOD, bill request · waits for approval" />}
           <Row href={`/m/visits/${id}/rx`} icon={FlaskConical} label="Prescription & results" sub="e-Rx and lab results" />
           {team && active && <Row href={`/m/visits/${id}/change`} icon={CalendarClock} label="Request reschedule / cancel / hand over" sub="Goes to the coordinator for approval" />}
           {canFollowUp && <Row href={`/m/new-request?patientId=${r.patientId}&from=${id}`} icon={Repeat2} label="Request follow-up" sub="New request for this patient" />}

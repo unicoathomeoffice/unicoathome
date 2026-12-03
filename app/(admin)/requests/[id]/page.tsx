@@ -5,7 +5,7 @@ import { householdView } from '@/lib/services/household'
 import { revertPreview } from '@/lib/services/requests'
 import { AdminPage } from '@/components/admin/AdminPage'
 import { AutoRefresh, VisitCountdown } from '@/components/client'
-import { Bike, Briefcase, Building2, CalendarDays, MessageSquareShare, PackageOpen } from 'lucide-react'
+import { Bike, Briefcase, Building2, CalendarDays, MessageSquarePlus, MessageSquareShare, PackageOpen } from 'lucide-react'
 import { PriorityBadge, SlaPill, StatusChip, Tabs } from '@/components/ui'
 import { requireWebUser } from '@/lib/auth'
 import { db, plain } from '@/lib/db'
@@ -25,6 +25,7 @@ import { ConfirmationStatus } from '@/components/request-detail/PatientWhatsApp'
 import { LiveTrackingCard } from '@/components/request-detail/LiveTrackingCard'
 import { VisitUpdateCard } from '@/components/request-detail/VisitUpdateCard'
 import { GroupMessageCard, GroupMessagePopup } from '@/components/request-detail/GroupMessageCard'
+import { QuickMessageCard } from '@/components/comms/QuickMessage'
 import { InvoiceTab } from '@/components/request-detail/InvoiceTab'
 import { billMatch } from '@/lib/services/bill-match'
 import { TransportDocsBox } from '@/components/request-detail/TransportDocsBox'
@@ -327,6 +328,18 @@ export default async function RequestDetailPage({ params, searchParams }: { para
       tone: 'idle',
       content: <GroupMessageCard requestId={id} canEditFormat={can(user, 'templates.manage')} />,
     })
+    // a ready WhatsApp to a person: staff request to the HOD, bill request, types from Settings → Message types
+    if (can(user, 'messages.send'))
+      rows.push({
+        key: 'quick',
+        kind: 'fold',
+        tool: true,
+        icon: <MessageSquarePlus size={16} />,
+        title: 'Send a message',
+        summary: 'Staff request to HOD, bill request or your own — waits for approval',
+        tone: 'idle',
+        content: <QuickMessageCard requestId={id} />,
+      })
     const done = ['COMPLETED', 'CLOSED', 'CANCELLED'].includes(status)
     const closed = ['CLOSED', 'CANCELLED'].includes(status)
     if (!['NEW', 'VERIFIED', 'CANCELLED'].includes(status))
