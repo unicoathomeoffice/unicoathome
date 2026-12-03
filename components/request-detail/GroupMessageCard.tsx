@@ -8,28 +8,53 @@ import { Check, Copy, Loader2, MessageCircle, RotateCcw } from 'lucide-react'
 import { api, Drawer, useToast } from '@/components/client'
 import { btnClass } from '@/components/ui'
 
+type Line = { id: string; label: string; text: string }
+
 function useGroupText(requestId: string) {
   const toast = useToast()
   const [text, setText] = useState('')
   const [orig, setOrig] = useState('')
+  const [status, setStatus] = useState('')
+  const [lines, setLines] = useState<Line[]>([])
   const [loading, setLoading] = useState(false)
   async function load() {
     setLoading(true)
     try {
-      const r = await api<{ text: string }>(`/requests/${requestId}/group-message`)
+      const r = await api<{ text: string; status?: string; lines?: Line[] }>(`/requests/${requestId}/group-message`)
       setText(r.text)
       setOrig(r.text)
+      setStatus(r.status ?? '')
+      setLines(r.lines ?? [])
     } catch (e: any) {
       toast(e.message, 'err')
     } finally {
       setLoading(false)
     }
   }
-  return { text, setText, edited: text !== orig, loading, load }
+  return { text, setText, orig, status, lines, loading, load }
+}
+
+/** Tick / untick works on the text as it is now, so the sender's own edits stay. */
+const withStatus = (text: string, status: string, on: boolean) => {
+  const has = text.split('\n').includes(status)
+  if (on && !has) {
+    const [first, ...rest] = text.split('\n')
+    return [first, status, ...rest].join('\n')
+  }
+  if (!on && has) return text.split('\n').filter((l) => l !== status).join('\n')
+  return text
+}
+const withLine = (text: string, line: string, on: boolean) => {
+  const has = text.includes(line)
+  if (on && !has) return `${text.trimEnd()}\n\n${line}`
+  if (!on && has) return text.replace(`\n\n${line}`, '').replace(`\n${line}`, '').replace(line, '').trimEnd()
+  return text
 }
 
 function Editor({ requestId, canEditFormat, autoLoad }: { requestId: string; canEditFormat: boolean; autoLoad: boolean }) {
-  const { text, setText, edited, loading, load } = useGroupText(requestId)
+  const { text, setText, orig, status, lines, loading, load } = useGroupText(requestId)
+  const statusOn = !!status && text.split('\n').includes(status)
+  const edited = text !== orig
   const [copied, setCopied] = useState(false)
   const toast = useToast()
   const ta = useRef<HTMLTextAreaElement>(null)
@@ -72,6 +97,17 @@ function Editor({ requestId, canEditFormat, autoLoad }: { requestId: string; can
           className="hc-scroll min-h-[160px] w-full resize-none rounded-lg border-0 bg-[#F0FDF4] px-3.5 py-3 text-[13.5px] leading-[21px] text-slate-800 ring-1 ring-[#BBF7D0] focus:outline-none focus:ring-2 focus:ring-primary"
         />
       )}
+      {text && (status || lines.length > 0) && (
+        <div className="flex flex-col gap-1.5">
+          <span className="text-[12px] font-semibold text-slate-500">Add to the message</span>
+          <div className="flex flex-wrap gap-1.5">
+            {status && <Tick on={statusOn} label="Status" title={status.replace(/\*/g, '')} onChange={(on) => setText(withStatus(text, status, on))} />}
+            {lines.map((l) => (
+              <Tick key={l.id} on={text.includes(l.text)} label={l.label} title={l.text} onChange={(on) => setText(withLine(text, l.text, on))} />
+            ))}
+          </div>
+        </div>
+      )}
       <div className="flex items-center justify-between text-[12px] text-slate-500">
         <span>{edited ? 'Edited — only this copy changes' : 'Tap the text to edit before copying'}</span>
         <span>{text.length} chars</span>
@@ -95,13 +131,34 @@ function Editor({ requestId, canEditFormat, autoLoad }: { requestId: string; can
           {loading ? <Loader2 size={14} className="animate-spin" /> : <RotateCcw size={14} />} {edited ? 'Reset to latest details' : 'Refresh from request'}
         </button>
         {canEditFormat && (
-          <Link href="/settings/templates" className="text-[12.5px] font-semibold text-primary hover:underline">
-            Edit the format
-          </Link>
+          <span className="flex gap-3">
+            <Link href="/settings/message-types#group-lines" className="text-[12.5px] font-semibold text-primary hover:underline">
+              Edit the lines
+            </Link>
+            <Link href="/settings/templates" className="text-[12.5px] font-semibold text-primary hover:underline">
+              Edit the format
+            </Link>
+          </span>
         )}
       </div>
       <p className="text-[11.5px] leading-4 text-slate-400">Nothing is sent from here — WhatsApp opens and you choose the group.</p>
     </div>
+  )
+}
+
+function Tick({ on, label, title, onChange }: { on: boolean; label: string; title: string; onChange: (on: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={on}
+      title={title}
+      onClick={() => onChange(!on)}
+      className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold ring-1 transition-colors ${on ? 'bg-primary-50 text-primary-700 ring-primary/50' : 'bg-white text-slate-600 ring-slate-300 hover:bg-slate-50'}`}
+    >
+      <span className={`flex size-4 items-center justify-center rounded border ${on ? 'border-primary bg-primary text-white' : 'border-slate-300'}`}>{on && <Check size={12} strokeWidth={3} />}</span>
+      {label}
+    </button>
   )
 }
 

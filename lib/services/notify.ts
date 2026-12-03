@@ -109,7 +109,7 @@ export async function notifyOptions(input: NotifyPreviewInput, r?: any) {
       await groups('CANCELLED', 'Cancelled')
       if (transport) await groups('CAR_CANCELLED', 'Trip cancelled')
     } else if (ev === 'CAR_ALLOTTED') {
-      await supervisors('Requisition + gate pass', s.transportDocs.sendRequisition !== false || s.transportDocs.sendGatePass !== false)
+      await supervisors(s.transportDocs.gatePass === true ? 'Requisition + gate pass' : 'Requisition', s.transportDocs.sendRequisition !== false || s.transportDocs.gatePass === true)
       let driverId = input.driverId
       if (!driverId && input.vehicleId && isOid(input.vehicleId)) driverId = (await Vehicle.findById(input.vehicleId).select('driverId').lean<any>())?.driverId
       if (driverId && isOid(String(driverId))) {

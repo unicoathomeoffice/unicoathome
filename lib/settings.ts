@@ -14,6 +14,16 @@ export type HodContact = { id: string; groupId?: string; category?: (typeof HOD_
  *  Transport group (lib/services/hod.ts), can't be deleted */
 export type HodGroup = { id: string; name: string; category?: string; services: 'ALL' | string[]; message?: string; active: boolean; events?: AlertEvent[]; system?: 'security' | 'transport' | 'live' }
 
+/** "Send a message" (Settings → Message types; lib/services/quick-messages.ts) */
+export type QuickPerson = { id: string; name: string; designation?: string; phone: string; gender?: 'M' | 'F'; active: boolean }
+export const QUICK_TO = ['HOD', 'TEAM', 'DRIVER', 'PATIENT'] as const
+/** to: HOD = heads of the visit's service · TEAM = the care team · DRIVER · PATIENT; groups: alert-group ids
+ *  (Notification rules); people: fixed people (e.g. the billing desk); visit: the text needs a visit;
+ *  app: field staff may send it from the phone app; builtin: one of the two that come with the system */
+export type QuickType = { id: string; name: string; body: string; to: (typeof QUICK_TO)[number][]; groups: string[]; people: QuickPerson[]; visit: boolean; app: boolean; active: boolean }
+/** An optional ready line to tick under the group message ("@… please prepare the bill copy.") */
+export type GroupLine = { id: string; label: string; text: string; active: boolean }
+
 /** Non-secret configuration editable from Settings (W15 / A5). Secrets stay in env vars. */
 export const DEFAULT_SETTINGS = {
   general: {
@@ -90,7 +100,10 @@ export const DEFAULT_SETTINGS = {
   /** Unico car paperwork (Settings → Fleet & drivers): Vehicle Requisition Form (Annex-3) + gate pass, sent on WhatsApp */
   transportDocs: {
     sendRequisition: true, // as soon as a Unico car is requested
-    sendGatePass: true, // when a car is allotted, to security (the driver gets the trip details as text, never the gate pass)
+    /** make a gate pass when a car is allotted and send it to security. OFF unless switched on in Settings → Fleet &
+     *  drivers (a new key on purpose: the older `sendGatePass` was saved as on and is no longer read). The driver gets
+     *  the trip details as text, never a gate pass. */
+    gatePass: false,
     vehicleType: 'Car' as 'Car' | 'Micro' | 'Ambulance',
     approverId: '' as string, // dept. head whose signature is stamped (only if they allowed it on their account)
     emailCopy: '' as string, // e.g. ruhul.security@unicohospitals.com
@@ -133,6 +146,16 @@ export const DEFAULT_SETTINGS = {
     toPatient: false, // a friendlier summary for the patient
   },
   quietHours: { from: '22:00', to: '07:00' },
+  /** "Send a message" types (empty = the built-in ones: staff request to HOD, bill request) */
+  quickMessages: { types: [] as QuickType[] },
+  /** group message (copied to the team's WhatsApp group): optional ready lines the sender can tick */
+  groupMessage: {
+    lines: [
+      { id: 'bill', label: 'Prepare bill', text: '@Sanak Vai PGR UHP, Please prepare the bill copy.', active: true },
+      { id: 'transport', label: 'Arrange transport', text: '@Security Supervisor UHP, Please arrange the transport.', active: true },
+      { id: 'assign', label: 'Assign staff', text: '@Sanak Vai PGR UHP, Please assign a PGR assistant to accompany with this service.', active: true },
+    ] as GroupLine[],
+  },
   /** bKash by QR: the hospital's own printed Bangla QR picture (uploaded as is, never re-generated) and its merchant number */
   payments: { bkash: { enabled: false, merchantNumber: '01805955105', qrAttachmentId: '' as string } },
   /** Native Android app control (Settings → App control, GET /api/v1/app/config) */

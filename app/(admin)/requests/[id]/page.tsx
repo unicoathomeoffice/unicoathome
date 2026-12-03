@@ -351,6 +351,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
             timesSet={!!r.transport.timesSetAt}
             me={{ name: user.name }}
             requestedAs={r.transport.requestedAs?.name ? { name: r.transport.requestedAs.name, designation: r.transport.requestedAs.designation } : null}
+            gatePass={settings.transportDocs?.gatePass === true && !!r.transport.vehicleId}
           />
         ),
       })
@@ -515,6 +516,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
               drivers={driverList.map((d: any) => ({ id: String(d._id), name: d.name, phone: d.phone }))}
               openChecklist={(r.visit?.checklist ?? []).filter((c: any) => c.mandatory && !c.done).length}
               carToggle={carToggle && !carOn ? carToggle : null}
+              gatePass={settings.transportDocs?.gatePass === true}
               team={[r.primaryStaff, ...(r.secondaryStaff ?? [])].filter(Boolean).map((t: any) => ({ id: String(t.id), name: t.name }))}
               area={r.patientSnapshot?.area}
               defaultAmount={(settings.transportDocs as any)?.pettyCash?.defaultAmount}

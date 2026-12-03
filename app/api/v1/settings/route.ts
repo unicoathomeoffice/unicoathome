@@ -121,7 +121,8 @@ export const PATCH = route(
       const r = z
         .object({
           sendRequisition: z.boolean(),
-          sendGatePass: z.boolean(),
+          gatePass: z.boolean(),
+          sendGatePass: z.boolean(), // older key, still accepted from an open browser tab; no longer read
           vehicleType: z.enum(['Car', 'Micro', 'Ambulance']),
           approverId: z.string().max(40),
           emailCopy: z.union([z.string().email(), z.literal('')]),

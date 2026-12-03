@@ -11,8 +11,9 @@ import { withPeople } from './requests'
 
 // Unico car paperwork. Once the care team is assigned (so Section A names who travels) the hospital's Vehicle
 // Requisition Form (Annex-3) is filled and sent on WhatsApp to the on-call security supervisor. When the transport
-// section allots a car, Section B is added and a gate pass is made; both go to the supervisor. The driver never gets
-// the gate pass — only the trip details as text (patient, phone, address). `only`: the people ticked in "Notify on
+// section allots a car, Section B is added. A gate pass is made and sent to the supervisor only when it is switched on
+// (transportDocs.gatePass, off by default). The driver never gets
+// a gate pass — only the trip details as text (patient, phone, address). `only`: the people ticked in "Notify on
 // WhatsApp" (unset = everyone the settings name).
 // E-signatures are stamped only for the person who did that step (and the approver only if they allowed it).
 
@@ -147,8 +148,9 @@ export async function sendTransportDocs(requestId: unknown, stage: 'requested' |
   const reqFile = await storeFile({ data: pdf, mime: 'application/pdf', filename: `Vehicle-Requisition-${r.requestNo}.pdf`, kind: 'REQUISITION', requestId: r._id, uploadedBy: initiatedBy, caption: `Vehicle requisition (${stage})` })
   const set: Record<string, unknown> = { 'transport.requisitionId': reqFile._id, 'transport.requisitionSentAt': now }
 
+  // the gate pass is off unless switched on in Settings → Fleet & drivers: then no PDF is made and nothing is sent
   let gate: any = null
-  if (allotted) {
+  if (allotted && cfg.gatePass === true) {
     const gp = await makeGatePass({
       no: `GP-${r.requestNo}`,
       date: visit ? fmtDate(visit) : fmtDate(now),
@@ -171,7 +173,7 @@ export async function sendTransportDocs(requestId: unknown, stage: 'requested' |
 
   // ---- send
   const wantReq = cfg.sendRequisition !== false
-  const wantGate = !!gate && cfg.sendGatePass !== false
+  const wantGate = !!gate
   let sent = 0
   const when = visit ? `${fmtDate(visit)} · pickup ${hm(pickup)}` : 'date to be confirmed'
   const who = r.patientSnapshot?.name ?? 'home visit'

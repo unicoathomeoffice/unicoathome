@@ -38,7 +38,7 @@ const STEP_LABEL: Record<string, string> = {
   BACK_AT_HOSPITAL: 'Back at hospital',
   RESCHEDULED: 'Rescheduled',
   CANCELLED: 'Cancelled',
-  CAR_DOCS: 'Car requisition & gate pass',
+  CAR_DOCS: 'Car paperwork & trip details',
   CAR_REQUESTED: 'Car requested',
   CAR_ALLOTTED: 'Car & driver allotted',
   CAR_CHANGED: 'Trip time changed',

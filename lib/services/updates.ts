@@ -4,7 +4,8 @@ import { z } from 'zod'
 import { HomecareRequest, Patient } from '../models'
 import { TRANSPORT_MODE_LABEL, VITALS } from '../constants'
 import { getSettings } from '../settings'
-import { renderTemplate, stripRequestNo, waNumber } from '../messaging'
+import { getTemplate, renderTemplate, stripRequestNo, waNumber } from '../messaging'
+import { renderText } from '../templates'
 import { canQueue } from '../wa/status'
 import { ageGender, clock, date as fmtDate, phone as fmtPhone, taka, time as fmtTime } from '../format'
 import { bad } from '../api'
@@ -130,7 +131,12 @@ export async function buildGroupMessage(requestId: unknown) {
     address: ps.address,
     priority: r.priority ? r.priority[0] + String(r.priority).slice(1).toLowerCase() : '',
   }
-  const team = [r.primaryStaff, ...(r.secondaryStaff ?? [])].filter(Boolean).map((p: any) => `${p.name}${p.designation ? ` (${p.designation})` : ''}`)
+  // each member with designation and mobile, so the group can call them: "Name (Physiotherapist) · +880 1XXX-XXXXXX"
+  const team = [r.primaryStaff, ...(r.secondaryStaff ?? [])].filter(Boolean).map((p: any) => [`${p.name}${p.designation ? ` (${p.designation})` : ''}`, p.phone ? fmtPhone(p.phone) : ''].filter(Boolean).join(' · '))
+  // the time slot: the slot picked in the form as it is; only a start time → start – end from the planned visit length
+  const rawSlot = String(r.slot ?? r.preferred?.slot ?? '')
+  const start = r.scheduledAt ? new Date(r.scheduledAt) : null
+  const slot = /\d\s*[–-]\s*\d/.test(rawSlot) ? clock(rawSlot) : start ? `${fmtTime(start)} – ${fmtTime(new Date(start.getTime() + (Number(r.expectedDurationMin) || 45) * 60_000))}` : clock(rawSlot)
   const tr = r.transport ?? {}
   const transport =
     tr.mode === 'UNICO_CAR' || (tr.needed && !tr.mode)
@@ -147,12 +153,13 @@ export async function buildGroupMessage(requestId: unknown) {
     area: ps.area ?? '',
     patientPhone: phones.join(' / '),
     guardian,
-    team: team.join(', ') || (['NEW', 'VERIFIED', 'CONFIRMED'].includes(r.status) ? 'Not assigned yet' : ''),
+    // one member on the Team line; more → one per line below it
+    team: team.join('\n') || (['NEW', 'VERIFIED', 'CONFIRMED'].includes(r.status) ? 'Not assigned yet' : ''),
     transport,
     // ROUTINE is the norm — only urgent / emergency get a line
     priority: r.priority && r.priority !== 'ROUTINE' ? base.priority : '',
     notes: r.clinical?.complaint || r.assignment?.instructions || '',
-    slot: base.slot || 'any time',
+    slot: slot || 'any time',
   }
   const { text } = await renderTemplate('group_message', vars)
   const out = text
@@ -160,7 +167,15 @@ export async function buildGroupMessage(requestId: unknown) {
     // a placeholder left unfilled, or a "*Label:*" with nothing (or only "—") after it → the line goes
     .filter((line) => !/\{\w+\}/.test(line) && !/^\s*\*?[^*:\n]+:\*?\s*(—)?\s*$/.test(line))
     .join('\n')
-  return stripRequestNo(out)
+  // the status line ("*Status:* Team assigned") — the sender may untick it; only offered when it is its own line
+  const statusTpl = (await getTemplate('group_message')).body.split('\n').find((l) => l.includes('{headline}') && /status/i.test(l))
+  const status = statusTpl ? renderText(statusTpl, vars).trim() : ''
+  // optional ready lines the sender can tick under the message (Settings → Message types → Group message)
+  const lines = ((await getSettings()).groupMessage?.lines ?? [])
+    .filter((l) => l.active !== false && l.text?.trim())
+    .map((l) => ({ id: l.id, label: l.label || l.text.slice(0, 24), text: stripRequestNo(renderText(l.text, { ...vars, team: team.join(', ') })) }))
+    .filter((l) => l.text && !/\{\w+\}/.test(l.text))
+  return { text: stripRequestNo(out), status: status && out.includes(status) ? status : '', lines }
 }
 
 type Recipient = { name: string; phone: string; kind: 'hod' | 'extra' | 'staff' | 'patient' }

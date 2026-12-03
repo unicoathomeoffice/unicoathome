@@ -9,7 +9,7 @@ import { useConfirmSend } from '@/components/client/ConfirmSend'
 
 const AS_KEY = 'hc-requisition-as'
 
-export function TransportDocsBox({ requestId, requestNo, requisitionId, gatePassId, sentAt, sent, canSend, to = [], linked = true, assigned = true, timesSet = true, me, requestedAs, bare = false }: { requestId: string; requestNo?: string; requisitionId: string | null; gatePassId: string | null; sentAt: string | null; sent: { to: string; status: string; at: string; templateKey: string }[]; canSend: boolean; to?: { name: string; phone?: string }[]; linked?: boolean; /** care team assigned: the requisition names them; before that it names the sender */ assigned?: boolean; /** the admin chose the car's pick-up time (the form needs it) */ timesSet?: boolean; me?: { name: string }; requestedAs?: { name?: string; designation?: string } | null; bare?: boolean }) {
+export function TransportDocsBox({ requestId, requestNo, requisitionId, gatePassId, sentAt, sent, canSend, to = [], linked = true, assigned = true, timesSet = true, me, requestedAs, gatePass = false, bare = false }: { requestId: string; requestNo?: string; requisitionId: string | null; gatePassId: string | null; sentAt: string | null; sent: { to: string; status: string; at: string; templateKey: string }[]; canSend: boolean; to?: { name: string; phone?: string }[]; linked?: boolean; /** care team assigned: the requisition names them; before that it names the sender */ assigned?: boolean; /** the admin chose the car's pick-up time (the form needs it) */ timesSet?: boolean; me?: { name: string }; requestedAs?: { name?: string; designation?: string } | null; /** a gate pass is made with this send (switched on in Settings and a car is allotted) */ gatePass?: boolean; bare?: boolean }) {
   const router = useRouter()
   const toast = useToast()
   const { confirmSend, confirmDialog } = useConfirmSend()
@@ -42,7 +42,7 @@ export function TransportDocsBox({ requestId, requestNo, requisitionId, gatePass
     const ok = await confirmSend({
       title: `${sentAt ? 'Send the car paperwork again' : 'Make and send the car paperwork'} to security?`,
       to: to.map((p) => ({ ...p, note: 'security supervisor' })),
-      files: [`Vehicle requisition${requestNo ? ` · ${requestNo}` : ''} (PDF)`, ...(gatePassId ? ['Gate pass (PDF)'] : [])],
+      files: [`Vehicle requisition${requestNo ? ` · ${requestNo}` : ''} (PDF)`, ...(gatePass ? ['Gate pass (PDF)'] : [])],
       linked,
       note: assigned ? undefined : `Requester on the form: ${as.name.trim()} · ${as.designation.trim()}. When staff are assigned, an UPDATED form naming the team goes automatically.`,
     })

@@ -9,7 +9,7 @@ import { btnClass } from '@/components/ui'
 import { cx } from '@/lib/format'
 
 type Sup = { id: string; name: string; phone: string; from: string; to: string; active: boolean }
-type Cfg = { sendRequisition: boolean; sendGatePass: boolean; vehicleType: 'Car' | 'Micro' | 'Ambulance'; approverId: string; emailCopy: string; supervisors: Sup[]; pettyCash: { name: string; phone: string; defaultAmount: number } }
+type Cfg = { sendRequisition: boolean; gatePass: boolean; vehicleType: 'Car' | 'Micro' | 'Ambulance'; approverId: string; emailCopy: string; supervisors: Sup[]; pettyCash: { name: string; phone: string; defaultAmount: number } }
 const newId = () => Math.random().toString(36).slice(2, 10)
 
 export function TransportDocsCard({ initial, approvers, waPaired, approverSigned }: { initial: Cfg; approvers: { id: string; name: string; sub: string }[]; waPaired: boolean; approverSigned: boolean | null }) {
@@ -24,7 +24,7 @@ export function TransportDocsCard({ initial, approvers, waPaired, approverSigned
   async function save() {
     setBusy(true)
     try {
-      await api('/settings', { method: 'PATCH', body: { key: 'transportDocs', value: { ...v, emailCopy: v.emailCopy.trim(), pettyCash: { name: v.pettyCash.name.trim(), phone: v.pettyCash.phone.trim(), defaultAmount: Math.round(v.pettyCash.defaultAmount || 0) }, supervisors: v.supervisors.map((s) => ({ ...s, name: s.name.trim(), phone: s.phone.trim() })) } } })
+      await api('/settings', { method: 'PATCH', body: { key: 'transportDocs', value: { sendRequisition: v.sendRequisition, gatePass: v.gatePass === true, vehicleType: v.vehicleType, approverId: v.approverId, emailCopy: v.emailCopy.trim(), pettyCash: { name: v.pettyCash.name.trim(), phone: v.pettyCash.phone.trim(), defaultAmount: Math.round(v.pettyCash.defaultAmount || 0) }, supervisors: v.supervisors.map((s) => ({ ...s, name: s.name.trim(), phone: s.phone.trim() })) } } })
       toast('Car requisition settings saved', 'ok')
       router.refresh()
     } catch (e: any) {
@@ -40,19 +40,19 @@ export function TransportDocsCard({ initial, approvers, waPaired, approverSigned
         <FileText size={18} className="text-primary-700" />
         <h2 className="text-base font-bold">Car requisition &amp; gate pass</h2>
       </div>
-      <p className="mt-1 text-[13px] text-slate-500">When the care team of a Unico-car visit is assigned, the Vehicle Requisition Form (Annex-3) is filled with the team and sent to the on-call security supervisor on WhatsApp (not when the request is created). When a car is allotted, the completed form and a gate pass follow (the gate pass also goes to the driver).</p>
+      <p className="mt-1 text-[13px] text-slate-500">When the care team of a Unico-car visit is assigned, the Vehicle Requisition Form (Annex-3) is filled with the team and sent to the on-call security supervisor on WhatsApp (not when the request is created). When a car is allotted, the completed form follows and the driver gets the trip details as text. A gate pass is made and sent to security only when it is switched on below.</p>
       {!waPaired && <div className="mt-3 rounded-lg bg-[#FEF3C7] px-3 py-2 text-[13px] text-[#92400E]">WhatsApp is not paired — forms are still made and kept on the request, but not sent.</div>}
 
       <div className="mt-4 flex flex-col divide-y divide-slate-100">
         {(
           [
             ['sendRequisition', 'Send the requisition once staff are assigned (ticked by default)'],
-            ['sendGatePass', 'Send the gate pass when a car is allotted (ticked by default)'],
+            ['gatePass', 'Make a gate pass when a car is allotted and send it to security (off by default)'],
           ] as const
         ).map(([k, label]) => (
           <div key={k} className="flex items-center justify-between gap-3 py-2.5">
             <span className="text-[14px] font-semibold">{label}</span>
-            <Toggle on={v[k]} onChange={(x) => setV({ ...v, [k]: x })} label={label} />
+            <Toggle on={v[k] === true} onChange={(x) => setV({ ...v, [k]: x })} label={label} />
           </div>
         ))}
       </div>

@@ -47,6 +47,8 @@ type Props = {
   cashGiven?: { amount: number; mode?: string } | null
   /** no car on the visit: "Add Unico car" (null = not allowed / not shown) */
   carToggle?: CarNeededProps | null
+  /** Settings → Fleet & drivers: a gate pass is made when a car is allotted (off by default) */
+  gatePass?: boolean
 }
 
 const OWN_MODES = [
@@ -131,7 +133,7 @@ export function OverridePanel(p: Props) {
 }
 
 /** Pick-up / return time by hand, with quick picks, and re-send the requisition / trip update (WhatsApp waits for approval). */
-function TransportTimes({ requestId, requestNo, transport, visitTime, pickupAuto, recentPickups, hasTeam, onClose }: Props & { onClose: () => void }) {
+function TransportTimes({ requestId, requestNo, transport, visitTime, pickupAuto, recentPickups, hasTeam, gatePass, onClose }: Props & { onClose: () => void }) {
   const router = useRouter()
   const toast = useToast()
   const [pickup, setPickup] = useState(transport.pickup)
@@ -194,7 +196,7 @@ function TransportTimes({ requestId, requestNo, transport, visitTime, pickupAuto
           <input type="checkbox" className="mt-0.5 size-4 accent-[#0090CA]" checked={resend} onChange={(e) => setResend(e.target.checked)} />
           <span className="text-[13px]">
             <b>Re-send with the new time</b>
-            <span className="block text-[12px] text-slate-500">{allotted ? 'The updated requisition + gate pass and a "trip time changed" message.' : 'The updated vehicle requisition to the security supervisor.'} It waits in WhatsApp for your approval.</span>
+            <span className="block text-[12px] text-slate-500">{allotted ? `The updated requisition${gatePass ? ' + gate pass' : ''} and a "trip time changed" message.` : 'The updated vehicle requisition to the security supervisor.'} It waits in WhatsApp for your approval.</span>
           </span>
         </label>
         )}
@@ -278,7 +280,7 @@ function CompleteNow({ requestId, requestNo, status, who, openChecklist, onClose
   )
 }
 
-function CarDriver({ requestId, requestNo, transport, cars, drivers, team = [], area, defaultAmount, visitTime, recentPickups, onClose }: Props & { onClose: () => void }) {
+function CarDriver({ requestId, requestNo, transport, cars, drivers, team = [], area, defaultAmount, visitTime, recentPickups, gatePass, onClose }: Props & { onClose: () => void }) {
   const router = useRouter()
   const toast = useToast()
   // "Car not available" → own transport + petty cash (approved at once, voucher on WhatsApp)
@@ -322,7 +324,7 @@ function CarDriver({ requestId, requestNo, transport, cars, drivers, team = [], 
     setBusy(true)
     try {
       await api(`/requests/${requestId}/transport`, { body: { mode: 'UNICO_CAR', vehicleId: car, driverId: driver, pickupTime: pickup || undefined, returnTime: ret || undefined, notify: notify ?? undefined } })
-      toast(`${chosen.name} · ${drv.name} assigned — gate pass on its way`, 'ok')
+      toast(`${chosen.name} · ${drv.name} assigned — ${gatePass ? 'requisition and gate pass' : 'requisition'} on its way`, 'ok')
       router.refresh()
       onClose()
     } catch (e: any) {
@@ -461,7 +463,7 @@ function CarDriver({ requestId, requestNo, transport, cars, drivers, team = [], 
             <input type="time" className="hc-input" value={ret} onChange={(e) => setRet(e.target.value)} />
           </label>
         </div>
-        <div className="rounded-lg bg-slate-50 px-3 py-2.5 text-[12.5px] text-slate-600">The vehicle requisition is updated with the car (Section B) and the gate pass is made. Choose below who gets them on WhatsApp.</div>
+        <div className="rounded-lg bg-slate-50 px-3 py-2.5 text-[12.5px] text-slate-600">The vehicle requisition is updated with the car (Section B){gatePass ? ' and the gate pass is made' : ''}. The driver gets the trip details as text. Choose below who gets them on WhatsApp.</div>
         <NotifyPicker params={car ? { events: ['CAR_ALLOTTED'], requestId, vehicleId: car, driverId: driver || undefined } : null} value={notify} onChange={setNotify} />
       </div>
       )}
