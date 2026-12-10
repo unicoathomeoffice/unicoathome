@@ -469,7 +469,8 @@ export default async function RequestDetailPage({ params, searchParams }: { para
           )}
           <VisitCountdown size="lg" className="hidden flex-none xl:inline-flex" at={r.scheduledAt ? new Date(r.scheduledAt).toISOString() : null} checkInAt={t.checkInAt ? new Date(t.checkInAt).toISOString() : null} status={status} />
           <VisitCountdown className="flex-none xl:hidden" at={r.scheduledAt ? new Date(r.scheduledAt).toISOString() : null} checkInAt={t.checkInAt ? new Date(t.checkInAt).toISOString() : null} status={status} />
-          {r.transport?.mode === 'UNICO_CAR' && r.transport?.pickupAt && (
+          {/* Unico car allotted, or requested (no mode yet) with a pick-up time */}
+          {(r.transport?.mode === 'UNICO_CAR' || (r.transport?.needed && !r.transport?.mode)) && r.transport?.pickupAt && (
             <>
               <PickupCountdown size="lg" className="hidden flex-none xl:inline-flex" at={new Date(r.transport.pickupAt).toISOString()} leftAt={t.enRouteAt ? new Date(t.enRouteAt).toISOString() : null} status={status} />
               <PickupCountdown className="flex-none xl:hidden" at={new Date(r.transport.pickupAt).toISOString()} leftAt={t.enRouteAt ? new Date(t.enRouteAt).toISOString() : null} status={status} />
