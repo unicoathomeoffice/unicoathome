@@ -36,6 +36,6 @@ function norm(f: CkForm) {
   return {
     ...f,
     rx: f.rx || undefined,
-    sections: f.sections.map((s) => ({ id: s.id, title: s.title, items: s.items.map((i) => ({ id: i.id, label: i.label, kind: i.kind, unit: i.unit || undefined, hint: i.hint || undefined, critical: i.critical || undefined })) })),
+    sections: f.sections.map((s) => ({ id: s.id, title: s.title, items: s.items.map((i) => ({ id: i.id, label: i.label, kind: i.kind, unit: i.unit || undefined, hint: i.hint || undefined, critical: i.critical || undefined, options: i.options?.length ? i.options : undefined, cols: i.cols?.length ? i.cols : undefined, rows: i.kind === 'table' ? (i.rows ?? 3) : undefined })) })),
   }
 }

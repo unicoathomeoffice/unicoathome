@@ -2,10 +2,28 @@
 // /print/checklist). Separate from the short tick list staff tick in the app (ServiceType.checklist): these are the
 // full clinical forms a team can carry on paper, fill by pen and use offline.
 // Built-in forms live here; an admin's edits are saved in Settings (key `checklistForms`) and laid over them.
+//
+// What makes them useful at the bedside: measurable answers (scores, sizes, times) instead of vague ticks, choices to
+// circle (☐ None ☐ Low ☐ High), tables for what is given or collected (medicines, vitals over time, tubes), and the
+// red-flag limits printed on the form so the nurse knows when to call the doctor or an ambulance.
 import { z } from 'zod'
 
-export type CkKind = 'tick' | 'yesno' | 'text'
-export type CkItem = { id: string; label: string; kind: CkKind; unit?: string; hint?: string; critical?: boolean }
+/** tick ☐ · yesno ☐Yes ☐No ☐N.A. · text answer line · choice ☐a ☐b ☐c · table (cols × rows to fill) · info (printed note / warning box) */
+export type CkKind = 'tick' | 'yesno' | 'text' | 'choice' | 'table' | 'info'
+export type CkItem = {
+  id: string
+  label: string
+  kind: CkKind
+  unit?: string
+  hint?: string
+  critical?: boolean
+  /** choice: the boxes to tick */
+  options?: string[]
+  /** table: column headings */
+  cols?: string[]
+  /** table: empty rows to fill */
+  rows?: number
+}
 export type CkSection = { id: string; title: string; items: CkItem[] }
 export type CkForm = {
   id: string
@@ -14,7 +32,7 @@ export type CkForm = {
   services: string[]
   /** also for any other service in these categories (Doctor · Nursing · Lab · Physio · Other) that has no form of its own */
   categories: string[]
-  /** print the shared sections (before leaving, arrival & safety, infection control, leaving the home, handover) */
+  /** print the shared sections (before leaving, arrival & safety, vitals & red flags, infection control, leaving the home, handover) */
   common: boolean
   sections: CkSection[]
   active: boolean
@@ -33,15 +51,22 @@ const slug = (s: string) =>
     .replace(/^_|_$/g, '')
     .slice(0, 40) || 'item'
 
-// tiny builders for the built-in lists: t = tick, yn = Yes / No / N.A., tx = answer line (with a unit)
+// tiny builders for the built-in lists: t = tick, yn = Yes / No / N.A., tx = answer line (with a unit), ch = choice,
+// tb = table, nb = printed note (critical = red warning box)
 const t = (label: string, critical = false): CkItem => ({ id: slug(label), label, kind: 'tick', ...(critical ? { critical } : {}) })
 const yn = (label: string, critical = false): CkItem => ({ id: slug(label), label, kind: 'yesno', ...(critical ? { critical } : {}) })
 const tx = (label: string, unit = '', hint = ''): CkItem => ({ id: slug(label), label, kind: 'text', ...(unit ? { unit } : {}), ...(hint ? { hint } : {}) })
+const ch = (label: string, options: string[], critical = false): CkItem => ({ id: slug(label), label, kind: 'choice', options, ...(critical ? { critical } : {}) })
+const tb = (label: string, cols: string[], rows = 3): CkItem => ({ id: slug(label), label, kind: 'table', cols, rows })
+const nb = (label: string, critical = false): CkItem => ({ id: slug(label.slice(0, 60)), label, kind: 'info', ...(critical ? { critical } : {}) })
 const sec = (title: string, items: CkItem[]): CkSection => ({ id: slug(title), title, items })
 const form = (id: string, name: string, services: string[], categories: string[], sections: CkSection[], common = true): CkForm => ({ id, name, services, categories, common, sections, active: true })
 
-const vitals = (extra: CkItem[] = []) =>
-  sec('Vital signs', [tx('Blood pressure', 'mmHg'), tx('Pulse', '/min'), tx('Temperature', '°F'), tx('SpO₂', '%'), tx('Respiratory rate', '/min'), ...extra])
+// shared pieces
+const MEDS_GIVEN = tb('Medicines given', ['Medicine', 'Dose', 'Route', 'Time', 'Batch / expiry', 'Given by'], 4)
+const RIGHTS = t('Checked before giving: right patient, medicine, dose, route, time, expiry', true)
+const MOBILITY = ch('Mobility', ['Independent', 'Stick / walker', 'Needs 1–2 people', 'Bed-bound'])
+const OBSERVED = ch('Observed after the dose', ['15 min', '30 min'], true)
 
 export const BUILTIN_FORMS: CkForm[] = [
   form(
@@ -51,51 +76,78 @@ export const BUILTIN_FORMS: CkForm[] = [
     [],
     [
       sec('Before leaving the hospital', [
-        t('Visit confirmed with patient / attendant by phone'),
-        t('Address, landmark and route checked'),
-        t('Bag packed as per the bag list', true),
-        t('Medicines / vaccines / tests checked against the request'),
-        t('ID card worn'),
-        t('PPE: gloves, mask, apron, hand rub'),
-        t('Phone charged · app opened · journey started'),
+        t('Last visit notes, prescription / discharge summary read', true),
+        yn('Condition changed since booking (asked the attendant by phone)'),
+        t('Bag packed as per the bag list in the app', true),
+        t('Emergency items in the bag: BP machine, pulse oximeter, glucometer, thermometer, gloves, sharps box', true),
+        t('Medicines / vaccines / consumables checked: name, dose, expiry'),
+        t('Address, landmark and attendant’s phone confirmed'),
+        t('ID card, PPE (gloves, mask, apron) and hand rub'),
+        tx('Time left the hospital'),
       ]),
       sec('On arrival & safety', [
-        t('Introduced self, showed ID card'),
-        t('Patient identity checked with 2 identifiers (name + age / UHID)', true),
-        t('Purpose of the visit explained, verbal consent taken', true),
+        tx('Time arrived'),
+        t('Introduced self with name, designation and ID card'),
+        t('Patient identified with 2 identifiers (name + age / UHID)', true),
+        t('Visit explained, consent taken (patient or legal guardian)', true),
         yn('Known allergies', true),
         tx('Allergy details'),
-        yn('Home safe to work in (pets, lighting, space, hazards)'),
-        t('Checked in on the app at the home'),
+        ch('Home environment', ['Safe', 'Stairs / poor light', 'Pets', 'No space / crowded', 'Aggressive person']),
+        yn('Female attendant / chaperone present (intimate care or examination)'),
+        t('Patient’s own medicines seen and matched with the prescription'),
       ]),
-      sec('Infection control', [t('Hand hygiene before patient contact', true), t('Clean work area / sterile field prepared'), t('Gloves / mask used'), t('Sharps put in the sharps box', true), t('Clinical waste bagged and brought back'), t('Hand hygiene after patient contact', true)]),
+      sec('Vital signs & red flags', [
+        tb('Vital signs', ['Time', 'BP mmHg', 'Pulse /min', 'Resp /min', 'SpO₂ %', 'Temp °F', 'RBS mmol/L', 'Pain /10'], 2),
+        ch('Consciousness (AVPU)', ['Alert', 'Responds to voice', 'Responds to pain', 'Unresponsive'], true),
+        nb(
+          'CALL THE ON-DUTY DOCTOR NOW if: systolic BP < 90 or > 180 · pulse < 50 or > 120 · breathing > 24/min · SpO₂ < 92% (< 88% in COPD) · temperature ≥ 101 °F · blood sugar < 4 or > 20 mmol/L · new confusion or drowsiness · chest pain · heavy bleeding · fall with injury. CALL AN AMBULANCE (999) and stay with the patient if: unconscious or not breathing · fits · stroke signs (face drooping, arm weakness, slurred speech) · severe breathlessness.',
+          true,
+        ),
+        yn('Red flag found', true),
+        tx('Called (name) · time · advice given'),
+      ]),
+      sec('Infection control', [
+        t('Hand hygiene before touching the patient and before any clean / sterile task', true),
+        t('Hand hygiene after body fluid risk, after touching the patient and the surroundings', true),
+        t('Clean surface / tray prepared; sterile items opened only when used'),
+        t('Gloves changed between dirty and clean tasks'),
+        t('Sharps into the sharps box straight after use — no recapping', true),
+        t('Waste separated: sharps box · yellow bag (blood, dressings) · black bag (general) — taken back'),
+        t('BP cuff, oximeter, stethoscope wiped with alcohol after use'),
+      ]),
       sec('Before leaving the home', [
-        t('Patient comfortable and safe'),
-        t('Findings and next steps explained to patient / attendant'),
-        t('Red-flag signs explained — when to call'),
-        t('Hotline / emergency number given'),
-        tx('Next visit / follow-up date'),
-        yn('Payment collected'),
+        t('Patient left safe and comfortable: bed rail up, phone / water / bell in reach'),
+        t('Findings and plan explained; attendant repeated it back (teach-back)', true),
+        t('Danger signs explained: when to call the hotline or go to emergency', true),
+        t('Written advice / prescription copy left with the family'),
+        tx('Next visit date & time'),
+        ch('Payment', ['Cash', 'bKash / card', 'Due', 'Not needed']),
         tx('Amount collected', 'Tk'),
-        t('Checked out on the app'),
+        t('All waste and sharps packed to take back'),
+        tx('Time left the home'),
       ]),
-      sec('Handover at the hospital', [t('Samples / documents handed over'), t('Consumables used noted'), t('Equipment returned and cleaned'), yn('Any incident or complaint'), tx('Incident details')]),
+      sec('Handover at the hospital', [
+        t('Samples handed to the lab with time and the receiver’s name'),
+        t('Visit entered in the app the same day: vitals, notes, photos, checklist', true),
+        t('Used consumables noted; equipment cleaned, charged and returned'),
+        t('Doctor / coordinator told about any red flag or change of plan'),
+        yn('Incident, complaint or near miss'),
+        tx('Incident details (also report it in the app)'),
+      ]),
     ],
     false,
   ),
   {
     ...form('doctor', "Doctor's consultation", ['DOCTOR_VISIT'], ['Doctor'], [
       sec('History', [
-        t('Chief complaint and duration'),
-        t('History of present illness (onset, course)'),
+        tx('Main complaint & duration'),
+        t('History of present illness (onset, course, what makes it better / worse)'),
         t('Past medical / surgical history'),
-        t('Current medicines reviewed (brought / shown)', true),
+        t('Current medicines reconciled with what the patient really takes', true),
         t('Previous reports and prescriptions reviewed'),
         t('Family history'),
-        yn('Smoking / tobacco / betel leaf'),
-        yn('Recent hospital admission (last 3 months)'),
-        tx('Main complaint'),
-        tx('Duration'),
+        ch('Smoking / tobacco / betel leaf', ['Never', 'Current', 'Former']),
+        yn('Hospital admission in the last 3 months'),
       ]),
       sec('Known conditions', [
         t('Diabetes'),
@@ -110,134 +162,245 @@ export const BUILTIN_FORMS: CkForm[] = [
         t('Dementia / memory problem'),
         tx('Other conditions'),
       ]),
-      vitals([tx('Random blood sugar', 'mmol/L'), tx('Weight', 'kg'), tx('Height', 'cm'), tx('Pain score', '/10'), tx('GCS', '/15'), tx('Postural BP (lying / standing)', 'mmHg')]),
-      sec('General examination', [yn('Anaemia'), yn('Jaundice'), yn('Cyanosis'), yn('Oedema'), yn('Dehydration'), yn('Lymph nodes enlarged'), tx('Consciousness / orientation')]),
-      sec('Systemic examination', [tx('Cardiovascular (CVS)'), tx('Respiratory (RS)'), tx('Abdomen'), tx('Nervous system (CNS)'), tx('Musculoskeletal / joints'), tx('Skin / pressure areas'), t('Local examination where needed'), tx('Key findings')]),
-      sec('Elderly / home assessment', [
-        yn('Fall risk (falls, unsteady walking)'),
-        yn('Memory problem / confusion'),
-        yn('Pressure sore present'),
-        yn('Swallowing difficulty'),
-        yn('Urine / stool incontinence'),
-        yn('Low mood / poor sleep'),
-        tx('Mobility (independent / stick / walker / bed-bound)'),
-        tx('Who cares for the patient'),
+      sec('Examination', [
+        tx('Weight', 'kg'),
+        tx('Height', 'cm'),
+        tx('Postural BP (lying → standing)', 'mmHg'),
+        tx('GCS', '/15'),
+        ch('Pallor', ['No', 'Mild', 'Severe']),
+        ch('Oedema', ['No', 'Ankle', 'Up to knee', 'Generalised']),
+        ch('Jaundice', ['No', 'Yes']),
+        ch('Hydration', ['Normal', 'Dry', 'Dehydrated']),
+        tx('Heart (CVS)'),
+        tx('Chest (RS)'),
+        tx('Abdomen'),
+        tx('Nervous system (CNS)'),
+        tx('Joints / musculoskeletal'),
+        tx('Skin / pressure areas'),
+      ]),
+      sec('Elderly & home assessment', [
+        MOBILITY,
+        ch('Falls in the last 6 months', ['None', '1', '2 or more']),
+        ch('Memory / orientation', ['Normal', 'Forgetful', 'Confused', 'New confusion']),
+        ch('Pressure areas', ['Intact', 'Red', 'Sore']),
+        ch('Swallowing', ['Normal', 'Difficulty', 'Tube fed']),
+        ch('Continence', ['Continent', 'Urine', 'Stool', 'Both']),
+        ch('Mood / sleep', ['Good', 'Low mood', 'Poor sleep']),
+        tx('Main carer at home'),
       ]),
       sec('Medicine review', [
         t('Allergies rechecked before prescribing', true),
-        t('Duplicate / interacting medicines checked'),
-        t('Doses checked for kidney / liver function'),
-        t('Medicines stopped / changed told to the attendant'),
-        yn('Taking medicines regularly'),
-        tx('Medicines stopped'),
+        t('High-risk medicines checked: insulin, warfarin / blood thinners, opioids, digoxin, steroids', true),
+        t('Duplicates and interactions checked'),
+        t('Doses checked for kidney / liver function and age'),
+        t('Stopped / changed medicines written and told to the attendant'),
+        ch('Takes medicines regularly', ['Yes', 'Sometimes', 'No']),
       ]),
       sec('Plan', [
-        tx('Provisional diagnosis'),
-        t('Prescription written / e-Rx sent', true),
-        t('Tests advised'),
-        tx('Tests'),
-        t('Procedure done at home (injection, dressing, catheter…)'),
-        t('Nursing / physiotherapy care advised'),
-        yn('Specialist referral needed'),
-        yn('Hospital admission needed', true),
-        t('Diet and lifestyle advice given'),
-        t('Patient / attendant counselled, questions answered'),
-        t('Medical certificate / sick note given'),
+        tx('Diagnosis / impression'),
+        t('Prescription written (Rx page) / e-Rx sent', true),
+        tx('Tests advised'),
+        ch('Decision', ['Continue home care', 'Specialist referral', 'Admit to hospital', 'Emergency transfer'], true),
+        t('Diet, fluid and activity advice given'),
+        t('Red flags explained to patient and attendant', true),
         tx('Follow-up date'),
-        tx('Next visit type (doctor / nurse / tele-consult)'),
+        ch('Next visit by', ['Doctor', 'Nurse', 'Physiotherapist', 'Tele-consult']),
       ]),
-      sec('Communication', [t('Consultant / HOD informed (if serious)'), t('Prescription photo uploaded to the app'), t('Family given a copy of the prescription')]),
+      sec('Communication', [t('Consultant / HOD told the same day if serious'), t('Prescription photo uploaded to the app'), t('Family given a copy of the prescription')]),
     ]),
     rx: true,
   },
   form('nursing', 'Nursing care visit', ['NURSING'], ['Nursing'], [
-    vitals([tx('Random blood sugar', 'mmol/L'), tx('Pain score', '/10')]),
-    sec('Nursing assessment', [yn('Conscious and oriented'), yn('Pressure areas intact'), yn('Eating and drinking well'), yn('Urine / bowel normal'), yn('Fall risk'), tx('Skin / other findings')]),
-    sec('Care given', [t('Medicines given as per prescription', true), t('Hygiene care (bed bath / mouth / hair)'), t('Position changed / pressure area care'), t('Feeding / fluids assisted'), t('Catheter / tube / line checked')]),
-    sec('Education & records', [t('Attendant taught care and danger signs'), t('Intake / output chart updated'), t('Nursing notes written')]),
+    sec('Nursing assessment', [
+      MOBILITY,
+      tx('Pressure risk — Braden score', '/23', '≤ 12 high risk'),
+      tx('Fall risk — Morse score', '', '≥ 45 high risk'),
+      ch('Skin / pressure areas', ['Intact', 'Redness', 'Sore (stage ___)']),
+      ch('Eating & drinking', ['Normal', 'Poor', 'Tube fed', 'Nil by mouth']),
+      ch('Bowels', ['Normal', 'Constipated', 'Loose', 'Incontinent']),
+      ch('Urine', ['Normal', 'Catheter', 'Incontinent', 'Low output']),
+      tx('Last bowel movement (date)'),
+    ]),
+    sec('Care given', [
+      t('Hygiene: bed bath / sponge, mouth, hair, nails'),
+      t('Position changed; 2-hourly turning chart explained', true),
+      t('Pressure areas checked and protected (heels, sacrum, hips)'),
+      t('Feeding / fluids helped; head raised while feeding'),
+      t('Catheter / tube / line checked: site, date, working'),
+      t('Wound / dressing done (see wound form)'),
+      t('Breathing exercises / mobilised safely'),
+    ]),
+    sec('Medicines', [RIGHTS, MEDS_GIVEN]),
+    sec('Intake & output', [tb('Intake & output', ['Time', 'Oral / tube in (ml)', 'IV in (ml)', 'Urine (ml)', 'Other out (ml)'], 3)]),
+    sec('Teaching & records', [t('Attendant shown how to turn, feed and keep the patient clean'), t('Teach-back done — attendant showed it back'), t('Turning / intake charts left at the home'), t('Nursing notes written in the app')]),
   ]),
   form('injection_iv', 'Injection / IV infusion', ['INJECTION_IV'], [], [
     sec('Before giving', [
-      t('Valid prescription seen', true),
-      t('Right patient · drug · dose · route · time', true),
-      t('Expiry date and drug condition checked', true),
-      yn('Drug allergy', true),
-      tx('Drug name & dose'),
-      tx('Batch no. / expiry'),
+      t('Doctor’s order / prescription seen: medicine, dose, route, frequency', true),
+      RIGHTS,
+      yn('Allergy to this medicine or a similar one', true),
+      t('Anaphylaxis kit at hand: adrenaline 1 mg/ml, syringe, needle', true),
+      t('Medicine checked: colour, particles, expiry; diluted as instructed'),
+      t('Patient told what is given and why'),
     ]),
-    vitals(),
-    sec('Procedure', [t('Aseptic technique used', true), tx('Site / vein used'), tx('Cannula size', 'G'), tx('Infusion rate', 'drops/min'), tx('Start time'), tx('End time'), t('Cannula flushed / removed, site dressed')]),
-    sec('After', [t('Observed for 15 minutes after the dose', true), yn('Any reaction'), tx('Reaction details / action taken'), t('Sharps disposed safely', true), t('Given dose recorded')]),
+    sec('Medicines given', [MEDS_GIVEN]),
+    sec('IV line (if used)', [
+      tx('Cannula size', 'G'),
+      tx('Site'),
+      ch('Cannula site (VIP score)', ['0 — healthy', '1 — slight redness', '2+ — remove & re-site'], true),
+      tx('Fluid & volume', 'ml'),
+      tx('Rate', 'drops/min'),
+      tx('Start → end time'),
+      t('Line flushed; cannula secured with date, or removed with the tip intact'),
+    ]),
+    sec('After', [OBSERVED, yn('Any reaction (rash, itching, breathlessness, low BP)', true), tx('Reaction & action taken'), t('Sharps into the sharps box', true), t('Given dose entered in the app')]),
   ]),
   form('wound', 'Wound dressing', ['WOUND_DRESSING'], [], [
     sec('Wound assessment', [
-      tx('Wound site'),
-      tx('Size (L × W × D)', 'cm'),
-      tx('Wound type (surgical / pressure / diabetic / burn)'),
-      yn('Signs of infection (redness, swelling, pus, smell)', true),
-      tx('Exudate (none / low / moderate / heavy)'),
-      tx('Pain score', '/10'),
-      tx('Temperature', '°F'),
+      ch('Wound type', ['Pressure', 'Diabetic foot', 'Surgical', 'Burn', 'Leg ulcer', 'Other']),
+      tx('Site'),
+      tx('Size L × W × D', 'cm'),
+      ch('Wound bed', ['Red (granulation)', 'Yellow (slough)', 'Black (necrotic)', 'Pink (healing)']),
+      ch('Exudate amount', ['None', 'Low', 'Moderate', 'High']),
+      ch('Exudate type', ['Clear', 'Blood-stained', 'Pus']),
+      ch('Skin around', ['Healthy', 'Soggy (macerated)', 'Red / hot', 'Undermined']),
+      yn('Bad smell'),
+      yn('Signs of infection: spreading redness, heat, pus, fever', true),
+      tx('Pain during dressing', '/10'),
     ]),
-    sec('Dressing', [t('Old dressing removed with clean gloves'), t('Cleaned with saline / prescribed solution'), t('Sterile field and technique', true), tx('Dressing material used'), t('Photo taken (with consent)')]),
-    sec('After', [t('Patient taught to keep the dressing dry and clean'), t('Danger signs explained (fever, pus, bleeding)'), tx('Next dressing date')]),
+    sec('Dressing', [
+      t('Hand hygiene and clean / sterile technique', true),
+      t('Old dressing removed; cleaned with saline / prescribed solution'),
+      tx('Dressing used'),
+      t('Photo taken with consent: same angle, with a scale'),
+      t('Pressure off the wound advised (turning, heel off-loading, footwear)'),
+    ]),
+    sec('Progress & plan', [ch('Since last visit', ['Better', 'Same', 'Worse — tell the doctor'], true), tx('Next dressing date'), t('Protein-rich diet and blood sugar control advised')]),
   ]),
   form('sample', 'Sample collection', ['SAMPLE_COLLECTION'], ['Lab'], [
-    sec('Before collection', [t('Tests checked against the request / prescription', true), yn('Fasting needed and followed'), tx('Last meal time'), t('Right tubes / containers ready (colour, count)'), t('Labels written: name, age, date, time', true)]),
-    sec('Collection', [t('Patient ID checked before labelling', true), tx('Site of collection'), tx('Time collected'), tx('Number of tubes / containers'), yn('Difficult collection / more than one prick'), t('Pressure applied, site dressed')]),
-    sec('Transport', [t('Samples kept upright in the carrier'), t('Cold chain kept (ice pack) where needed', true), tx('Time handed to the lab'), tx('Received by (lab)'), tx('Report expected on')]),
+    sec('Before collection', [
+      t('Lab request checked: tests, patient name, age, UHID', true),
+      ch('Fasting', ['Fasting 8–12 h', 'Not fasting', 'Not needed']),
+      tx('Last meal time'),
+      t('Right tubes ready and in date'),
+      nb('Order of draw: blood culture → blue (citrate) → red / yellow (plain, gel) → green (heparin) → purple (EDTA) → grey (fluoride).'),
+    ]),
+    sec('Collection', [
+      tb('Tubes / containers', ['Tube / container', 'Tests', 'Count', 'Labelled at the bedside ✓'], 4),
+      tx('Time collected'),
+      tx('Site'),
+      yn('More than one prick needed'),
+      t('Tubes gently inverted (not shaken); pressure 2 min, site dressed'),
+      t('Labels matched with the patient before leaving', true),
+    ]),
+    sec('Transport to the lab', [ch('Kept', ['Room temperature', 'Cool box 2–8 °C', 'Away from light'], true), t('Tubes upright in a closed carrier'), tx('Time handed to the lab'), tx('Received by'), tx('Report expected on')]),
   ]),
   form('physio', 'Physiotherapy session', ['PHYSIO'], ['Physio'], [
-    sec('Assessment', [tx('Pain score before', '/10'), tx('Range of movement (joint / degrees)'), tx('Muscle power (grade /5)'), yn('Can walk independently'), yn('Fall risk'), tx('Main problem / goal')]),
-    sec('Treatment given', [t('Exercises (active / passive / resisted)'), t('Gait / balance training'), t('Breathing / chest physiotherapy'), t('Electrotherapy / heat (if used)'), tx('Duration', 'min'), tx('Pain score after', '/10')]),
-    sec('Home programme', [t('Home exercises shown and practised'), t('Exercise sheet / video given'), t('Attendant taught safe transfers'), tx('Sessions done / planned'), tx('Next session date')]),
+    sec('Safety before starting', [
+      tx('BP / pulse / SpO₂ before'),
+      yn('Stop & tell the doctor: chest pain, new weakness, recent fall / fracture, calf pain or swelling (DVT)', true),
+    ]),
+    sec('Assessment', [
+      tx('Pain before', '/10'),
+      tb('Range of movement', ['Joint', 'Movement', 'Today (°)', 'Last visit (°)'], 3),
+      tx('Muscle power (MRC)', '/5'),
+      MOBILITY,
+      tx('Timed Up and Go', 'sec', '> 14 s = fall risk'),
+      tx('Goal for this week'),
+    ]),
+    sec('Treatment given', [t('Exercises: active / passive / resisted'), t('Gait and balance training'), t('Chest physiotherapy / breathing exercises'), t('Transfers: bed ↔ chair ↔ toilet'), tx('Duration', 'min'), tx('Pain after', '/10'), tx('BP / pulse after')]),
+    sec('Home programme', [
+      t('Exercises shown and the patient did them back', true),
+      t('Exercise sheet / video given'),
+      t('Attendant taught safe transfers'),
+      t('Home hazards advised: loose rugs, bathroom grab bar, lighting'),
+      tx('Sessions done / planned'),
+      tx('Next session date'),
+    ]),
   ]),
   form('catheter_ng', 'Catheter / NG tube care', ['CATHETER_NG', 'NG_TUBE_INSERT'], [], [
-    sec('Before', [t('Indication and order checked', true), tx('Device (Foley / NG / Ryle’s)'), tx('Size', 'Fr'), tx('Date of last change')]),
-    sec('Procedure', [t('Aseptic technique used', true), t('Correct position checked (aspirate pH / urine flow)', true), tx('Balloon water', 'ml'), tx('Residual / urine drained', 'ml'), t('Tube secured and labelled with date')]),
-    sec('After', [yn('Pain, bleeding or blockage'), t('Bag / feeding care taught to attendant'), tx('Next change due')]),
+    sec('Before', [t('Doctor’s order and reason checked', true), tx('Device & size', 'Fr'), tx('Date inserted / last changed'), yn('Latex allergy')]),
+    sec('Urinary catheter', [
+      t('Inserted / changed with sterile technique', true),
+      tx('Balloon water', 'ml'),
+      tx('Urine drained', 'ml'),
+      ch('Urine', ['Clear', 'Cloudy', 'Blood', 'Smelly']),
+      t('Bag below the bladder, off the floor; catheter fixed to the thigh'),
+      yn('Infection signs: fever, pain, cloudy or smelly urine', true),
+    ]),
+    sec('NG tube', [
+      tx('Length mark at the nostril', 'cm'),
+      t('Position confirmed before any feed: aspirate pH ≤ 5.5 (or X-ray)', true),
+      t('Head raised 30–45° during feeds and 1 hour after', true),
+      tx('Feed: type · amount · times'),
+      t('Flushed with water before and after feeds / medicines'),
+    ]),
+    sec('After', [t('Attendant taught daily care and what to watch for'), tx('Next change due')]),
   ]),
   form('post_op', 'Post-operative care', ['POST_OP'], [], [
-    vitals([tx('Pain score', '/10')]),
-    sec('Surgical site', [tx('Operation & date'), yn('Wound clean and dry'), yn('Signs of infection', true), t('Drain / stitches checked'), tx('Drain output', 'ml')]),
-    sec('Recovery', [yn('Moving / walking as advised'), yn('Eating and drinking'), yn('Passing urine and stool'), t('Post-op medicines taken as prescribed', true), yn('Red flags: fever, bleeding, breathlessness, calf pain', true)]),
-    sec('Plan', [t('Wound care taught'), tx('Stitch removal / review date'), t('Surgeon informed of any problem')]),
+    sec('Operation', [tx('Operation & date'), tx('Surgeon'), tx('Discharge advice / special instructions')]),
+    sec('Surgical site', [
+      ch('Wound', ['Clean & dry', 'Ooze', 'Red / hot', 'Opened']),
+      yn('Signs of infection: pus, spreading redness, fever', true),
+      tx('Drain output (24 h) & colour', 'ml'),
+      t('Stitches / clips / drain checked'),
+      tx('Pain', '/10'),
+    ]),
+    sec('Recovery', [
+      MOBILITY,
+      yn('Calf pain or swelling (DVT)', true),
+      yn('Breathlessness or chest pain', true),
+      ch('Eating', ['Normal', 'Poor', 'Vomiting']),
+      ch('Urine & bowels', ['Normal', 'Not passed urine', 'Constipated']),
+      t('Post-op medicines taken: antibiotics, pain relief, blood thinner', true),
+    ]),
+    sec('Plan', [t('Wound care and bathing taught'), tx('Stitch removal date'), tx('Surgeon review date'), t('Surgeon told the same day about any problem')]),
   ]),
   form('palliative', 'Elderly / palliative care', ['PALLIATIVE'], [], [
-    vitals([tx('Pain score', '/10')]),
-    sec('Comfort assessment', [yn('Pain controlled'), yn('Breathlessness'), yn('Nausea / vomiting'), yn('Constipation'), yn('Pressure sores'), yn('Confusion / agitation'), tx('Sleep and appetite')]),
-    sec('Care given', [t('Pain medicines given as prescribed', true), t('Mouth care · skin care · position change'), t('Feeding / fluids helped'), t('Emotional support to patient')]),
-    sec('Family', [t('Family counselled'), t('Care plan / wishes discussed'), t('Carer taught daily care'), tx('Concerns raised by the family')]),
+    sec('Symptom scores (0 = none, 10 = worst)', [tx('Pain', '/10'), tx('Breathlessness', '/10'), tx('Nausea', '/10'), tx('Tiredness', '/10'), tx('Drowsiness', '/10'), tx('Anxiety', '/10'), tx('Appetite (10 = none)', '/10'), tx('Wellbeing', '/10')]),
+    sec('Comfort care', [t('Mouth care and lips moist'), t('Skin care and position changed'), t('Bowels checked (constipation from pain medicines)'), t('Sleep and agitation checked'), t('Emotional / spiritual support offered')]),
+    sec('Medicines', [t('Controlled medicines (morphine etc.) counted and recorded', true), MEDS_GIVEN]),
+    sec('Family & plans', [
+      t('Family counselled and questions answered'),
+      t('Goals of care / patient’s wishes discussed'),
+      ch('Resuscitation decision documented', ['DNR', 'Full care', 'Not yet discussed']),
+      t('Carer strain checked; respite / support offered'),
+      tx('Family concerns'),
+    ]),
   ]),
   form('vaccination', 'Vaccination', ['VACCINATION'], [], [
-    sec('Before', [
-      t('Vaccine matches the order / schedule', true),
-      tx('Vaccine name & dose no.'),
-      tx('Batch no.'),
-      tx('Expiry date'),
-      t('Cold chain kept (2–8 °C)', true),
-      yn('Fever or illness today'),
-      yn('Previous reaction to a vaccine', true),
+    sec('Screening before the vaccine', [
+      yn('Fever or acute illness today', true),
+      yn('Serious reaction to a vaccine before', true),
+      yn('Pregnant'),
+      yn('Weak immunity, steroids or chemotherapy'),
+      yn('Bleeding disorder or blood thinner'),
     ]),
-    sec('Giving', [tx('Site (left / right deltoid / thigh)'), tx('Route (IM / SC / oral)'), tx('Time given'), t('Sharps disposed safely', true)]),
-    sec('After', [t('Observed 15 minutes', true), yn('Any reaction'), t('Vaccination card updated'), tx('Next dose date')]),
+    sec('Cold chain', [tx('Carrier temperature on arrival', '°C', 'must be 2–8 °C'), t('Vaccine checked: name, expiry, vial monitor (VVM)', true)]),
+    sec('Vaccine given', [tb('Vaccine given', ['Vaccine', 'Dose no.', 'Batch', 'Expiry', 'Site', 'Route', 'Time'], 2), t('Anaphylaxis kit at hand', true)]),
+    sec('After', [OBSERVED, yn('Any reaction (AEFI)', true), t('Vaccination card / certificate updated'), tx('Next dose date'), t('Advice: paracetamol for fever; a sore arm is normal')]),
   ]),
   form('health_check', 'Health check package', ['HEALTH_CHECK'], [], [
-    vitals([tx('Height', 'cm'), tx('Weight', 'kg'), tx('BMI'), tx('Random blood sugar', 'mmol/L')]),
-    sec('Tests', [t('ECG done'), t('Blood samples collected (see sample list)'), t('Urine sample collected'), tx('Other tests')]),
-    sec('Close', [t('Report delivery explained'), tx('Report expected on')]),
+    sec('Measurements', [tx('Height', 'cm'), tx('Weight', 'kg'), tx('BMI', 'kg/m²'), tx('Waist', 'cm'), tx('Vision (if in package)')]),
+    sec('Tests', [t('ECG done (see ECG form)'), t('Blood samples collected (see sample form)'), t('Urine sample collected'), tx('Other tests')]),
+    sec('Close', [t('Package items all done — none missed', true), t('Report delivery and doctor review explained'), tx('Report expected on')]),
   ]),
   form('oxygen_neb', 'Oxygen / nebulisation', ['OXYGEN_NEB'], [], [
-    sec('Before', [tx('SpO₂ before', '%'), tx('Respiratory rate', '/min'), t('Prescription / flow rate checked', true), t('Cylinder / concentrator checked (level, leak)'), t('No smoking / open flame near oxygen', true)]),
-    sec('Treatment', [tx('Device (mask / nasal prong / nebuliser)'), tx('Flow rate', 'L/min'), tx('Drug & dose (nebulisation)'), tx('Duration', 'min')]),
-    sec('After', [tx('SpO₂ after', '%'), yn('Breathing easier'), t('Mask / nebuliser cleaned'), t('Attendant taught safe oxygen use')]),
+    sec('Before', [
+      t('Prescription: flow rate and target SpO₂ checked', true),
+      t('Cylinder level / concentrator working; spare available'),
+      t('No smoking or open flame; 1.5 m away from heat', true),
+      ch('Device', ['Nasal prongs', 'Face mask', 'Nebuliser', 'Concentrator']),
+    ]),
+    sec('Treatment', [tx('Flow rate', 'L/min'), tx('Nebulised drug & dose'), tx('Duration', 'min'), tx('SpO₂ before → after', '%'), tx('Breathing rate before → after', '/min'), yn('Breathing easier')]),
+    sec('After', [t('Humidifier water changed'), t('Mask / nebuliser cleaned and dried'), t('Attendant taught safe oxygen use and when to call')]),
   ]),
   form('ecg', 'ECG at home', ['ECG_HOME'], [], [
-    sec('Before', [t('Request checked'), t('Machine charged, paper / electrodes ready'), t('Patient lying flat and relaxed, chest exposed with privacy')]),
-    sec('Recording', [t('12 leads placed correctly', true), t('Clean tracing without artefact'), tx('Time recorded'), yn('Chest pain at the time', true)]),
-    sec('After', [t('Tracing labelled with name, age, date, time'), t('Tracing uploaded / photo sent'), yn('Urgent doctor review needed', true)]),
+    sec('Before', [t('Request checked'), t('Machine charged; paper and electrodes ready'), t('Patient lying flat and relaxed; chest exposed with privacy')]),
+    sec('Recording', [t('12 leads placed correctly (V1–V6 positions checked)', true), t('Clean tracing without artefact'), tx('Time recorded'), yn('Chest pain at the time — call the doctor now', true)]),
+    sec('After', [t('Tracing labelled: name, age, date, time'), t('Tracing photo sent to the doctor within 15 minutes', true), t('Previous ECG compared (if available)'), yn('Urgent doctor review needed', true)]),
   ]),
-  form(GENERAL_ID, 'General home visit', [], ['Other'], [vitals(), sec('Visit', [tx('Reason for the visit'), t('Service done as requested'), tx('Findings'), tx('Advice given')])]),
+  form(GENERAL_ID, 'General home visit', [], ['Other'], [sec('Visit', [tx('Reason for the visit'), t('Service done as requested'), tx('Findings'), tx('Advice given')]), sec('Medicines (if given)', [MEDS_GIVEN])]),
 ]
 
 const BUILTIN_IDS = new Set(BUILTIN_FORMS.map((f) => f.id))
@@ -265,13 +428,17 @@ export function formsFor(all: CkForm[], services: { code?: string; category?: st
   return out
 }
 
+const words = z.array(z.string().trim().min(1).max(40)).max(10)
 const Item = z.object({
   id: z.string().trim().min(1).max(60),
-  label: z.string().trim().min(1, 'Write the item').max(160),
-  kind: z.enum(['tick', 'yesno', 'text']),
+  label: z.string().trim().min(1, 'Write the item').max(600),
+  kind: z.enum(['tick', 'yesno', 'text', 'choice', 'table', 'info']),
   unit: z.string().trim().max(20).optional(),
   hint: z.string().trim().max(120).optional(),
   critical: z.boolean().optional(),
+  options: words.optional(),
+  cols: words.optional(),
+  rows: z.number().int().min(1).max(12).optional(),
 })
 const Section = z.object({ id: z.string().trim().min(1).max(60), title: z.string().trim().min(1, 'Name the section').max(80), items: z.array(Item).max(40) })
 export const CkFormInput = z.object({

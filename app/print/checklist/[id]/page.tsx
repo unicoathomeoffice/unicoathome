@@ -1,5 +1,5 @@
 // Home care visit checklist for one visit — A4 printable page (outside the admin shell). The header is filled from the
-// visit (patient, address, time, team, bag); every tick and answer is left blank to fill by pen, so the team can work
+// visit (patient, address, time, team); every tick and answer is left blank to fill by pen, so the team can work
 // offline. Anyone who can view the request (web users, the care team) can open it.
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
@@ -69,7 +69,6 @@ export default async function VisitChecklistPage({ params }: { params: Promise<{
     team,
     transport: r.transport?.mode ? [TRANSPORT_MODE_LABEL[r.transport.mode as 'UNICO_CAR'], r.vehicle?.name, r.driver?.name].filter(Boolean).join(' · ') : r.transport?.needed ? 'Unico car requested' : 'Own',
   }
-  const bag = (r.visit?.kit ?? []).map((k: any) => ({ name: k.name, unit: k.unit, recommendedQty: k.recommendedQty, minQty: k.minQty }))
   // blank prescription page (forms with rx on): the team's doctor on the letterhead
   const rx = forms.some((f) => f.rx)
   const doc_ = [r.primaryStaff, ...(r.secondaryStaff ?? [])].find((p: any) => p && (p.role === 'DOCTOR' || /^dr\b|doctor|consultant|medical officer|physician|\bmo\b/i.test(`${p.name} ${p.designation ?? ''}`)))
@@ -91,7 +90,7 @@ export default async function VisitChecklistPage({ params }: { params: Promise<{
         <PrintPdfButton />
       </div>
       <div className="flex flex-col gap-6 print:gap-0">
-        <ChecklistSheet forms={forms} common={common} visit={visit} bag={bag} org={org} />
+        <ChecklistSheet forms={forms} common={common} visit={visit} org={org} />
         {rx && <RxSheet visit={visit} doctor={doctor} org={org} contact={settings.general.hospitalPhone} />}
       </div>
     </div>

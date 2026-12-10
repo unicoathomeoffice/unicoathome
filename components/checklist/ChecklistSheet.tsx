@@ -20,9 +20,7 @@ export type SheetVisit = {
   team: string
   transport: string
 }
-export type BagRow = { name: string; unit?: string; recommendedQty?: number; minQty?: number }
-
-export function ChecklistSheet({ forms, common, visit, bag, org }: { forms: CkForm[]; common: CkForm | null; visit?: SheetVisit | null; bag?: BagRow[]; org: string }) {
+export function ChecklistSheet({ forms, common, visit, org }: { forms: CkForm[]; common: CkForm | null; visit?: SheetVisit | null; org: string }) {
   const shared = common?.active !== false && forms.some((f) => f.common) ? (common?.sections ?? []) : []
   const before = shared.filter((s) => !AFTER.has(s.id))
   const after = shared.filter((s) => AFTER.has(s.id))
@@ -43,7 +41,7 @@ export function ChecklistSheet({ forms, common, visit, bag, org }: { forms: CkFo
 
       <div className="mt-3 flex flex-col gap-2.5">
         {before.map((s) => (
-          <Section key={`c-${s.id}`} s={s} extra={s.id === 'before_leaving_the_hospital' && bag?.length ? <Bag rows={bag} /> : null} />
+          <Section key={`c-${s.id}`} s={s} />
         ))}
         {forms.map((f) => (
           <div key={f.id} className="flex flex-col gap-2.5">
@@ -109,8 +107,10 @@ function VisitBox({ visit, forms }: { visit?: SheetVisit | null; forms: CkForm[]
 
 function Section({ s, extra }: { s: CkSection; extra?: ReactNode }) {
   if (!s.items.length && !extra) return null
+  // a long section may break across pages (between items); short ones stay whole
+  const long = s.items.some((i) => i.kind === 'table') && s.items.length > 4
   return (
-    <div className="ck-keep rounded-md border border-slate-300">
+    <div className={cx(!long && 'ck-keep', 'rounded-md border border-slate-300')}>
       <div className="border-b border-slate-300 bg-slate-100 px-2.5 py-1 text-[11.5px] font-bold uppercase tracking-wide text-slate-700 print:bg-slate-100">{s.title}</div>
       <div className="grid grid-cols-2 gap-x-4 gap-y-1 px-2.5 py-1.5">
         {s.items.map((i) => (
@@ -132,9 +132,57 @@ function Item({ i }: { i: CkItem }) {
       {i.hint && <span className="font-normal text-slate-500"> ({i.hint})</span>}
     </span>
   )
+  if (i.kind === 'info')
+    return (
+      <div className={cx('col-span-2 rounded-md px-2.5 py-1.5 text-[11px] leading-[15px]', i.critical ? 'bg-[#FEF2F2] font-semibold text-[#991B1B] ring-1 ring-[#FCA5A5]' : 'bg-slate-50 text-slate-700 ring-1 ring-slate-200')}>
+        {i.critical && <span className="mr-1">⚠</span>}
+        {i.label}
+      </div>
+    )
+  if (i.kind === 'table') {
+    const cols = i.cols?.length ? i.cols : ['', '']
+    return (
+      <div className="col-span-2">
+        <table className="w-full table-fixed border-collapse text-[10.5px]">
+          <thead>
+            <tr>
+              {cols.map((c, k) => (
+                <th key={k} className="border border-slate-400 bg-slate-50 px-1 py-0.5 text-left font-semibold text-slate-600 print:bg-slate-50">
+                  {c}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {Array.from({ length: i.rows ?? 3 }, (_, r) => (
+              <tr key={r}>
+                {cols.map((_, k) => (
+                  <td key={k} className="h-[22px] border border-slate-400" />
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )
+  }
+  if (i.kind === 'choice') {
+    const opts = i.options ?? []
+    const wide = i.label.length + opts.join('').length + opts.length * 4 > 46
+    return (
+      <div className={cx('flex flex-wrap items-start gap-x-2.5 gap-y-0.5', wide && 'col-span-2')}>
+        <span className="flex-none">{label}:</span>
+        {opts.map((o) => (
+          <span key={o} className="flex flex-none items-center gap-1 text-[11.5px]">
+            <Box /> {o}
+          </span>
+        ))}
+      </div>
+    )
+  }
   if (i.kind === 'yesno')
     return (
-      <div className="col-span-2 flex items-start gap-2">
+      <div className={cx('flex items-start gap-2', i.label.length > 34 && 'col-span-2')}>
         <span className="min-w-0 flex-1">{label}</span>
         {['Yes', 'No', 'N.A.'].map((o) => (
           <span key={o} className="flex flex-none items-center gap-1 text-[11px]">
@@ -155,38 +203,6 @@ function Item({ i }: { i: CkItem }) {
     <div className="flex items-start gap-1.5">
       <Box />
       {label}
-    </div>
-  )
-}
-
-function Bag({ rows }: { rows: BagRow[] }) {
-  return (
-    <div className="border-t border-slate-300 px-2.5 py-1.5">
-      <div className="mb-1 text-[10.5px] font-semibold uppercase text-slate-500">Bag list for this visit</div>
-      <table className="w-full text-[11px]">
-        <thead>
-          <tr className="text-left text-slate-500">
-            <th className="py-0.5 font-semibold">Item</th>
-            <th className="w-[70px] font-semibold">Take</th>
-            <th className="w-[70px] font-semibold">Must take</th>
-            <th className="w-[60px] font-semibold">Packed</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((b, k) => (
-            <tr key={k} className="border-t border-slate-100">
-              <td className="py-0.5">{b.name}</td>
-              <td>
-                {b.recommendedQty ?? 1} {b.unit ?? ''}
-              </td>
-              <td>{b.minQty ? `${b.minQty} ${b.unit ?? ''}` : '—'}</td>
-              <td>
-                <Box />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
     </div>
   )
 }

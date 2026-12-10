@@ -1,6 +1,6 @@
 'use client'
-// Settings → Visit checklists: the printable checklist for each service (sections, items: tick · Yes/No/N.A. · answer
-// line), the shared sections printed with every form, a live preview and "Print blank" for paper stock.
+// Settings → Visit checklists: the printable checklist for each service (sections; items: tick · Yes/No/N.A. · answer
+// line · choice · table · note box), the shared sections printed with every form, a live preview and "Print blank".
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowDown, ArrowUp, Eye, Loader2, Plus, Printer, RotateCcw, Save, Star, Trash2 } from 'lucide-react'
@@ -15,7 +15,20 @@ const KINDS: { k: CkKind; label: string }[] = [
   { k: 'tick', label: 'Tick' },
   { k: 'yesno', label: 'Yes / No / N.A.' },
   { k: 'text', label: 'Answer line' },
+  { k: 'choice', label: 'Choice ☐a ☐b ☐c' },
+  { k: 'table', label: 'Table to fill' },
+  { k: 'info', label: 'Note / warning box' },
 ]
+/** "a, b, c" ↔ ['a','b','c'] for the choice options and table columns */
+const splitList = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 10)
+/** only the fields of the item's kind, trimmed — the shape the API checks */
+function cleanItem(i: CkItem): CkItem {
+  const base: CkItem = { id: i.id, label: i.label.trim(), kind: i.kind, ...(i.critical ? { critical: true } : {}) }
+  if (i.kind === 'text') return { ...base, ...(i.unit?.trim() ? { unit: i.unit.trim() } : {}), ...(i.hint?.trim() ? { hint: i.hint.trim() } : {}) }
+  if (i.kind === 'choice') return { ...base, options: (i.options ?? []).map((o) => o.trim()).filter(Boolean) }
+  if (i.kind === 'table') return { ...base, cols: (i.cols ?? []).map((o) => o.trim()).filter(Boolean), rows: Math.min(12, Math.max(1, i.rows ?? 3)) }
+  return { ...base, ...(i.hint?.trim() && i.kind !== 'info' ? { hint: i.hint.trim() } : {}) }
+}
 const move = <T,>(a: T[], i: number, d: -1 | 1) => {
   const j = i + d
   if (j < 0 || j >= a.length) return a
@@ -71,7 +84,7 @@ export function ChecklistForms({ initial, services, org }: { initial: CkForm[]; 
       const items = list.map((x) => ({
         ...x,
         name: x.name.trim(),
-        sections: x.sections.map((s) => ({ ...s, title: s.title.trim(), items: s.items.map((i) => ({ id: i.id, label: i.label.trim(), kind: i.kind, ...(i.unit?.trim() ? { unit: i.unit.trim() } : {}), ...(i.hint?.trim() ? { hint: i.hint.trim() } : {}), ...(i.critical ? { critical: true } : {}) })) })),
+        sections: x.sections.map((s) => ({ ...s, title: s.title.trim(), items: s.items.map((i) => cleanItem(i)) })),
       }))
       const res = await api<{ items: CkForm[] }>('/settings/checklists', { method: 'PUT', body: { items } })
       setList(res.items)
@@ -231,7 +244,11 @@ export function ChecklistForms({ initial, services, org }: { initial: CkForm[]; 
                         <button type="button" title="Must be done (★)" onClick={() => setItem(si, ii, { critical: !it.critical })} className={cx('flex size-8 flex-none items-center justify-center rounded-lg', it.critical ? 'bg-[#FEE2E2] text-[#B91C1C]' : 'text-slate-300 hover:bg-slate-50')}>
                           <Star size={15} fill={it.critical ? 'currentColor' : 'none'} />
                         </button>
-                        <input className="hc-input h-9 min-w-[200px] flex-1" value={it.label} placeholder="What to check or do" onChange={(e) => setItem(si, ii, { label: e.target.value })} />
+                        {it.kind === 'info' ? (
+                          <textarea className="hc-input min-h-[64px] min-w-[200px] flex-1 py-1.5 text-[13px]" value={it.label} placeholder="Text printed in a box (★ = red warning box)" onChange={(e) => setItem(si, ii, { label: e.target.value })} />
+                        ) : (
+                          <input className="hc-input h-9 min-w-[200px] flex-1" value={it.label} placeholder={it.kind === 'table' ? 'Table name' : 'What to check or do'} onChange={(e) => setItem(si, ii, { label: e.target.value })} />
+                        )}
                         <select className="hc-input h-9 w-[150px]" value={it.kind} onChange={(e) => setItem(si, ii, { kind: e.target.value as CkKind })}>
                           {KINDS.map((k) => (
                             <option key={k.k} value={k.k}>
@@ -240,6 +257,18 @@ export function ChecklistForms({ initial, services, org }: { initial: CkForm[]; 
                           ))}
                         </select>
                         {it.kind === 'text' && <input className="hc-input h-9 w-[90px]" value={it.unit ?? ''} placeholder="unit" onChange={(e) => setItem(si, ii, { unit: e.target.value })} />}
+                        {it.kind === 'choice' && (
+                          <ListInput className="w-full" value={it.options ?? []} placeholder="Options, comma between: None, Low, Moderate, High" onChange={(v) => setItem(si, ii, { options: v })} />
+                        )}
+                        {it.kind === 'table' && (
+                          <>
+                            <ListInput className="min-w-[240px] flex-1" value={it.cols ?? []} placeholder="Columns, comma between: Medicine, Dose, Time" onChange={(v) => setItem(si, ii, { cols: v })} />
+                            <label className="flex items-center gap-1.5 text-[12.5px] text-slate-500">
+                              Rows
+                              <input type="number" min={1} max={12} className="hc-input h-9 w-[64px]" value={it.rows ?? 3} onChange={(e) => setItem(si, ii, { rows: Number(e.target.value) || 1 })} />
+                            </label>
+                          </>
+                        )}
                         <IconBtn label="Move up" onClick={() => setSec(si, { items: move(s.items, ii, -1) })} icon={ArrowUp} />
                         <IconBtn label="Move down" onClick={() => setSec(si, { items: move(s.items, ii, 1) })} icon={ArrowDown} />
                         <IconBtn label="Delete item" onClick={() => setSec(si, { items: s.items.filter((_, k) => k !== ii) })} icon={Trash2} />
@@ -274,5 +303,22 @@ function IconBtn({ label, onClick, icon: I }: { label: string; onClick: () => vo
     <button type="button" title={label} aria-label={label} onClick={onClick} className="flex size-8 flex-none items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100">
       <I size={15} />
     </button>
+  )
+}
+
+/** Comma-separated list (choice options, table columns): keeps what is typed, hands back the parts. */
+function ListInput({ value, onChange, placeholder, className }: { value: string[]; onChange: (v: string[]) => void; placeholder: string; className?: string }) {
+  const [raw, setRaw] = useState(value.join(', '))
+  return (
+    <input
+      className={cx('hc-input h-9', className)}
+      value={raw}
+      placeholder={placeholder}
+      onChange={(e) => {
+        setRaw(e.target.value)
+        onChange(splitList(e.target.value))
+      }}
+      onBlur={() => setRaw(value.join(', '))}
+    />
   )
 }
