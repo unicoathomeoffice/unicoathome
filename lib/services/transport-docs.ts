@@ -179,10 +179,13 @@ export async function sendTransportDocs(requestId: unknown, stage: 'requested' |
   const who = r.patientSnapshot?.name ?? 'home visit'
   // WhatsApp shows no request number: file names carry the patient and the visit day instead
   const tag = [who, visit ? isoDay(visit) : ''].filter(Boolean).join('-').replace(/[^\w]+/g, '-')
+  // who rides in the car: name · employee ID · phone, one per line (security checks them at the gate)
+  const riders = team.map((p: any, i: number) => `${i + 1}. ${p.name}${p.designation ? ` (${p.designation})` : ''}${p.employeeId ? ` · ID ${p.employeeId}` : ''}${p.phone ? ` · ${fmtPhone(p.phone)}` : ''}`)
+  const passengers = riders.length ? `\nPassengers (${riders.length}):\n${riders.join('\n')}` : '\nPassengers: team not assigned yet'
   const caption =
     stage === 'allotted'
-      ? `Unico @ Home car allotted · ${who}\n${when}\nVehicle ${vehicle?.plate ?? ''} · driver ${r.driver?.name ?? ''}\nTo: ${r.patientSnapshot?.area ?? ''}`
-      : `${stage === 'updated' ? 'UPDATED · ' : ''}Unico @ Home car requested · ${who}\n${when}\nTo: ${address || r.patientSnapshot?.area || ''}\nRequested by ${as ? `${as.name}${as.designation ? ` (${as.designation})` : ''}` : requester?.name ?? 'Home Care'}`
+      ? `Unico @ Home car allotted · ${who}\n${when}\nVehicle ${vehicle?.plate ?? ''} · driver ${r.driver?.name ?? ''}\nTo: ${r.patientSnapshot?.area ?? ''}${passengers}`
+      : `${stage === 'updated' ? 'UPDATED · ' : ''}Unico @ Home car requested · ${who}\n${when}\nTo: ${address || r.patientSnapshot?.area || ''}${passengers}\nRequested by ${as ? `${as.name}${as.designation ? ` (${as.designation})` : ''}` : requester?.name ?? 'Home Care'}`
   if ((await canQueue()) && (wantReq || wantGate || stage === 'allotted')) {
     const { queueWhatsApp } = await import('../wa/service')
     // on-call security supervisors + everyone in an alert group that takes the car paperwork (Security / Transport)
