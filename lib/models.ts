@@ -457,7 +457,7 @@ const RequestSchema = new Schema<any>(
           _id: false,
           itemId: { type: ObjectId, ref: 'Equipment' },
           name: String,
-          type: String,
+          type: { type: String }, // EQUIPMENT | CONSUMABLE — written this way: a bare `type: String` makes Mongoose read the whole item as a string
           unit: String,
           imageId: { type: ObjectId, ref: 'Attachment' },
           recommendedQty: Number,
