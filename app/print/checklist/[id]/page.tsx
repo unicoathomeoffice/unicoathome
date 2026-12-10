@@ -10,10 +10,10 @@ import { HomecareRequest, isOid, Patient, ServiceType } from '@/lib/models'
 import { loadRequest, withPeople } from '@/lib/services/requests'
 import { getSettings } from '@/lib/settings'
 import { COMMON_ID, formsFor, mergeForms } from '@/lib/checklist-forms'
-import { ChecklistSheet, CHECKLIST_PRINT_CSS, type SheetVisit } from '@/components/checklist/ChecklistSheet'
+import { ChecklistSheet, CHECKLIST_PRINT_CSS, RxSheet, type SheetVisit } from '@/components/checklist/ChecklistSheet'
 import { ExportImageButton, PrintPdfButton } from '@/components/report/ReportActions'
 import { btnClass } from '@/components/ui'
-import { ageGender, clock, date, phone, time } from '@/lib/format'
+import { addressLine, ageGender, clock, date, phone, time } from '@/lib/format'
 import { TRANSPORT_MODE_LABEL } from '@/lib/constants'
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
@@ -49,7 +49,7 @@ export default async function VisitChecklistPage({ params }: { params: Promise<{
 
   const ps = r.patientSnapshot ?? {}
   const a = patient?.address ?? {}
-  const address = [[a.flat, a.house].filter(Boolean).join(', '), a.full || ps.address, a.area && !String(a.full ?? '').includes(a.area) ? a.area : '', a.landmark ? `near ${a.landmark}` : ''].filter(Boolean).join(', ')
+  const address = [addressLine(a.full ? '' : ps.address, a), a.landmark ? `near ${a.landmark}` : ''].filter(Boolean).join(', ')
   const start = r.scheduledAt ? new Date(r.scheduledAt) : null
   const raw = String(r.slot ?? r.preferred?.slot ?? '')
   const slot = /\d\s*[–-]\s*\d/.test(raw) ? clock(raw) : start ? `${time(start)} – ${time(new Date(start.getTime() + (Number(r.expectedDurationMin) || 45) * 60_000))}` : clock(raw)
@@ -70,6 +70,11 @@ export default async function VisitChecklistPage({ params }: { params: Promise<{
     transport: r.transport?.mode ? [TRANSPORT_MODE_LABEL[r.transport.mode as 'UNICO_CAR'], r.vehicle?.name, r.driver?.name].filter(Boolean).join(' · ') : r.transport?.needed ? 'Unico car requested' : 'Own',
   }
   const bag = (r.visit?.kit ?? []).map((k: any) => ({ name: k.name, unit: k.unit, recommendedQty: k.recommendedQty, minQty: k.minQty }))
+  // blank prescription page (forms with rx on): the team's doctor on the letterhead
+  const rx = forms.some((f) => f.rx)
+  const doc_ = [r.primaryStaff, ...(r.secondaryStaff ?? [])].find((p: any) => p && (p.role === 'DOCTOR' || /^dr\b|doctor|consultant|medical officer|physician|\bmo\b/i.test(`${p.name} ${p.designation ?? ''}`)))
+  const doctor = doc_ ? { name: /^dr\b/i.test(doc_.name) ? doc_.name : `Dr. ${doc_.name}`, designation: doc_.designation } : null
+  const org = `${settings.general.department.replace(' · Home Care', '')} Department · ${settings.general.hospitalName}`
   const web = user.platformAccess.includes('web') && user.client === 'web'
 
   return (
@@ -85,7 +90,10 @@ export default async function VisitChecklistPage({ params }: { params: Promise<{
         <ExportImageButton fileName={`Visit_checklist_${r.requestNo}`} />
         <PrintPdfButton />
       </div>
-      <ChecklistSheet forms={forms} common={common} visit={visit} bag={bag} org={`${settings.general.department.replace(' · Home Care', '')} Department · ${settings.general.hospitalName}`} />
+      <div className="flex flex-col gap-6 print:gap-0">
+        <ChecklistSheet forms={forms} common={common} visit={visit} bag={bag} org={org} />
+        {rx && <RxSheet visit={visit} doctor={doctor} org={org} contact={settings.general.hospitalPhone} />}
+      </div>
     </div>
   )
 }

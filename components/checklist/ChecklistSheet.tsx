@@ -221,5 +221,124 @@ function Signatures() {
   )
 }
 
+/**
+ * Blank prescription page (A4) for a doctor's home visit: letterhead, the patient's details (filled when printed from a
+ * visit), a narrow column for complaints / examination / diagnosis / tests, and a large ℞ area to write by pen.
+ */
+export function RxSheet({ visit, doctor, org, contact }: { visit?: SheetVisit | null; doctor?: { name: string; designation?: string } | null; org: string; contact?: string }) {
+  const Fill = ({ k, v, className }: { k: string; v?: string; className?: string }) => (
+    <div className={cx('flex min-w-0 items-end gap-1.5', className)}>
+      <span className="flex-none text-[10.5px] font-semibold uppercase text-slate-500">{k}</span>
+      <span className={cx('min-w-0 flex-1 truncate font-medium', !v && 'border-b border-dotted border-slate-400')}>{v || ' '}</span>
+    </div>
+  )
+  const Head = ({ children }: { children: ReactNode }) => <div className="text-[11px] font-bold uppercase tracking-wide text-navy">{children}</div>
+  return (
+    <div className="sheet rx-sheet mx-auto flex h-[297mm] w-[210mm] max-w-full flex-col bg-white px-[12mm] py-[11mm] text-[12px] leading-[1.35] text-slate-900 shadow-[0_1px_3px_rgba(15,23,42,.08),0_0_0_1px_rgba(0,0,0,.06)]">
+      <div className="flex items-start justify-between gap-6">
+        <div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo.svg" alt="Unico Hospitals" className="h-10" />
+          <div className="mt-1 text-[11px] text-slate-500">{org}</div>
+          <div className="text-[11px] font-semibold text-teal">Unico @ Home · Home Care</div>
+        </div>
+        <div className="w-[78mm] text-right">
+          {doctor?.name ? (
+            <>
+              <div className="text-[15px] font-bold text-navy">{doctor.name}</div>
+              {doctor.designation && <div className="text-[11.5px] text-slate-600">{doctor.designation}</div>}
+            </>
+          ) : (
+            <div className="flex items-end gap-1.5">
+              <span className="text-[13px] font-bold text-navy">Dr.</span>
+              <span className="flex-1 border-b border-dotted border-slate-400">&nbsp;</span>
+            </div>
+          )}
+          <div className="mt-1.5 flex items-end gap-1.5 text-[11px] text-slate-500">
+            <span>Qualification</span>
+            <span className="flex-1 border-b border-dotted border-slate-400">&nbsp;</span>
+          </div>
+          <div className="mt-1.5 flex items-end gap-1.5 text-[11px] text-slate-500">
+            <span>BMDC Reg. No.</span>
+            <span className="flex-1 border-b border-dotted border-slate-400">&nbsp;</span>
+          </div>
+        </div>
+      </div>
+      <div className="mb-2.5 mt-3 h-[3px]" style={{ background: 'linear-gradient(90deg,#0090CA 0 60%,#3AB5A7 60%)' }} />
+
+      <div className="grid grid-cols-[1.6fr_1fr_1fr] gap-x-4 gap-y-2 rounded-md border border-slate-300 px-2.5 py-2">
+        <Fill k="Name" v={visit?.patient} />
+        <Fill k="Age / sex" v={visit?.ageSex} />
+        <Fill k="Date" v={visit?.when.split(' · ')[0]} />
+        <Fill k="UHID" v={visit?.uhid} />
+        <Fill k="Phone" v={visit?.phone} />
+        <Fill k="Weight" v="" />
+        <Fill k="Address" v={visit?.address} className="col-span-3" />
+      </div>
+
+      <div className="mt-3 flex min-h-0 flex-1">
+        <div className="flex w-[34%] flex-none flex-col gap-2 border-r-2 border-slate-300 pr-3">
+          <div className="flex-[1.2]">
+            <Head>Chief complaints</Head>
+          </div>
+          <div className="flex-none">
+            <Head>On examination</Head>
+            <div className="mt-1 flex flex-col gap-2.5 text-[11px] text-slate-600">
+              {[
+                ['BP', 'mmHg'],
+                ['Pulse', '/min'],
+                ['Temp', '°F'],
+                ['SpO₂', '%'],
+                ['RBS', 'mmol/L'],
+                ['Resp. rate', '/min'],
+              ].map(([k, u]) => (
+                <div key={k} className="flex items-end gap-1.5">
+                  <span className="w-[58px] flex-none">{k}</span>
+                  <span className="flex-1 border-b border-dotted border-slate-400">&nbsp;</span>
+                  <span className="flex-none text-[10px]">{u}</span>
+                </div>
+              ))}
+            </div>
+            <div className="mt-2 text-[11px] text-slate-600">Other findings</div>
+          </div>
+          <div className="flex-1" />
+          <div className="flex-1">
+            <Head>Diagnosis</Head>
+          </div>
+          <div className="flex-1">
+            <Head>Investigations</Head>
+          </div>
+          <div className="flex-[0.8]">
+            <Head>Allergies</Head>
+          </div>
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col pl-4">
+          <div className="font-serif text-[34px] font-bold leading-none text-navy">℞</div>
+          <div className="flex-1" />
+          <div className="border-t border-slate-200 pt-2">
+            <Head>Advice</Head>
+            <Lines n={3} />
+          </div>
+          <div className="mt-3 flex items-end gap-1.5 text-[11.5px]">
+            <span className="font-bold uppercase tracking-wide text-navy">Follow-up</span>
+            <span className="text-slate-600">after</span>
+            <span className="w-[40px] border-b border-dotted border-slate-400">&nbsp;</span>
+            <span className="text-slate-600">days · on</span>
+            <span className="flex-1 border-b border-dotted border-slate-400">&nbsp;</span>
+          </div>
+          <div className="mt-8 flex justify-end">
+            <div className="w-[62mm] border-t border-slate-500 pt-1 text-center text-[11px] text-slate-600">Doctor&rsquo;s signature &amp; seal</div>
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-3 flex items-center justify-between border-t-2 border-primary pt-1.5 text-[10.5px] text-slate-500">
+        <span>{visit ? `Home visit · Request ${visit.requestNo}` : 'Home visit · Request no. ________'}</span>
+        <span>{contact ? `Home care hotline ${contact}` : ''}</span>
+      </div>
+    </div>
+  )
+}
+
 /** Print rules for the checklist pages (A4, no shadow, sections kept whole, colours kept). */
-export const CHECKLIST_PRINT_CSS = `@page { size: A4; margin: 8mm 0 } @media print { html, body { background: #fff } .sheet { box-shadow: none !important; margin: 0 !important; min-height: 0 !important; padding-top: 0 !important } .ck-keep { break-inside: avoid } .sheet + .sheet { break-before: page } * { -webkit-print-color-adjust: exact; print-color-adjust: exact } }`
+export const CHECKLIST_PRINT_CSS = `@page { size: A4; margin: 8mm 0 } @media print { html, body { background: #fff } .sheet { box-shadow: none !important; margin: 0 !important; min-height: 0 !important; padding-top: 0 !important } .rx-sheet { height: 279mm !important; padding-bottom: 0 !important; overflow: hidden } .ck-keep { break-inside: avoid } .sheet + .sheet { break-before: page } * { -webkit-print-color-adjust: exact; print-color-adjust: exact } }`

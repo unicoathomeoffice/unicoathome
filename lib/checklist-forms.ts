@@ -18,6 +18,8 @@ export type CkForm = {
   common: boolean
   sections: CkSection[]
   active: boolean
+  /** print a blank prescription (Rx) page after the checklist — the doctor writes on it at the home */
+  rx?: boolean
 }
 
 export const CK_CATEGORIES = ['Doctor', 'Nursing', 'Lab', 'Physio', 'Other']
@@ -81,12 +83,73 @@ export const BUILTIN_FORMS: CkForm[] = [
     ],
     false,
   ),
-  form('doctor', "Doctor's consultation", ['DOCTOR_VISIT'], ['Doctor'], [
-    sec('History', [t('Chief complaint and duration'), t('Past medical / surgical history'), t('Current medicines reviewed (brought / shown)', true), t('Previous reports and prescriptions reviewed'), tx('Main complaint')]),
-    vitals([tx('Random blood sugar', 'mmol/L'), tx('Weight', 'kg'), tx('Pain score', '/10')]),
-    sec('Examination', [t('General examination'), t('Systemic examination (CVS, RS, abdomen, CNS)'), t('Local examination where needed'), tx('Key findings')]),
-    sec('Plan', [t('Provisional diagnosis written'), t('Prescription written / e-Rx sent', true), t('Tests advised'), yn('Referral / admission needed', true), t('Diet and lifestyle advice given'), tx('Follow-up date')]),
-  ]),
+  {
+    ...form('doctor', "Doctor's consultation", ['DOCTOR_VISIT'], ['Doctor'], [
+      sec('History', [
+        t('Chief complaint and duration'),
+        t('History of present illness (onset, course)'),
+        t('Past medical / surgical history'),
+        t('Current medicines reviewed (brought / shown)', true),
+        t('Previous reports and prescriptions reviewed'),
+        t('Family history'),
+        yn('Smoking / tobacco / betel leaf'),
+        yn('Recent hospital admission (last 3 months)'),
+        tx('Main complaint'),
+        tx('Duration'),
+      ]),
+      sec('Known conditions', [
+        t('Diabetes'),
+        t('Hypertension'),
+        t('Heart disease (IHD / heart failure)'),
+        t('Kidney disease (CKD)'),
+        t('Asthma / COPD'),
+        t('Stroke / neurological disease'),
+        t('Thyroid disease'),
+        t('Liver disease'),
+        t('Cancer'),
+        t('Dementia / memory problem'),
+        tx('Other conditions'),
+      ]),
+      vitals([tx('Random blood sugar', 'mmol/L'), tx('Weight', 'kg'), tx('Height', 'cm'), tx('Pain score', '/10'), tx('GCS', '/15'), tx('Postural BP (lying / standing)', 'mmHg')]),
+      sec('General examination', [yn('Anaemia'), yn('Jaundice'), yn('Cyanosis'), yn('Oedema'), yn('Dehydration'), yn('Lymph nodes enlarged'), tx('Consciousness / orientation')]),
+      sec('Systemic examination', [tx('Cardiovascular (CVS)'), tx('Respiratory (RS)'), tx('Abdomen'), tx('Nervous system (CNS)'), tx('Musculoskeletal / joints'), tx('Skin / pressure areas'), t('Local examination where needed'), tx('Key findings')]),
+      sec('Elderly / home assessment', [
+        yn('Fall risk (falls, unsteady walking)'),
+        yn('Memory problem / confusion'),
+        yn('Pressure sore present'),
+        yn('Swallowing difficulty'),
+        yn('Urine / stool incontinence'),
+        yn('Low mood / poor sleep'),
+        tx('Mobility (independent / stick / walker / bed-bound)'),
+        tx('Who cares for the patient'),
+      ]),
+      sec('Medicine review', [
+        t('Allergies rechecked before prescribing', true),
+        t('Duplicate / interacting medicines checked'),
+        t('Doses checked for kidney / liver function'),
+        t('Medicines stopped / changed told to the attendant'),
+        yn('Taking medicines regularly'),
+        tx('Medicines stopped'),
+      ]),
+      sec('Plan', [
+        tx('Provisional diagnosis'),
+        t('Prescription written / e-Rx sent', true),
+        t('Tests advised'),
+        tx('Tests'),
+        t('Procedure done at home (injection, dressing, catheter…)'),
+        t('Nursing / physiotherapy care advised'),
+        yn('Specialist referral needed'),
+        yn('Hospital admission needed', true),
+        t('Diet and lifestyle advice given'),
+        t('Patient / attendant counselled, questions answered'),
+        t('Medical certificate / sick note given'),
+        tx('Follow-up date'),
+        tx('Next visit type (doctor / nurse / tele-consult)'),
+      ]),
+      sec('Communication', [t('Consultant / HOD informed (if serious)'), t('Prescription photo uploaded to the app'), t('Family given a copy of the prescription')]),
+    ]),
+    rx: true,
+  },
   form('nursing', 'Nursing care visit', ['NURSING'], ['Nursing'], [
     vitals([tx('Random blood sugar', 'mmol/L'), tx('Pain score', '/10')]),
     sec('Nursing assessment', [yn('Conscious and oriented'), yn('Pressure areas intact'), yn('Eating and drinking well'), yn('Urine / bowel normal'), yn('Fall risk'), tx('Skin / other findings')]),
@@ -219,4 +282,5 @@ export const CkFormInput = z.object({
   common: z.boolean(),
   sections: z.array(Section).max(20),
   active: z.boolean(),
+  rx: z.boolean().optional(),
 })

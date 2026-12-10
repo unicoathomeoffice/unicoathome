@@ -8,7 +8,7 @@ import { api, Toggle, useToast } from '@/components/client'
 import { btnClass } from '@/components/ui'
 import { cx } from '@/lib/format'
 import { BUILTIN_FORMS, CK_CATEGORIES, COMMON_ID, type CkForm, type CkItem, type CkKind, type CkSection } from '@/lib/checklist-forms'
-import { ChecklistSheet } from '@/components/checklist/ChecklistSheet'
+import { ChecklistSheet, RxSheet } from '@/components/checklist/ChecklistSheet'
 
 const newId = () => Math.random().toString(36).slice(2, 10)
 const KINDS: { k: CkKind; label: string }[] = [
@@ -178,7 +178,14 @@ export function ChecklistForms({ initial, services, org }: { initial: CkForm[]; 
 
         {preview ? (
           <div className="mt-4 overflow-x-auto rounded-lg bg-slate-100 p-4">
-            {f.id === COMMON_ID ? <ChecklistSheet forms={[{ ...f, id: 'preview', name: 'Service steps go here', sections: [], common: true }]} common={f} org={org} /> : <ChecklistSheet forms={[f]} common={common} org={org} />}
+            {f.id === COMMON_ID ? (
+              <ChecklistSheet forms={[{ ...f, id: 'preview', name: 'Service steps go here', sections: [], common: true }]} common={f} org={org} />
+            ) : (
+              <div className="flex flex-col gap-4">
+                <ChecklistSheet forms={[f]} common={common} org={org} />
+                {f.rx && <RxSheet org={org} />}
+              </div>
+            )}
           </div>
         ) : (
           <>
@@ -204,6 +211,7 @@ export function ChecklistForms({ initial, services, org }: { initial: CkForm[]; 
                     </div>
                   </div>
                   <Toggle on={f.common} onChange={(v) => set({ common: v })} label="Include shared sections (before leaving, arrival & safety, infection control, handover)" />
+                  <Toggle on={!!f.rx} onChange={(v) => set({ rx: v })} label="Add a blank prescription (Rx) page after the checklist" />
                 </div>
               </div>
             )}

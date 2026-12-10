@@ -35,6 +35,7 @@ export const PUT = route(
 function norm(f: CkForm) {
   return {
     ...f,
+    rx: f.rx || undefined,
     sections: f.sections.map((s) => ({ id: s.id, title: s.title, items: s.items.map((i) => ({ id: i.id, label: i.label, kind: i.kind, unit: i.unit || undefined, hint: i.hint || undefined, critical: i.critical || undefined })) })),
   }
 }

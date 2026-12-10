@@ -8,7 +8,7 @@ import { can } from '@/lib/constants'
 import { db } from '@/lib/db'
 import { getSettings } from '@/lib/settings'
 import { COMMON_ID, mergeForms } from '@/lib/checklist-forms'
-import { ChecklistSheet, CHECKLIST_PRINT_CSS } from '@/components/checklist/ChecklistSheet'
+import { ChecklistSheet, CHECKLIST_PRINT_CSS, RxSheet } from '@/components/checklist/ChecklistSheet'
 import { PrintPdfButton } from '@/components/report/ReportActions'
 import { btnClass } from '@/components/ui'
 
@@ -37,9 +37,10 @@ export default async function BlankChecklistPage({ searchParams }: { searchParam
       </div>
       {forms.length ? (
         <div className="flex flex-col gap-6 print:gap-0">
-          {forms.map((f) => (
-            <ChecklistSheet key={f.id} forms={[f]} common={common} org={org} />
-          ))}
+          {forms.flatMap((f) => [
+            <ChecklistSheet key={f.id} forms={[f]} common={common} org={org} />,
+            f.rx ? <RxSheet key={`${f.id}-rx`} org={org} contact={settings.general.hospitalPhone} /> : null,
+          ])}
         </div>
       ) : (
         <div className="mx-auto w-[210mm] max-w-full rounded-xl bg-white p-8 text-center text-slate-500">No checklist found.</div>
