@@ -428,6 +428,49 @@ function CountdownTiles({ at, checkInAt, status, now, big, className }: { at: st
 }
 
 /**
+ * Live countdown to the Unico car's pick-up time (request page top bar, next to "Starts in"):
+ * "Car pick-up 6:00 PM · 05:49:12" (violet; amber within 30 min) → red "Pick-up late 00:04:10" until the team leaves.
+ * Gone once the team is on the way (`leftAt`) or the visit is finished / cancelled.
+ */
+export function PickupCountdown({ at, leftAt, status, size = 'md', className }: { at: string | null; leftAt?: string | null; status: string; size?: 'md' | 'lg'; className?: string }) {
+  const now = useNow()
+  if (!at || leftAt || ['EN_ROUTE', 'IN_PROGRESS', 'COMPLETED', 'CLOSED', 'CANCELLED'].includes(status)) return null
+  const big = size === 'lg'
+  const sec = now == null ? null : (new Date(at).getTime() - now) / 1000
+  const late = sec != null && sec < 0
+  const s = sec == null ? 0 : Math.floor(Math.abs(sec))
+  const d = Math.floor(s / 86400)
+  const parts = [Math.floor((s % 86400) / 3600), Math.floor((s % 3600) / 60), s % 60].map((n) => (sec == null ? '--' : String(n).padStart(2, '0')))
+  const soon = sec != null && !late && sec < 30 * 60
+  const theme = late ? { wrap: 'bg-[#FEE2E2] text-[#B91C1C] ring-[#FCA5A5]', tile: 'text-[#991B1B]' } : soon ? { wrap: 'bg-[#FEF3C7] text-[#B45309] ring-[#FCD34D]', tile: 'text-[#92400E]' } : { wrap: 'bg-[#F3E8FF] text-[#7E22CE] ring-[#D8B4FE]', tile: 'text-[#581C87]' }
+  const when = new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Dhaka' })
+  if (!big)
+    return (
+      <span className={cx('inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-bold tabular-nums ring-1', theme.wrap, className)} suppressHydrationWarning>
+        🚗 {late ? `Pick-up late ${fmtCountdown(s)}` : `Pick-up ${when} · ${sec == null ? '--:--:--' : fmtCountdown(s)}`}
+      </span>
+    )
+  const colon = <span className="hc-blink pb-3 text-[20px] font-extrabold">:</span>
+  return (
+    <span className={cx('relative inline-flex items-center gap-2 rounded-xl px-3 py-1 ring-1', theme.wrap, (late || soon) && 'hc-pulse', className)} suppressHydrationWarning title={`Unico car pick-up at ${when}`}>
+      <span className="flex flex-col leading-tight">
+        <span className="text-[11px] font-bold uppercase tracking-[.06em]">🚗 {late ? 'Pick-up late' : 'Car pick-up'}</span>
+        <span className="text-[13px] font-extrabold">{when}</span>
+      </span>
+      <span className="flex items-start gap-1">
+        {d > 0 && <Tile v={String(d)} label="days" big tone={theme.tile} />}
+        {d > 0 && <span className="pt-1 text-[13px] font-bold">d</span>}
+        <Tile v={parts[0]} label="hrs" big tone={theme.tile} />
+        {colon}
+        <Tile v={parts[1]} label="min" big tone={theme.tile} />
+        {colon}
+        <Tile v={parts[2]} label="sec" big tone={theme.tile} />
+      </span>
+    </span>
+  )
+}
+
+/**
  * True once nobody has moved the mouse, typed, scrolled or touched the page for `ms` (default 5 min). A screen left
  * open on a desk then stops asking the server for updates (saves Vercel CPU); `onBack` runs when someone returns.
  */

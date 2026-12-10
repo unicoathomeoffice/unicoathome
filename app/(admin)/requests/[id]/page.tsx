@@ -4,7 +4,7 @@ import { describeSchedule } from '@/lib/schedule-dates'
 import { householdView } from '@/lib/services/household'
 import { revertPreview } from '@/lib/services/requests'
 import { AdminPage } from '@/components/admin/AdminPage'
-import { AutoRefresh, VisitCountdown } from '@/components/client'
+import { AutoRefresh, PickupCountdown, VisitCountdown } from '@/components/client'
 import { Bike, Briefcase, Building2, CalendarDays, MessageSquarePlus, MessageSquareShare, PackageOpen } from 'lucide-react'
 import { PriorityBadge, SlaPill, StatusChip, Tabs } from '@/components/ui'
 import { requireWebUser } from '@/lib/auth'
@@ -469,6 +469,12 @@ export default async function RequestDetailPage({ params, searchParams }: { para
           )}
           <VisitCountdown size="lg" className="hidden flex-none xl:inline-flex" at={r.scheduledAt ? new Date(r.scheduledAt).toISOString() : null} checkInAt={t.checkInAt ? new Date(t.checkInAt).toISOString() : null} status={status} />
           <VisitCountdown className="flex-none xl:hidden" at={r.scheduledAt ? new Date(r.scheduledAt).toISOString() : null} checkInAt={t.checkInAt ? new Date(t.checkInAt).toISOString() : null} status={status} />
+          {r.transport?.mode === 'UNICO_CAR' && r.transport?.pickupAt && (
+            <>
+              <PickupCountdown size="lg" className="hidden flex-none xl:inline-flex" at={new Date(r.transport.pickupAt).toISOString()} leftAt={t.enRouteAt ? new Date(t.enRouteAt).toISOString() : null} status={status} />
+              <PickupCountdown className="flex-none xl:hidden" at={new Date(r.transport.pickupAt).toISOString()} leftAt={t.enRouteAt ? new Date(t.enRouteAt).toISOString() : null} status={status} />
+            </>
+          )}
         </span>
       }
     >
