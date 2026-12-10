@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { Suspense, type ReactNode } from 'react'
-import { Bell, Plus, Search } from 'lucide-react'
+import { Bell, Plus } from 'lucide-react'
+import { HeaderSearch } from './HeaderSearch'
 import { getUser } from '@/lib/auth'
 import { unreadCount } from '@/lib/unread'
 import { can } from '@/lib/constants'
@@ -37,14 +38,8 @@ export async function AdminPage({
           <h1 className="truncate text-xl font-bold tracking-[-.01em]">{title}</h1>
         </div>
         {actions}
-        <form action="/search" className="hidden h-10 w-[360px] items-center gap-2 rounded-lg border border-slate-300 px-3 text-sm focus-within:border-primary xl:flex">
-          <Search size={18} className="text-slate-500" />
-          <input name="q" placeholder="Search phone, UHID or request no" className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-slate-400" />
-          <kbd className="rounded border border-slate-200 bg-slate-50 px-1.5 text-[11px] text-slate-500">⏎</kbd>
-        </form>
-        <Link href="/search" className="flex size-10 items-center justify-center rounded-lg border border-slate-200 text-slate-600 xl:hidden" aria-label="Search">
-          <Search size={18} />
-        </Link>
+        {/* only the icon; opens over the bar when clicked (or "/") so the page header keeps its room */}
+        <HeaderSearch />
         {can(user, 'requests.create') && (
           <Link href="/requests/new" className={btnClass('p', 'md', 'hidden sm:inline-flex')}>
             <Plus size={16} /> New request
