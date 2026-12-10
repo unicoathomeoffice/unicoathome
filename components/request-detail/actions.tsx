@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { H360TestPicker } from '@/components/client/H360TestPicker'
 import { type TestItem } from '@/lib/schemas'
 import { useRouter, usePathname, useSearchParams } from 'next/navigation'
-import { CalendarClock, CheckCircle2, FileText, Loader2, Mail, MessageCircle, Pencil, PencilLine, RefreshCw, ShieldCheck, Trash2, UserPlus, Users, Home, AlertTriangle, Check, Search, Undo2 } from 'lucide-react'
+import { CalendarClock, CheckCircle2, ClipboardCheck, FileText, Loader2, Mail, MessageCircle, Pencil, PencilLine, RefreshCw, ShieldCheck, Trash2, UserPlus, Users, Home, AlertTriangle, Check, Search, Undo2 } from 'lucide-react'
 import { api, useAction, ActionButton, Drawer, Segmented, Toggle, ChipPicker, WhatsAppButton } from '@/components/client'
 import { btnClass, Avatar } from '@/components/ui'
 import { PAYMENT_METHODS, PAYMENT_METHOD_LABEL, type Status } from '@/lib/constants'
@@ -177,6 +177,11 @@ export function ActionBar({
         {reportHref && (
           <a href={reportHref} target="_blank" rel="noreferrer" className={iconBtn()}>
             <FileText size={16} /> {panel ? 'Report' : 'Visit report'}
+          </a>
+        )}
+        {r.status !== 'CANCELLED' && (
+          <a href={`/print/checklist/${r.id}`} target="_blank" rel="noreferrer" className={iconBtn()} title="Printable visit checklist for this service — print or save as PDF to use offline">
+            <ClipboardCheck size={16} /> Checklist
           </a>
         )}
         {reportHref && perms.manage && (

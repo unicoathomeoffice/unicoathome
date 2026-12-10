@@ -1,0 +1,270 @@
+'use client'
+// Settings → Visit checklists: the printable checklist for each service (sections, items: tick · Yes/No/N.A. · answer
+// line), the shared sections printed with every form, a live preview and "Print blank" for paper stock.
+import { useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { ArrowDown, ArrowUp, Eye, Loader2, Plus, Printer, RotateCcw, Save, Star, Trash2 } from 'lucide-react'
+import { api, Toggle, useToast } from '@/components/client'
+import { btnClass } from '@/components/ui'
+import { cx } from '@/lib/format'
+import { BUILTIN_FORMS, CK_CATEGORIES, COMMON_ID, type CkForm, type CkItem, type CkKind, type CkSection } from '@/lib/checklist-forms'
+import { ChecklistSheet } from '@/components/checklist/ChecklistSheet'
+
+const newId = () => Math.random().toString(36).slice(2, 10)
+const KINDS: { k: CkKind; label: string }[] = [
+  { k: 'tick', label: 'Tick' },
+  { k: 'yesno', label: 'Yes / No / N.A.' },
+  { k: 'text', label: 'Answer line' },
+]
+const move = <T,>(a: T[], i: number, d: -1 | 1) => {
+  const j = i + d
+  if (j < 0 || j >= a.length) return a
+  const c = [...a]
+  ;[c[i], c[j]] = [c[j], c[i]]
+  return c
+}
+
+function Chip({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} aria-pressed={on} className={cx('h-8 rounded-full px-3 text-[12.5px] font-semibold ring-1', on ? 'bg-primary-50 text-primary-700 ring-primary/50' : 'bg-white text-slate-600 ring-slate-300 hover:bg-slate-50')}>
+      {label}
+    </button>
+  )
+}
+
+export function ChecklistForms({ initial, services, org }: { initial: CkForm[]; services: { code: string; name: string; category: string }[]; org: string }) {
+  const router = useRouter()
+  const toast = useToast()
+  const [list, setList] = useState<CkForm[]>(initial)
+  const [sel, setSel] = useState<string>(initial.find((f) => f.id !== COMMON_ID)?.id ?? COMMON_ID)
+  const [preview, setPreview] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [dirty, setDirty] = useState(false)
+  const f = list.find((x) => x.id === sel) ?? list[0]
+  const builtin = BUILTIN_FORMS.some((b) => b.id === f?.id)
+  const common = list.find((x) => x.id === COMMON_ID) ?? null
+
+  const set = (patch: Partial<CkForm>) => {
+    setList((l) => l.map((x) => (x.id === f.id ? { ...x, ...patch } : x)))
+    setDirty(true)
+  }
+  const setSec = (i: number, patch: Partial<CkSection>) => set({ sections: f.sections.map((s, k) => (k === i ? { ...s, ...patch } : s)) })
+  const setItem = (si: number, ii: number, patch: Partial<CkItem>) => setSec(si, { items: f.sections[si].items.map((it, k) => (k === ii ? { ...it, ...patch } : it)) })
+
+  // which service each code is covered by (to show services with no form of their own)
+  const covered = useMemo(() => {
+    const m = new Map<string, string>()
+    for (const x of list) if (x.active && x.id !== COMMON_ID) for (const c of x.services) if (!m.has(c)) m.set(c, x.name)
+    return m
+  }, [list])
+
+  async function save() {
+    for (const x of list) {
+      if (x.name.trim().length < 2) return toast(`Name every checklist`, 'err')
+      for (const s of x.sections) {
+        if (!s.title.trim()) return toast(`${x.name}: name every section`, 'err')
+        if (s.items.some((i) => !i.label.trim())) return toast(`${x.name} · ${s.title}: an item has no text`, 'err')
+      }
+    }
+    setBusy(true)
+    try {
+      const items = list.map((x) => ({
+        ...x,
+        name: x.name.trim(),
+        sections: x.sections.map((s) => ({ ...s, title: s.title.trim(), items: s.items.map((i) => ({ id: i.id, label: i.label.trim(), kind: i.kind, ...(i.unit?.trim() ? { unit: i.unit.trim() } : {}), ...(i.hint?.trim() ? { hint: i.hint.trim() } : {}), ...(i.critical ? { critical: true } : {}) })) })),
+      }))
+      const res = await api<{ items: CkForm[] }>('/settings/checklists', { method: 'PUT', body: { items } })
+      setList(res.items)
+      setDirty(false)
+      toast('Visit checklists saved', 'ok')
+      router.refresh()
+    } catch (e: any) {
+      toast(e.message, 'err')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function addForm() {
+    const id = `own_${newId()}`
+    setList((l) => [...l, { id, name: 'New checklist', services: [], categories: [], common: true, active: true, sections: [{ id: newId(), title: 'Steps', items: [{ id: newId(), label: '', kind: 'tick' }] }] }])
+    setSel(id)
+    setDirty(true)
+  }
+
+  if (!f) return null
+  return (
+    <div className="grid gap-4 lg:grid-cols-[280px_1fr]">
+      {/* forms */}
+      <aside className="flex flex-col gap-3">
+        <section className="rounded-card bg-white p-3 shadow-card">
+          <div className="mb-2 flex items-center justify-between px-1">
+            <span className="text-[12px] font-bold uppercase tracking-wide text-slate-500">Checklists</span>
+            <button type="button" onClick={addForm} className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-primary-700 hover:underline">
+              <Plus size={14} /> New
+            </button>
+          </div>
+          <div className="flex flex-col gap-0.5">
+            {list.map((x) => (
+              <button
+                key={x.id}
+                type="button"
+                onClick={() => setSel(x.id)}
+                className={cx('flex flex-col rounded-lg px-2.5 py-2 text-left', x.id === f.id ? 'bg-primary-50 ring-1 ring-primary/40' : 'hover:bg-slate-50', !x.active && 'opacity-50')}
+              >
+                <span className="text-[13.5px] font-semibold">{x.name}</span>
+                <span className="truncate text-[11.5px] text-slate-500">
+                  {x.id === COMMON_ID
+                    ? 'Printed with every checklist'
+                    : [x.services.map((c) => services.find((s) => s.code === c)?.name ?? c).join(', '), x.categories.length ? `any ${x.categories.join(' / ')}` : ''].filter(Boolean).join(' · ') || 'No service picked'}
+                  {' · '}
+                  {x.sections.reduce((n, s) => n + s.items.length, 0)} items
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+        <a href="/print/checklist/blank?form=all" target="_blank" rel="noreferrer" className={cx(btnClass('o'), 'justify-center')}>
+          <Printer size={16} /> Print all blank (booklet)
+        </a>
+        {services.some((s) => !covered.has(s.code)) && (
+          <div className="rounded-lg bg-[#FEF3C7] px-3 py-2 text-[12px] text-[#92400E] ring-1 ring-[#FCD34D]">
+            No own checklist (uses its category or the general form): {services.filter((s) => !covered.has(s.code)).map((s) => s.name).join(', ')}
+          </div>
+        )}
+      </aside>
+
+      {/* editor */}
+      <section className="min-w-0 rounded-card bg-white p-5 shadow-card">
+        <div className="flex flex-wrap items-center gap-2">
+          <input className="hc-input min-w-[220px] flex-1 font-semibold" value={f.name} onChange={(e) => set({ name: e.target.value })} aria-label="Checklist name" />
+          <Toggle on={f.active} onChange={(v) => set({ active: v })} label="In use" />
+          <button type="button" onClick={() => setPreview((p) => !p)} className={btnClass('o')}>
+            <Eye size={16} /> {preview ? 'Edit' : 'Preview'}
+          </button>
+          {f.id !== COMMON_ID && (
+            <a href={`/print/checklist/blank?form=${f.id}`} target="_blank" rel="noreferrer" className={btnClass('o')} title={dirty ? 'Prints the saved version — save first' : undefined}>
+              <Printer size={16} /> Print blank
+            </a>
+          )}
+          {builtin ? (
+            <button
+              type="button"
+              className={btnClass('o')}
+              onClick={() => {
+                if (!confirm(`Put "${f.name}" back to the ready-made list? Your changes to it are lost when you save.`)) return
+                const b = BUILTIN_FORMS.find((x) => x.id === f.id)!
+                setList((l) => l.map((x) => (x.id === f.id ? structuredClone(b) : x)))
+                setDirty(true)
+              }}
+            >
+              <RotateCcw size={16} /> Reset
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={btnClass('o')}
+              onClick={() => {
+                if (!confirm(`Delete "${f.name}"? (Takes effect when you save.)`)) return
+                setList((l) => l.filter((x) => x.id !== f.id))
+                setSel(list.find((x) => x.id !== f.id)?.id ?? COMMON_ID)
+                setDirty(true)
+              }}
+            >
+              <Trash2 size={16} /> Delete
+            </button>
+          )}
+        </div>
+
+        {preview ? (
+          <div className="mt-4 overflow-x-auto rounded-lg bg-slate-100 p-4">
+            {f.id === COMMON_ID ? <ChecklistSheet forms={[{ ...f, id: 'preview', name: 'Service steps go here', sections: [], common: true }]} common={f} org={org} /> : <ChecklistSheet forms={[f]} common={common} org={org} />}
+          </div>
+        ) : (
+          <>
+            {f.id === COMMON_ID ? (
+              <p className="mt-3 text-[13px] text-slate-500">These sections print with every checklist that has “Include shared sections” on. “Before leaving the home” and “Handover at the hospital” print after the service steps; the rest before them. The visit’s bag list prints under “Before leaving the hospital”.</p>
+            ) : (
+              <div className="mt-4 grid gap-4 md:grid-cols-2">
+                <div>
+                  <div className="hc-label">For these services</div>
+                  <div className="flex flex-wrap gap-2">
+                    {services.map((s) => (
+                      <Chip key={s.code} on={f.services.includes(s.code)} label={s.name} onClick={() => set({ services: f.services.includes(s.code) ? f.services.filter((c) => c !== s.code) : [...f.services, s.code] })} />
+                    ))}
+                  </div>
+                </div>
+                <div className="flex flex-col gap-3">
+                  <div>
+                    <div className="hc-label">Also for any other service in</div>
+                    <div className="flex flex-wrap gap-2">
+                      {CK_CATEGORIES.map((c) => (
+                        <Chip key={c} on={f.categories.includes(c)} label={c} onClick={() => set({ categories: f.categories.includes(c) ? f.categories.filter((x) => x !== c) : [...f.categories, c] })} />
+                      ))}
+                    </div>
+                  </div>
+                  <Toggle on={f.common} onChange={(v) => set({ common: v })} label="Include shared sections (before leaving, arrival & safety, infection control, handover)" />
+                </div>
+              </div>
+            )}
+
+            <div className="mt-5 flex flex-col gap-4">
+              {f.sections.map((s, si) => (
+                <div key={s.id} className="rounded-lg ring-1 ring-slate-200">
+                  <div className="flex items-center gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2">
+                    <input className="hc-input h-9 flex-1 font-semibold" value={s.title} onChange={(e) => setSec(si, { title: e.target.value })} aria-label="Section title" />
+                    <IconBtn label="Move up" onClick={() => set({ sections: move(f.sections, si, -1) })} icon={ArrowUp} />
+                    <IconBtn label="Move down" onClick={() => set({ sections: move(f.sections, si, 1) })} icon={ArrowDown} />
+                    <IconBtn label="Delete section" onClick={() => confirm(`Delete the section "${s.title}"?`) && set({ sections: f.sections.filter((_, k) => k !== si) })} icon={Trash2} />
+                  </div>
+                  <div className="flex flex-col divide-y divide-slate-100">
+                    {s.items.map((it, ii) => (
+                      <div key={it.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
+                        <button type="button" title="Must be done (★)" onClick={() => setItem(si, ii, { critical: !it.critical })} className={cx('flex size-8 flex-none items-center justify-center rounded-lg', it.critical ? 'bg-[#FEE2E2] text-[#B91C1C]' : 'text-slate-300 hover:bg-slate-50')}>
+                          <Star size={15} fill={it.critical ? 'currentColor' : 'none'} />
+                        </button>
+                        <input className="hc-input h-9 min-w-[200px] flex-1" value={it.label} placeholder="What to check or do" onChange={(e) => setItem(si, ii, { label: e.target.value })} />
+                        <select className="hc-input h-9 w-[150px]" value={it.kind} onChange={(e) => setItem(si, ii, { kind: e.target.value as CkKind })}>
+                          {KINDS.map((k) => (
+                            <option key={k.k} value={k.k}>
+                              {k.label}
+                            </option>
+                          ))}
+                        </select>
+                        {it.kind === 'text' && <input className="hc-input h-9 w-[90px]" value={it.unit ?? ''} placeholder="unit" onChange={(e) => setItem(si, ii, { unit: e.target.value })} />}
+                        <IconBtn label="Move up" onClick={() => setSec(si, { items: move(s.items, ii, -1) })} icon={ArrowUp} />
+                        <IconBtn label="Move down" onClick={() => setSec(si, { items: move(s.items, ii, 1) })} icon={ArrowDown} />
+                        <IconBtn label="Delete item" onClick={() => setSec(si, { items: s.items.filter((_, k) => k !== ii) })} icon={Trash2} />
+                      </div>
+                    ))}
+                  </div>
+                  <button type="button" onClick={() => setSec(si, { items: [...s.items, { id: newId(), label: '', kind: 'tick' }] })} className="m-2 inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[13px] font-semibold text-primary-700 hover:bg-primary-50">
+                    <Plus size={15} /> Add item
+                  </button>
+                </div>
+              ))}
+              <button type="button" onClick={() => set({ sections: [...f.sections, { id: newId(), title: 'New section', items: [{ id: newId(), label: '', kind: 'tick' }] }] })} className={cx(btnClass('o'), 'self-start')}>
+                <Plus size={16} /> Add section
+              </button>
+            </div>
+          </>
+        )}
+
+        <div className="sticky bottom-0 -mx-5 mt-5 flex items-center justify-end gap-3 border-t border-slate-100 bg-white px-5 pt-4">
+          {dirty && <span className="text-[12.5px] text-[#B45309]">Unsaved changes</span>}
+          <button type="button" onClick={save} disabled={busy || !dirty} className={btnClass('p')}>
+            {busy ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Save checklists
+          </button>
+        </div>
+      </section>
+    </div>
+  )
+}
+
+function IconBtn({ label, onClick, icon: I }: { label: string; onClick: () => void; icon: any }) {
+  return (
+    <button type="button" title={label} aria-label={label} onClick={onClick} className="flex size-8 flex-none items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100">
+      <I size={15} />
+    </button>
+  )
+}

@@ -179,6 +179,9 @@ export const DEFAULT_SETTINGS = {
   },
   /** visit report layouts per service (Settings → Report templates; lib/report-blocks.ts) */
   reportTemplates: [] as import('./report-blocks').ReportTemplate[],
+  /** printable visit checklists per service (Settings → Visit checklists; lib/checklist-forms.ts) — only forms that differ
+   *  from the built-ins, plus forms an admin added */
+  checklistForms: [] as import('./checklist-forms').CkForm[],
   /** E4 notification matrix: event → recipients → channels */
   notificationRules: {
     REQUEST_CREATED: { HC_ADMIN: ['inapp', 'push'] },

@@ -10,6 +10,7 @@ import {
   Camera,
   CalendarClock,
   ChevronRight,
+  Printer,
   ClipboardList,
   FlaskConical,
   Loader2,
@@ -364,6 +365,16 @@ export function OverflowMenu({ r, team, canFollowUp, coordinatorPhone, canMessag
           <Row href={`/m/visits/${id}/chat`} icon={MessageSquareText} label="Chat with coordinator" sub="Thread for this visit" />
           {canMessage && <Row href={`/m/visits/${id}/message`} icon={MessageSquarePlus} label="Send a message" sub="Staff request to HOD, bill request · waits for approval" />}
           <Row href={`/m/visits/${id}/rx`} icon={FlaskConical} label="Prescription & results" sub="e-Rx and lab results" />
+          <a href={`/print/checklist/${id}`} onClick={() => setOpen(false)} className="flex min-h-[52px] items-center gap-3 border-t border-slate-100 py-2">
+            <span className="flex size-9 flex-none items-center justify-center rounded-[10px] bg-primary-50 text-primary-700">
+              <Printer size={18} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-semibold">Print visit checklist</span>
+              <span className="block text-[12px] text-slate-500">Paper checklist for this service · save as PDF for offline</span>
+            </span>
+            <ChevronRight size={18} className="text-slate-400" />
+          </a>
           {team && active && <Row href={`/m/visits/${id}/change`} icon={CalendarClock} label="Request reschedule / cancel / hand over" sub="Goes to the coordinator for approval" />}
           {canFollowUp && <Row href={`/m/new-request?patientId=${r.patientId}&from=${id}`} icon={Repeat2} label="Request follow-up" sub="New request for this patient" />}
           <Row href={`/m/notes?requestId=${id}`} icon={NotebookPen} label="Add note" sub="Shared with the team or coordinator" />
