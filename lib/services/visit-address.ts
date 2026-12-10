@@ -26,7 +26,7 @@ export function visitAddressText(full?: string | null, area?: string | null) {
 
 /** The address on file vs H360's present address (cached 10 min). differs = H360 has an address ours doesn't contain. */
 export async function addressStatus(r: any) {
-  const p = r.patientId ? await Patient.findById(r.patientId).select('uhid address').lean<any>() : null
+  const p = r.patientId ? await Patient.findById(r.patientId).select('uhid address h360.addressSeen').lean<any>() : null
   const uhid: string | null = p?.uhid || r.patientSnapshot?.uhid || null
   const current = visitAddressText(p?.address?.full, p?.address?.area) || r.patientSnapshot?.address || ''
   let h360: { full: string; area?: string } | null = null
@@ -39,7 +39,9 @@ export async function addressStatus(r: any) {
     }
   }
   const ours = norm(`${current} ${p?.address?.house ?? ''} ${p?.address?.flat ?? ''}`)
-  const differs = !!h360 && !ours.includes(norm(h360.full)) && !norm(h360.full).includes(norm(current) || '\u0000')
+  // staff already saved our address after seeing this same H360 address → not asked again
+  const seen = !!h360 && !!p?.h360?.addressSeen && norm(p.h360.addressSeen) === norm(h360.full)
+  const differs = !!h360 && !seen && !ours.includes(norm(h360.full)) && !norm(h360.full).includes(norm(current) || '\u0000')
   const others = r.patientId ? await HomecareRequest.countDocuments({ patientId: r.patientId, _id: { $ne: r._id }, deletedAt: null, status: { $in: OPEN } }) : 0
   return { uhid, current, address: p?.address ?? null, h360, differs, otherOpen: others, offline }
 }
@@ -75,6 +77,12 @@ export async function changeVisitAddress(r: any, input: z.infer<typeof VisitAddr
     }
     // a new address without a pin drops the old pin (it would point at the old home)
     p.set('address', { full: a.full, house: blank(a.house), flat: blank(a.flat), area: blank(a.area), landmark: blank(a.landmark), lat: a.lat ?? null, lng: a.lng ?? null })
+    // H360's address as staff saw it (cached by addressStatus) — the "different address" note is answered
+    const uhid = p.uhid || r.patientSnapshot?.uhid
+    if (uhid) {
+      const h = await memo(`visit-addr:h360:${uhid}`, 10 * 60_000, async () => h360Address((await h360Profile(uhid))?.presentAddress)).catch(() => null)
+      if (h?.full) p.set('h360.addressSeen', h.full)
+    }
     await p.save()
   }
   const text = visitAddressText(a.full, a.area) // as at creation: the address + area (house / flat stay on the patient)

@@ -357,7 +357,9 @@ const PatientSchema = new Schema<any>(
     permanentAddress: String,
     family: { father: String, mother: String, spouse: String, guardianName: String },
     flags: { vip: Boolean, nameMasking: Boolean, handleWithCare: Boolean, fallRisk: Boolean },
-    h360: { patientNo: String, syncedAt: Date, ageText: String, remarks: String },
+    // addressSeen: H360's address when staff last saved ours (lib/services/visit-address.ts) — the "H360 has a different
+    // address" note stays away until H360's address changes again
+    h360: { patientNo: String, syncedAt: Date, ageText: String, remarks: String, addressSeen: String },
     allergies: [String],
     conditions: [String],
     consent: { whatsapp: { type: Boolean, default: true }, email: { type: Boolean, default: true }, at: Date, by: { type: ObjectId, ref: 'User' } },

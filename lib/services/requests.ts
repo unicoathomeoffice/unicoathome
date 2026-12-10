@@ -23,7 +23,7 @@ import { can, FIELD_ROLES, TRANSITIONS, VITALS, type Status, hasRole, hasAnyRole
 import { background, getTemplate, notifyRoles, notifySet, notifyUsers, picked, queueEmail, renderTemplate, waNumber, type NotifyOnly } from '../messaging'
 import { canQueue } from '../wa/status'
 import { getSettings, ruleAllows } from '../settings'
-import { date as fmtDate, dhakaDate, isoDay, time as fmtTime, minutesBetween, dayRange, clock } from '../format'
+import { addressLine, date as fmtDate, dhakaDate, isoDay, time as fmtTime, minutesBetween, dayRange, clock } from '../format'
 import type { SessionUser } from '../auth'
 import { closeOpenReturns, startOut, startReturn, stopTracking } from './tracking'
 import { shortLink } from '../links'
@@ -164,7 +164,8 @@ export async function templateVars(r: any, staffId?: unknown) {
       ])
     : ['', '', '']
   // the hospital UHID, when the patient has one (older requests: from the patient record)
-  const uhid = String(r.patientSnapshot?.uhid || (r.patientId ? (await Patient.findById(r.patientId).select('uhid').lean<any>())?.uhid ?? '' : '')).trim()
+  const pat = r.patientId ? await Patient.findById(r.patientId).select('uhid address').lean<any>() : null
+  const uhid = String(r.patientSnapshot?.uhid || pat?.uhid || '').trim()
   return {
     patientName: r.patientSnapshot?.name,
     uhid,
@@ -177,7 +178,7 @@ export async function templateVars(r: any, staffId?: unknown) {
     slot: clock(r.slot ?? r.preferred?.slot) || (r.scheduledAt ? fmtTime(r.scheduledAt) : ''),
     staffName: staff?.name ?? '',
     designation: desig?.title ?? '',
-    address: r.patientSnapshot?.address,
+    address: addressLine(r.patientSnapshot?.address, pat?.address),
     patientPhone: r.patientSnapshot?.phone,
     age: r.patientSnapshot?.ageYears,
     gender: r.patientSnapshot?.gender,

@@ -326,7 +326,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
       title: 'Group message',
       summary: 'Ready to edit and copy for the team group',
       tone: 'idle',
-      content: <GroupMessageCard requestId={id} canEditFormat={can(user, 'templates.manage')} />,
+      content: <GroupMessageCard requestId={id} canEditFormat={can(user, 'templates.manage')} version={r.version ?? 0} />,
     })
     // a ready WhatsApp to a person: staff request to the HOD, bill request, types from Settings → Message types
     if (can(user, 'messages.send'))

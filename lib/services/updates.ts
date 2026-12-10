@@ -7,7 +7,7 @@ import { getSettings } from '../settings'
 import { getTemplate, renderTemplate, stripRequestNo, waNumber } from '../messaging'
 import { renderText } from '../templates'
 import { canQueue } from '../wa/status'
-import { ageGender, clock, date as fmtDate, phone as fmtPhone, taka, time as fmtTime } from '../format'
+import { addressLine, ageGender, clock, date as fmtDate, phone as fmtPhone, taka, time as fmtTime } from '../format'
 import { bad } from '../api'
 import { withPeople } from './requests'
 
@@ -110,7 +110,7 @@ export async function buildGroupMessage(requestId: unknown) {
   await withPeople([r])
   const ps = r.patientSnapshot ?? {}
   // filled here (not templateVars): that one also makes short links, which this message does not use
-  const pt = r.patientId ? await Patient.findById(r.patientId).select('uhid phone altPhone guardian').lean<any>() : null
+  const pt = r.patientId ? await Patient.findById(r.patientId).select('uhid phone altPhone guardian address').lean<any>() : null
   const uhid = String(ps.uhid || pt?.uhid || '').trim()
   // the patient's mobile (+ the alternate number, if any) — the team calls before leaving
   const phones = [...new Set([ps.phone || pt?.phone, pt?.altPhone].filter(Boolean).map((p: string) => fmtPhone(p)))]
@@ -128,7 +128,7 @@ export async function buildGroupMessage(requestId: unknown) {
     serviceType: (r.services ?? []).map((x: any) => x.name).join(', '),
     date: r.scheduledAt ? fmtDate(r.scheduledAt) : r.preferred?.date ?? '',
     slot: clock(r.slot ?? r.preferred?.slot) || (r.scheduledAt ? fmtTime(r.scheduledAt) : ''),
-    address: ps.address,
+    address: addressLine(ps.address, pt?.address),
     priority: r.priority ? r.priority[0] + String(r.priority).slice(1).toLowerCase() : '',
   }
   // each member with designation and mobile, so the group can call them: "Name (Physiotherapist) · +880 1XXX-XXXXXX"

@@ -51,7 +51,7 @@ const withLine = (text: string, line: string, on: boolean) => {
   return text
 }
 
-function Editor({ requestId, canEditFormat, autoLoad }: { requestId: string; canEditFormat: boolean; autoLoad: boolean }) {
+function Editor({ requestId, canEditFormat, autoLoad, version }: { requestId: string; canEditFormat: boolean; autoLoad: boolean; version?: number }) {
   const { text, setText, orig, status, lines, loading, load } = useGroupText(requestId)
   const statusOn = !!status && text.split('\n').includes(status)
   const edited = text !== orig
@@ -62,6 +62,14 @@ function Editor({ requestId, canEditFormat, autoLoad }: { requestId: string; can
     if (autoLoad) load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+  // the request changed (address, team, time…): fresh text — unless the sender is editing it
+  const firstVersion = useRef(version)
+  useEffect(() => {
+    if (version === undefined || version === firstVersion.current) return
+    firstVersion.current = version
+    if (!edited) load()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [version])
   // the box grows with the text
   useEffect(() => {
     const el = ta.current
@@ -163,8 +171,8 @@ function Tick({ on, label, title, onChange }: { on: boolean; label: string; titl
 }
 
 /** Visit desk row content (loads when the row is opened). */
-export function GroupMessageCard({ requestId, canEditFormat }: { requestId: string; canEditFormat: boolean }) {
-  return <Editor requestId={requestId} canEditFormat={canEditFormat} autoLoad />
+export function GroupMessageCard({ requestId, canEditFormat, version }: { requestId: string; canEditFormat: boolean; version?: number }) {
+  return <Editor requestId={requestId} canEditFormat={canEditFormat} autoLoad version={version} />
 }
 
 /** Opens by itself right after a request is made (`?share=1`); closing it drops the flag from the URL. */

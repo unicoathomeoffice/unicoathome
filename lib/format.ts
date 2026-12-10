@@ -116,3 +116,32 @@ export function dayRange(ymd = isoDay()) {
 }
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
+
+type Addr = { full?: string | null; house?: string | null; flat?: string | null; area?: string | null } | null | undefined
+const addrKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+
+/**
+ * One address line for a visit: "House 543, Flat A3, Kazipara, Begum Rokeya Sharani, Mirpur" — each part once.
+ * `visitText` is the visit's own copy (patientSnapshot.address); the house / flat come from the patient record when it
+ * is still the same home (an old visit at an earlier address keeps its own text).
+ */
+export function addressLine(visitText?: string | null, a?: Addr) {
+  const v = String(visitText ?? '').trim()
+  const full = String(a?.full ?? '').trim()
+  const parts: string[] = []
+  const add = (s?: string | null) => {
+    for (const p of String(s ?? '').split(',').map((x) => x.trim()).filter(Boolean)) if (!parts.some((x) => addrKey(x) === addrKey(p))) parts.push(p)
+  }
+  add(v || full)
+  if (!v) add(a?.area)
+  const sameHome = !!a && (!v || !full || addrKey(v).includes(addrKey(full)) || addrKey(full).includes(addrKey(v)))
+  if (!sameHome) return parts.join(', ')
+  const text = ` ${addrKey(parts.join(' '))} `
+  const head: string[] = []
+  const house = String(a?.house ?? '').replace(/^\s*(house|holding)\s*(no\.?|#)?\s*/i, '').trim()
+  const flat = String(a?.flat ?? '').replace(/^\s*(flat|apt\.?|apartment)\s*(no\.?|#)?\s*/i, '').trim()
+  // already in the text ("House 29, …" or "543 East Kazipara")? then not again
+  if (house && !text.includes(` house ${addrKey(house)} `) && !parts.some((p) => addrKey(p) === addrKey(house) || addrKey(p).startsWith(`${addrKey(house)} `))) head.push(`House ${house}`)
+  if (flat && !text.includes(` flat ${addrKey(flat)} `) && !parts.some((p) => addrKey(p) === addrKey(flat))) head.push(`Flat ${flat}`)
+  return [...head, ...parts].join(', ')
+}

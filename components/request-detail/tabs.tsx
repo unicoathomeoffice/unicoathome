@@ -5,7 +5,7 @@ import { Bell, Car, CircleDot, ExternalLink, FileText, Navigation, Mail, Message
 import { ActionButton } from '@/components/client'
 import { Avatar, Empty, MapEmbed, StatusChip, Tag, mapsUrl, type Tone } from '@/components/ui'
 import { PAYMENT_METHOD_LABEL, ROLE_LABEL, TRANSPORT_MODE_LABEL, type Role } from '@/lib/constants'
-import { ago, cx, date, dateTime, dayNum, dur, minutesBetween, phone, taka, time, clock } from '@/lib/format'
+import { addressLine, ago, cx, date, dateTime, dayNum, dur, minutesBetween, phone, taka, time, clock } from '@/lib/format'
 import { directionsUrl } from '@/lib/maps'
 import { Field, MetricsTable, Panel, Stepper, SubTitle, VitalTiles } from './ui'
 import { bytes, GENDER, lifecycleSteps, timingMetrics, vitalRows, who, whoInitials, type People, type Sla, whoPhoto } from './lib'
@@ -93,7 +93,7 @@ export function OverviewTab({
                 : `${r.requester.name}${r.requester.relation ? ` (${r.requester.relation})` : ''}${r.requester.phone ? ` · ${phone(r.requester.phone)}` : ''}`}
             </Field>
             <Field k="Address">
-              {p.address?.full ? [p.address.full, p.address.area].filter((x, i, a) => x && (i === 0 || !String(a[0]).toLowerCase().includes(String(x).toLowerCase()))).join(', ') : r.patientSnapshot?.address || '—'}
+              {p.address?.full ? addressLine('', p.address) : r.patientSnapshot?.address || '—'}
               <AddressChange requestId={String(r._id)} canEdit={!!edit} />
             </Field>
             <Field k="Landmark">{p.address?.landmark || '—'}</Field>
