@@ -59,6 +59,19 @@ export async function learn(context: string, action: string, inMasked: string, o
   ).lean<any>()
 }
 
+/** a visit-tool answer staff approved and SENT / copied (edited ones count double): kept, masked, as a house-style
+ *  example for that tool — the best two go into the tool's instruction, so answers take the hospital's style */
+export async function learnExample(action: string, outMasked: string, edited: boolean) {
+  const t = outMasked.trim()
+  if (t.length < 40 || t.length > 1500 || looksPersonal(t)) return null
+  const inHash = hash('example', action, t)
+  return AiMemory.findOneAndUpdate(
+    { inHash },
+    { $set: { context: 'example', action, inMasked: '', outMasked: t, grams: [], lastAt: new Date(), retired: false }, $inc: { accepted: edited ? 2 : 1 } },
+    { upsert: true, new: true },
+  ).lean<any>()
+}
+
 /** a remembered answer was used / rejected */
 export async function memoryUsed(id: unknown) {
   await AiMemory.updateOne({ _id: id }, { $inc: { uses: 1 }, $set: { lastAt: new Date() } })

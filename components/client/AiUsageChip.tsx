@@ -12,7 +12,7 @@ type Usage = { today: Spend; month: Spend; mine: Spend; limits: { monthlyUsd: nu
 
 const tok = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n))
 const usd = (n: number) => (n === 0 ? '$0' : n < 0.01 ? `$${n.toFixed(4)}` : `$${n.toFixed(2)}`)
-const bdt = (n: number, r: number) => `৳${(n * r).toFixed(n * r < 10 ? 2 : 0)}`
+const bdt = (n: number, r: number) => `৳${(n * r).toFixed(n * r < 10 ? 2 : 0)}` // taka first, dollars beside
 
 export function AiUsageChip({ canManage = false, compact = false }: { canManage?: boolean; compact?: boolean }) {
   const [u, setU] = useState<Usage | null>(null)
@@ -48,7 +48,7 @@ export function AiUsageChip({ canManage = false, compact = false }: { canManage?
       <button type="button" onClick={() => setOpen((o) => !o)} className={cx('flex h-10 flex-col justify-center rounded-lg px-2.5 ring-1 transition hover:brightness-95', ring)} title="AI use today — click for details">
         <span className="flex items-center gap-1 text-[12px] font-bold leading-none">
           <Sparkles size={13} />
-          {compact ? usd(u.today.usd) : `${tok(u.today.tokIn + u.today.tokOut)} tok · ${usd(u.today.usd)}`}
+          {compact ? bdt(u.today.usd, u.bdtPerUsd) : `${bdt(u.today.usd, u.bdtPerUsd)} · ${tok(u.today.tokIn + u.today.tokOut)} tok`}
         </span>
         <span className="mt-1 h-[3px] w-full overflow-hidden rounded-full bg-black/10">
           <span className={cx('block h-full rounded-full', bar)} style={{ width: `${Math.max(2, pct)}%` }} />
@@ -71,7 +71,7 @@ export function AiUsageChip({ canManage = false, compact = false }: { canManage?
               <div className="flex items-baseline justify-between">
                 <b className="text-slate-700">{k}</b>
                 <span className="font-bold">
-                  {usd(s.usd)} <span className="font-normal text-slate-500">· {bdt(s.usd, u.bdtPerUsd)}</span>
+                  {bdt(s.usd, u.bdtPerUsd)} <span className="font-normal text-slate-500">· {usd(s.usd)}</span>
                 </span>
               </div>
               <div className="mt-0.5 flex justify-between text-[11.5px] text-slate-500">
@@ -88,8 +88,8 @@ export function AiUsageChip({ canManage = false, compact = false }: { canManage?
                 </div>
               )}
               <div className="mt-0.5 text-[11px] text-slate-400">
-                Limit {lim > 0 ? usd(lim) : 'none'}
-                {s.saved > 0 ? ` · saved ${usd(s.saved)} by learned answers` : ''}
+                Limit {lim > 0 ? `${bdt(lim, u.bdtPerUsd)} (${usd(lim)})` : 'none'}
+                {s.saved > 0 ? ` · saved ${bdt(s.saved, u.bdtPerUsd)} by learned answers` : ''}
               </div>
             </div>
           ))}

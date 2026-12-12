@@ -112,6 +112,13 @@ export const PATCH = route(
           off: z.array(z.string().max(40)).max(60),
           actionCaps: z.record(z.string().max(40), z.number().int().min(0).max(10000)),
           prompts: z.record(z.string().max(40), z.string().max(2000)),
+          style: z.enum(['professional', 'warm', 'concise', 'detailed']),
+          length: z.enum(['short', 'standard', 'detailed']),
+          greeting: z.enum(['respected', 'dear', 'salam']),
+          signature: z.string().trim().max(160),
+          houseRules: z.string().trim().max(1500),
+          patientLang: z.enum(['bn_en', 'bn', 'en']),
+          highQuality: z.boolean(),
         })
         .partial()
         .strict()

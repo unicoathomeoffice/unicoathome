@@ -2,7 +2,8 @@
 // the menu reads the labels; the server builds the call from the same prompts. Every action runs only on a click.
 
 /** what a text box is for — picks the suggested actions */
-export type AiContext = 'complaint' | 'notes' | 'remarks' | 'reason' | 'message' | 'template' | 'instructions' | 'report' | 'general'
+/** 'patient' = written FOR a patient / family (Bangla first, per Settings → AI → Writing style) */
+export type AiContext = 'complaint' | 'notes' | 'remarks' | 'reason' | 'message' | 'patient' | 'template' | 'instructions' | 'report' | 'general'
 
 export type AiActionId =
   | 'improve'
@@ -29,6 +30,8 @@ export type AiActionId =
   | 'followup'
   | 'visit_write'
   | 'reply'
+  | 'for_patient'
+  | 'team'
 
 export type AiAction = {
   id: AiActionId
@@ -48,7 +51,13 @@ export type AiAction = {
 }
 
 export const AI_RULES =
-  'You are the writing assistant of Unico Hospitals Home Care, Family Medicine Department, Dhaka. You help hospital staff write. Rules: keep every fact, name, number, date, time, dose and placeholder exactly as given (placeholders look like [PATIENT], [PHONE_1], [UHID], [ADDRESS], [STAFF_1] or {patientName}); never invent findings, diagnoses, doses, results or promises; if something is unclear keep it as it is; write plain, clear English unless told otherwise; output ONLY the final text — no explanation, no quotes, no headings, no markdown except *bold* where WhatsApp formatting is asked.'
+  'You are the senior writing assistant of Unico Hospitals Home Care (Family Medicine Department, Dhaka, Bangladesh). You write like an experienced, courteous hospital coordinator: professional, warm, precise and easy to read. ' +
+  'Rules: (1) Keep every fact, name, number, date, time, dose and placeholder exactly as given (placeholders look like [PATIENT], [PHONE_1], [UHID], [ADDRESS], [STAFF_1]); copy them unchanged. ' +
+  '(2) Never invent findings, diagnoses, doses, results, times or promises; leave out what the facts do not say. ' +
+  '(3) Write names in normal capitalisation (Mrs. Lolua Begum), never in all capitals. ' +
+  '(4) Use the real hotline number and hospital name given in the facts — never write a placeholder such as {hospitalPhone}. ' +
+  '(5) Output ONLY the final text: no preamble like "Here is", no explanation, no quotes, no markdown headings; for WhatsApp use *bold* labels and short lines. ' +
+  '(6) English for staff and records unless the task says otherwise.'
 
 const a = (id: AiActionId, label: string, sub: string, group: AiAction['group'], prompt: string, cap: AiAction['cap'], memo: boolean, ctx: AiContext[], heavy = false): AiAction => ({ id, label, sub, group, prompt, cap, memo, for: ctx, ...(heavy ? { heavy } : {}) })
 const ALL: AiContext[] = ['complaint', 'notes', 'remarks', 'reason', 'message', 'template', 'instructions', 'report', 'general']
@@ -73,26 +82,93 @@ export const AI_ACTIONS: AiAction[] = [
   a('check', 'Check before sending', 'Spelling, tone, missing facts — then a fixed version', 'fix', 'Check this message before it is sent. First line: "Issues:" then a short list of problems (spelling, unclear or rude wording, a missing patient name, date or time, a date or time that looks wrong) or "Issues: none". Then a line with only "---". Then the corrected message.', { x: 1.6, min: 200, max: 800 }, false, ['message', 'template']),
   a('template', 'Write a template', 'From a one-line description, keeps {placeholders}', 'tools', 'Write a short message template for hospital home care from the description given. Use only these placeholders where useful, written exactly with braces: {patientName} {date} {slot} {serviceType} {staffName} {address} {patientPhone} {hospitalPhone} {tests} {tubes}. Keep it short and polite.', { x: 3, min: 200, max: 400 }, false, ['template']),
   a('custom', 'Custom instruction…', 'Tell it what to do', 'tools', 'Follow the instruction given for this text.', { x: 1.6, min: 150, max: 800 }, true, ALL),
-  a('summary', 'Summarise this visit', '5 lines: who, what, when, team, status', 'tools', 'Summarise this home care visit in at most 5 short lines for a coordinator: patient (by placeholder), service, time, team, status and anything that needs attention. Use only the facts given.', { x: 1, min: 150, max: 250 }, false, ['general'], true),
-  a('handover', 'Handover note', 'For the next shift / coordinator', 'tools', 'Write a short handover note for the next shift from these visit facts: what was done, what is pending, red flags, next steps. Only the facts given.', { x: 1, min: 150, max: 250 }, false, ['general'], true),
-  a('followup', 'Follow-up message', 'Draft to the patient after the visit', 'tools', 'Draft a short, polite follow-up WhatsApp message to the patient\'s family after this home visit: thank them, remind any advice or next visit given in the facts, and give the hotline placeholder {hospitalPhone}. Only the facts given.', { x: 1, min: 120, max: 250 }, false, ['message'], true),
-  a('visit_write', 'Write from the visit data', 'Drafts this part from vitals, checklist and notes', 'tools', 'Write this part of the visit report from the visit facts given (vitals, checklist, notes, medicines). Clinical, concise, only the facts given.', { x: 1, min: 150, max: 400 }, false, ['report'], true),
-  a('reply', 'Suggest a reply', 'From the last messages of the chat', 'tools', 'Suggest one short, polite reply from the hospital to the last message in this WhatsApp chat. Do not promise anything not in the chat. Output only the reply.', { x: 1, min: 80, max: 200 }, false, ['message'], true),
+  a(
+    'summary',
+    'Summarise this visit',
+    'Clear labelled summary for the coordinator',
+    'tools',
+    'Write a clear visit summary for the coordinator. First line: *Visit summary* — the service and the date. Then one line each, only where the facts have something: *Patient:* name, age/sex · *When:* date and time · *Team:* names with designation · *Status:* where the visit stands / the outcome · *Clinical:* complaint, vitals with units, key findings · *Done:* what was completed · *Pending / next:* what is still open and the next step · *Attention:* red flags, abnormal vitals, cancellations, dues. Short, factual, no repetition, at most 9 lines.',
+    { x: 1, min: 220, max: 380 },
+    false,
+    ['general'],
+    true,
+  ),
+  a(
+    'handover',
+    'Handover note',
+    'SBAR handover for the next shift',
+    'tools',
+    'Write a clinical handover note in SBAR form for the next shift or coordinator: *S — Situation:* who, what service, current status. *B — Background:* relevant history, complaint, allergies. *A — Assessment:* vitals with units, findings, what was done, concerns. *R — Recommendation:* pending tasks, follow-up, what to watch. Concise, professional, only the facts given.',
+    { x: 1, min: 220, max: 400 },
+    false,
+    ['general'],
+    true,
+  ),
+  a(
+    'followup',
+    'Follow-up message',
+    'Warm, professional message to the family after the visit',
+    'tools',
+    'Write a warm, professional WhatsApp follow-up to the patient and family after this home visit. Greet them as instructed. Thank them for choosing Unico Home Care and trusting our team, name the service and the date in words, and add one to three short points of advice or next steps — only those present in the facts. Mention the next visit if the facts give one. Close with the hotline number from the facts and the signature. Under 120 words per language, short paragraphs, no clinical jargon.',
+    { x: 1, min: 260, max: 420 },
+    false,
+    ['patient', 'message'],
+    true,
+  ),
+  a(
+    'team',
+    'Message to the team',
+    'WhatsApp brief for the care team',
+    'tools',
+    'Write a WhatsApp brief for the care team going on this home visit. First line: *Home visit* — service, date and time. Then one line each where the facts have it: *Patient:* name, age/sex · *Address:* full address line, landmark and map link · *Contact:* patient phone · *Service & tests:* · *Tubes to bring:* (one per line, as given) · *Notes:* complaint, allergies, instructions · *Transport:* car / pick-up time · *Team:* names. Short lines, no greeting paragraph, end with "Please confirm when you leave and when you reach."',
+    { x: 1, min: 220, max: 420 },
+    false,
+    ['general'],
+    true,
+  ),
+  a('visit_write', 'Write from the visit data', 'Drafts this part from vitals, checklist and notes', 'tools', 'Write this part of the visit report from the visit facts given (vitals with units, checklist, notes, medicines). Clinical, concise, well structured, only the facts given.', { x: 1, min: 150, max: 400 }, false, ['report'], true),
+  a(
+    'reply',
+    'Suggest a reply',
+    'From the last messages of the chat',
+    'tools',
+    'Write the hospital\'s next WhatsApp message in this chat. If the other person wrote last, answer them politely and helpfully. If the hospital wrote last, write a short, courteous follow-up that fits the conversation. Do not promise anything not in the chat; if something needs checking, say the team will confirm. Output only the message.',
+    { x: 1, min: 120, max: 300 },
+    false,
+    ['message', 'patient'],
+    true,
+  ),
+  a(
+    'for_patient',
+    'Write for the patient',
+    'Polite message for the patient / family (Bangla first)',
+    'tone',
+    'Rewrite this as a polite, caring message from the hospital to the patient or family. Keep every fact, time and instruction; simple words, no jargon.',
+    { x: 2, min: 200, max: 700 },
+    true,
+    ['patient'],
+  ),
 ]
+
+/** tools / actions whose answer goes to a patient or family — the patient language rule applies */
+export const PATIENT_FACING: AiActionId[] = ['followup', 'for_patient', 'en_to_bn']
 
 export const aiAction = (id: string) => AI_ACTIONS.find((x) => x.id === id)
 
 /** actions shown in a box's menu: its suggested ones first, then the rest (visit tools only where they belong) */
 export function actionsFor(context: AiContext, off: string[] = []): AiAction[] {
-  const box = AI_ACTIONS.filter((x) => !['summary', 'handover', 'followup', 'reply'].includes(x.id) && (x.id !== 'visit_write' || context === 'report') && (x.id !== 'template' || context === 'template') && !off.includes(x.id))
+  const box = AI_ACTIONS.filter((x) => !['summary', 'handover', 'followup', 'reply', 'team'].includes(x.id) && (x.id !== 'visit_write' || context === 'report') && (x.id !== 'template' || context === 'template') && !off.includes(x.id))
   return [...box.filter((x) => x.for.includes(context)), ...box.filter((x) => !x.for.includes(context))]
 }
 
+/** answer length setting → cap multiplier; Bangla script takes about twice the tokens */
+export const LENGTH_X = { short: 0.7, standard: 1, detailed: 1.45 } as const
+
 /** answer cap in tokens for an input of `chars` characters (about 4 characters per token) */
-export function capTokens(act: AiAction, chars: number, economy = false) {
+export function capTokens(act: AiAction, chars: number, economy = false, opts: { length?: keyof typeof LENGTH_X; bangla?: number } = {}) {
   const t = Math.ceil(chars / 4)
-  const v = Math.max(act.cap.min, Math.min(act.cap.max, Math.ceil(t * act.cap.x)))
-  return economy ? Math.max(60, Math.floor(v * 0.67)) : v
+  const v = Math.max(act.cap.min, Math.min(act.cap.max, Math.ceil(t * act.cap.x))) * LENGTH_X[opts.length ?? 'standard'] * (opts.bangla ?? 1)
+  return Math.round(economy ? Math.max(60, v * 0.67) : v)
 }
 
 /** a rough cost estimate before a big call (US$) */

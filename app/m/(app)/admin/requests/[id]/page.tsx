@@ -8,6 +8,7 @@ import { PostButton, CancelRequestButton, RescheduleButton } from '@/components/
 import { PatientSummaryCard, Line } from '@/components/coord/blocks'
 import { requireDesk, loadCoordRequest, dhakaParts } from '@/components/coord/data'
 import { Note } from '@/lib/models'
+import { AiVisitTools } from '@/components/request-detail/AiVisitTools'
 import { can, ROLE_LABEL, TRANSPORT_MODE_LABEL, PAYMENT_METHOD_LABEL } from '@/lib/constants'
 import { relDay, time, dur, taka, dateTime, cx, clock } from '@/lib/format'
 
@@ -114,6 +115,12 @@ export default async function CoordRequest({ params }: { params: Promise<{ id: s
             </div>
           )
         }
+      />
+      {/* AI for this visit (summary, handover, follow-up, team message) — only for roles with AI; runs only when pressed */}
+      <AiVisitTools
+        requestId={String(r._id)}
+        team={[r.primaryStaff, ...(r.secondaryStaff ?? []), r.driver].filter(Boolean).map((p: any) => ({ id: p.id, name: p.name, designation: p.designation ?? (p.role === 'DRIVER' ? 'Driver' : undefined), role: p.role, hasWhatsApp: !!(p.whatsapp || p.phone) }))}
+        patient={s === 'CANCELLED' ? undefined : { name: r.patientSnapshot?.name ?? '', consent: patient?.consent?.whatsapp !== false, hasWhatsApp: !!(patient?.whatsapp || patient?.phone || r.patientSnapshot?.phone) }}
       />
 
       <MCard>

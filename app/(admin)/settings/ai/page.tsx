@@ -24,6 +24,8 @@ export default async function AiSettingsPage() {
   const s = await getSettings()
   const [r, keySet, keyInfo] = await Promise.all([aiReport(30), aiKeySet(), aiKeyInfo()])
   const rate = s.ai.bdtPerUsd
+  // taka first, dollars beside
+  const tk = (n: number) => `৳${(n * rate).toFixed(n * rate < 10 ? 2 : 0)}`
   const dailyUsd = s.ai.dailyUsd > 0 ? s.ai.dailyUsd : s.ai.monthlyUsd / 15
   const monthPct = s.ai.monthlyUsd > 0 ? Math.min(100, (r.month.usd / s.ai.monthlyUsd) * 100) : 0
   const freeShare = r.month.calls ? Math.round(((r.month.calls - r.month.aiCalls) / r.month.calls) * 100) : 0
@@ -39,7 +41,7 @@ export default async function AiSettingsPage() {
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,420px)]">
         <div className="flex min-w-0 flex-col gap-5">
           <Card>
-            <CardHeader title="Spend" sub={`US$ · ৳ at ${rate} per US$`} right={<Tag tone={status[1]}>{status[0]}</Tag>} />
+            <CardHeader title="Spend" sub={`In taka (৳ ${rate} = US$ 1) · US$ beside`} right={<Tag tone={status[1]}>{status[0]}</Tag>} />
             <div className="grid gap-3 sm:grid-cols-3">
               {(
                 [
@@ -50,16 +52,16 @@ export default async function AiSettingsPage() {
               ).map(([k, x, lim]) => (
                 <div key={k} className="rounded-xl bg-slate-50 p-3">
                   <div className="text-[12px] font-semibold uppercase text-slate-500">{k}</div>
-                  <div className="mt-1 text-[22px] font-bold">{usd(x.usd)}</div>
+                  <div className="mt-1 text-[22px] font-bold">{tk(x.usd)}</div>
                   <div className="text-[12px] text-slate-500">
-                    ৳{(x.usd * rate).toFixed(2)} · {x.calls} presses · {tok(x.tokIn + x.tokOut)} tokens
+                    {usd(x.usd)} · {x.calls} presses · {tok(x.tokIn + x.tokOut)} tokens
                   </div>
                   {lim > 0 && (
                     <>
                       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-200">
                         <div className={cx('h-full rounded-full', x.usd >= lim ? 'bg-[#DC2626]' : x.usd >= lim * 0.8 ? 'bg-[#F59E0B]' : 'bg-[#7C3AED]')} style={{ width: `${Math.min(100, (x.usd / lim) * 100)}%` }} />
                       </div>
-                      <div className="mt-1 text-[11.5px] text-slate-500">of {usd(lim)} limit</div>
+                      <div className="mt-1 text-[11.5px] text-slate-500">of {tk(lim)} limit ({usd(lim)})</div>
                     </>
                   )}
                 </div>
@@ -70,7 +72,7 @@ export default async function AiSettingsPage() {
                 Free from learning this month: <b>{freeShare}%</b> of presses
               </div>
               <div>
-                Saved by learned answers: <b>{usd(r.month.saved)}</b>
+                Saved by learned answers: <b>{tk(r.month.saved)}</b>
               </div>
               <div>
                 Errors: <b>{r.errors}</b> · average answer <b>{(r.avgMs / 1000).toFixed(1)} s</b>
@@ -105,7 +107,7 @@ export default async function AiSettingsPage() {
                         <td className={cx('py-1.5 text-right', rate2 != null && rate2 < 60 && 'font-bold text-[#B45309]')} title={rate2 != null && rate2 < 60 ? 'Needs tuning — edit its instruction below' : undefined}>
                           {rate2 == null ? '—' : `${rate2}%`}
                         </td>
-                        <td className="py-1.5 text-right">{usd(a.usd)}</td>
+                        <td className="py-1.5 text-right">{tk(a.usd)}</td>
                       </tr>
                     )
                   })}
@@ -127,7 +129,7 @@ export default async function AiSettingsPage() {
                     <tr key={u._id ?? 'x'}>
                       <td className="py-1.5">{u._id ?? '—'}</td>
                       <td className="py-1.5 text-right">{u.calls} presses</td>
-                      <td className="py-1.5 text-right font-semibold">{usd(u.usd)}</td>
+                      <td className="py-1.5 text-right font-semibold">{tk(u.usd)}</td>
                       <td className="py-1.5 text-right text-slate-500">{when(u.last)}</td>
                     </tr>
                   ))}
@@ -146,7 +148,7 @@ export default async function AiSettingsPage() {
                       {c.userName} · {label(c.action)} · {c.context}
                     </span>
                     <span className="text-slate-500">{tok(c.promptTokens + c.completionTokens)}</span>
-                    <b>{usd(c.costUsd)}</b>
+                    <b>{tk(c.costUsd)}</b>
                   </div>
                 ))}
                 {!r.dear.length && <span className="text-slate-500">—</span>}
@@ -166,7 +168,7 @@ export default async function AiSettingsPage() {
                   {c.source !== 'ai' && <Tag tone="green">{c.source === 'memory' ? 'memory' : 'learned'}</Tag>}
                   {!c.ok && <Tag tone="red">{c.error?.slice(0, 30) ?? 'error'}</Tag>}
                   {c.outcome && <span className="text-[11px] text-slate-500">{c.outcome}</span>}
-                  <b className="w-[64px] text-right">{usd(c.costUsd)}</b>
+                  <b className="w-[64px] text-right">{tk(c.costUsd)}</b>
                 </div>
               ))}
               {!r.recent.length && <div className="py-3 text-center text-slate-500">Nothing yet</div>}

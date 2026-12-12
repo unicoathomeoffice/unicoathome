@@ -571,7 +571,13 @@ export default async function RequestDetailPage({ params, searchParams }: { para
           />
         )}
         <Tabs items={tabItems} active={tab} />
-        {tab === 'overview' && <AiVisitTools requestId={id} />}
+        {tab === 'overview' && (
+          <AiVisitTools
+            requestId={id}
+            team={[r.primaryStaff, ...(r.secondaryStaff ?? []), r.driver].filter(Boolean).map((p: any) => ({ id: p.id, name: p.name, designation: p.designation ?? (p.role === 'DRIVER' ? 'Driver' : undefined), role: p.role, hasWhatsApp: !!(p.whatsapp || p.phone) }))}
+            patient={status === 'CANCELLED' ? undefined : { name: r.patientSnapshot?.name ?? '', consent: patient?.consent?.whatsapp !== false, hasWhatsApp: !!(patient?.whatsapp || patient?.phone || r.patientSnapshot?.phone) }}
+          />
+        )}
         {tab === 'overview' && (
           <OverviewTab
             r={R}

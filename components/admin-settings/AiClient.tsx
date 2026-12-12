@@ -26,6 +26,30 @@ type AiSettings = {
   off: string[]
   actionCaps: Record<string, number>
   prompts: Record<string, string>
+  style: 'professional' | 'warm' | 'concise' | 'detailed'
+  length: 'short' | 'standard' | 'detailed'
+  greeting: 'respected' | 'dear' | 'salam'
+  signature: string
+  houseRules: string
+  patientLang: 'bn_en' | 'bn' | 'en'
+  highQuality: boolean
+}
+
+/** a small segmented choice */
+function Choice({ label, value, onChange, options, hint }: { label: string; value: string; onChange: (v: string) => void; options: [string, string][]; hint?: string }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="hc-label !mb-0">{label}</span>
+      <div className="flex flex-wrap gap-1 rounded-[10px] bg-slate-100 p-1">
+        {options.map(([k, l]) => (
+          <button key={k} type="button" onClick={() => onChange(k)} className={cx('h-8 flex-1 whitespace-nowrap rounded-lg px-2.5 text-[12.5px] font-semibold', value === k ? 'bg-white text-[#6D28D9] shadow-sm' : 'text-slate-500 hover:text-slate-700')}>
+            {l}
+          </button>
+        ))}
+      </div>
+      {hint && <span className="text-[11px] leading-[15px] text-slate-500">{hint}</span>}
+    </div>
+  )
 }
 
 /** a switch with its text beside it (the Toggle's own label is for screen readers only) */
@@ -164,14 +188,30 @@ export function AiSettingsForm({ initial, actions }: { initial: AiSettings; acti
       <div className="flex flex-col gap-3">
         <Switch on={v.enabled} onChange={(x) => set({ enabled: x })} label="AI writing help is on" sub="Off = no AI buttons anywhere" />
         <div className="grid grid-cols-2 gap-3">
-          <Num label="Monthly budget" value={v.monthlyUsd} step={0.5} suffix="US$" onChange={(n) => set({ monthlyUsd: n })} hint={`≈ ৳${Math.round(v.monthlyUsd * v.bdtPerUsd)}`} />
+          <Num label="Monthly budget" value={v.monthlyUsd} step={0.5} suffix="US$" onChange={(n) => set({ monthlyUsd: n })} hint={`= ৳${Math.round(v.monthlyUsd * v.bdtPerUsd)} a month`} />
           <Num label="Daily budget" value={v.dailyUsd} step={0.1} suffix="US$" onChange={(n) => set({ dailyUsd: n })} hint={v.dailyUsd > 0 ? undefined : `auto: $${(v.monthlyUsd / 15).toFixed(2)} (monthly ÷ 15)`} />
           <Num label="Presses per person per day" value={v.perUserDaily} onChange={(n) => set({ perUserDaily: Math.round(n) })} hint="0 = no cap" />
           <Num label="Economy mode from" value={v.economyAtPct} suffix="% of month" onChange={(n) => set({ economyAtPct: Math.round(n) })} hint="shorter answers; visit tools for admins only" />
         </div>
         <Switch on={v.economy} onChange={(x) => set({ economy: x })} label="Economy mode now" sub="Shorter answers; visit summary, handover, follow-up and reply suggestions for admins only" />
         <Switch on={v.maskPatientData} onChange={(x) => set({ maskPatientData: x })} label="Hide patient data from DeepSeek" sub="Names, phone numbers, UHID, request number and address are replaced before sending and put back after" />
-        <div className="mt-1 text-[12px] font-bold uppercase tracking-wide text-slate-500">Learning (makes it cheaper)</div>
+        <div className="mt-1 text-[12px] font-bold uppercase tracking-wide text-slate-500">Writing style (every answer)</div>
+        <Choice label="Style" value={v.style} onChange={(x) => set({ style: x as AiSettings['style'] })} options={[['professional', 'Professional'], ['warm', 'Warm'], ['concise', 'Concise'], ['detailed', 'Detailed']]} />
+        <Choice label="Answer length" value={v.length} onChange={(x) => set({ length: x as AiSettings['length'] })} options={[['short', 'Short'], ['standard', 'Standard'], ['detailed', 'Detailed']]} />
+        <Choice label="Messages to patients — language" value={v.patientLang} onChange={(x) => set({ patientLang: x as AiSettings['patientLang'] })} options={[['bn_en', 'বাংলা first + English'], ['bn', 'বাংলা only'], ['en', 'English only']]} hint="Follow-up, 'Write for the patient' and patient chats. Staff notes and team messages stay English." />
+        <Choice label="Greeting for patients" value={v.greeting} onChange={(x) => set({ greeting: x as AiSettings['greeting'] })} options={[['respected', 'Respected Sir/Madam'], ['dear', 'Dear + name'], ['salam', 'Assalamu Alaikum']]} />
+        <label className="flex flex-col gap-1">
+          <span className="hc-label !mb-0">Signature on patient messages</span>
+          <input className="hc-input h-9" value={v.signature} onChange={(e) => set({ signature: e.target.value })} placeholder="Unico Hospitals · Home Care, Family Medicine Department" />
+          <span className="text-[11px] text-slate-500">The hotline number is added from Settings → General.</span>
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="hc-label !mb-0">House rules (the AI follows these in every answer)</span>
+          <textarea className="hc-input min-h-[72px] text-[12.5px]" value={v.houseRules} onChange={(e) => set({ houseRules: e.target.value })} placeholder={'e.g. Never promise an exact time. Always mention the hotline. Call doctors "Dr." with their name.'} />
+        </label>
+        <Switch on={v.highQuality} onChange={(x) => set({ highQuality: x })} label="Higher quality for visit tools" sub="Summary, handover, follow-up and team message use DeepSeek's reasoning model — better answers, about 3–5× the cost (still a few paisa)" />
+
+        <div className="mt-1 text-[12px] font-bold uppercase tracking-wide text-slate-500">Learning (makes it cheaper and better)</div>
         <Switch on={v.memory} onChange={(x) => set({ memory: x })} label="Remember accepted answers" sub="The same request next time is answered free" />
         <Switch on={v.dictionary} onChange={(x) => set({ dictionary: x })} label="Learn spelling and Banglish words" sub="'Fix spelling only' works without AI when it knows every word" />
         <Switch on={v.suggestions} onChange={(x) => set({ suggestions: x })} label="'Common here' suggestions" sub="The most accepted wordings for each box, one click, free" />

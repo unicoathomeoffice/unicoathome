@@ -7,11 +7,11 @@ import { audit } from '../audit'
 import { ApiError, bad, forbidden } from '../api'
 import { memo } from '../memo'
 import { date as fmtDate, time as fmtTime } from '../format'
-import { AI_RULES, aiAction, capTokens, type AiActionId } from './actions'
+import { AI_RULES, aiAction, capTokens, PATIENT_FACING, type AiActionId } from './actions'
 import { chat, type ChatMessage } from './deepseek'
 import { mask, unmask, type Known } from './privacy'
 import { checkLimits, costOf, recordCall, AiLimit } from './usage'
-import { commonFor, dictionaryFix, learn, learnWords, memoryRejected, memoryUsed, recall } from './memory'
+import { commonFor, dictionaryFix, learn, learnExample, learnWords, memoryRejected, memoryUsed, recall } from './memory'
 import type { SessionUser } from '../auth'
 
 type Meta = Parameters<typeof audit>[5]
@@ -32,26 +32,38 @@ export const AiWriteInput = z.object({
   fresh: z.boolean().optional(),
 })
 
-const VISIT_TOOLS: AiActionId[] = ['summary', 'handover', 'followup', 'visit_write']
+const VISIT_TOOLS: AiActionId[] = ['summary', 'handover', 'followup', 'visit_write', 'team']
 
-/** the names / numbers of a request or patient, to mask */
-async function knownFor(requestId?: string, patientId?: string): Promise<{ known: Known; r: any | null }> {
+/** "MIR SHAFIQUR RAHMAN" / "mrs. lolua begum" → "Mir Shafiqur Rahman" / "Mrs. Lolua Begum" (mixed-case names kept) */
+export function titleCase(name?: string | null) {
+  const n = String(name ?? '').trim()
+  if (!n || (n !== n.toUpperCase() && n !== n.toLowerCase())) return n
+  return n
+    .toLowerCase()
+    .split(/(\s+|-|\.)/)
+    .map((w) => (/^(md|mst|mohd)$/.test(w) ? w[0].toUpperCase() + w.slice(1) : w ? w[0].toUpperCase() + w.slice(1) : w))
+    .join('')
+}
+
+/** the names / numbers of a request or patient, to mask (names in proper case, so answers come back that way) */
+export async function knownFor(requestId?: string, patientId?: string): Promise<{ known: Known; r: any | null; p: any | null }> {
   let r: any = null
   if (requestId) r = await HomecareRequest.findById(requestId).lean<any>()
   const pid = r?.patientId ?? patientId
-  const p = pid ? await Patient.findById(pid).select('name uhid guardian address phone').lean<any>() : null
+  const p = pid ? await Patient.findById(pid).select('name uhid guardian address phone whatsapp allergies').lean<any>() : null
   let staff: string[] = []
   if (r) {
     const { withPeople } = await import('../services/requests')
     await withPeople([r])
-    staff = [r.primaryStaff, ...(r.secondaryStaff ?? []), r.driver].filter(Boolean).map((x: any) => x.name)
+    staff = [r.primaryStaff, ...(r.secondaryStaff ?? []), r.driver].filter(Boolean).map((x: any) => titleCase(x.name))
   }
   return {
     r,
+    p,
     known: {
-      patient: r?.patientSnapshot?.name ?? p?.name,
-      guardian: p?.guardian?.name,
-      requester: r?.requester?.type === 'RELATIVE' ? r.requester.name : undefined,
+      patient: titleCase(r?.patientSnapshot?.name ?? p?.name),
+      guardian: titleCase(p?.guardian?.name),
+      requester: r?.requester?.type === 'RELATIVE' ? titleCase(r.requester.name) : undefined,
       staff,
       uhid: p?.uhid ?? r?.patientSnapshot?.uhid,
       requestNo: r?.requestNo,
@@ -60,37 +72,100 @@ async function knownFor(requestId?: string, patientId?: string): Promise<{ known
   }
 }
 
-/** a compact key: value digest of a visit for the visit tools (no raw records, capped) */
-async function visitDigest(r: any): Promise<string> {
+/** a labelled digest of a visit for the visit tools — every fact a good message needs, no raw records */
+export async function visitDigest(r: any, p: any | null, forPatient = false): Promise<string> {
+  const g = (await getSettings()).general
+  const ai = (await getSettings()).ai
   const v = r.visit ?? {}
   const vit = v.vitals ?? {}
+  const ps = r.patientSnapshot ?? {}
+  const { addressLine } = await import('../format')
+  const team = [r.primaryStaff, ...(r.secondaryStaff ?? [])].filter(Boolean).map((x: any) => `${titleCase(x.name)}${x.designation ? ` (${x.designation})` : ''}`)
+  const tubes = await (await import('../services/tubes')).tubesForRequest(r).catch(() => null)
+  const tubeLines = tubes?.needs.length ? (await import('../tubes')).tubeLines(tubes.needs, tubes.unknown) : []
+  const a = p?.address ?? {}
+  const tr = r.transport ?? {}
+  const done = (v.checklist ?? []).filter((c: any) => c.done).map((c: any) => c.label)
+  const open = (v.checklist ?? []).filter((c: any) => !c.done).map((c: any) => c.label)
   const lines = [
-    `Patient: ${r.patientSnapshot?.name ?? ''}, ${r.patientSnapshot?.ageYears ?? '?'} y ${r.patientSnapshot?.gender ?? ''}`,
-    `Service: ${(r.services ?? []).map((s: any) => s.name).join(', ')}`,
+    `Patient: ${titleCase(ps.name)}, ${ps.ageYears ?? '?'} years, ${ps.gender === 'F' ? 'female' : ps.gender === 'M' ? 'male' : ps.gender ?? ''}`,
+    `Service: ${(r.services ?? []).map((x: any) => x.name).join(', ')}`,
+    r.scheduledAt && `Date and time: ${fmtDate(r.scheduledAt)} at ${fmtTime(r.scheduledAt)}`,
     `Status: ${STATUS_LABEL[r.status as keyof typeof STATUS_LABEL] ?? r.status}`,
-    r.scheduledAt && `Time: ${fmtDate(r.scheduledAt)} ${fmtTime(r.scheduledAt)}`,
-    `Team: ${[r.primaryStaff, ...(r.secondaryStaff ?? [])].filter(Boolean).map((x: any) => x.name).join(', ') || 'not assigned'}`,
+    `Team: ${team.join(', ') || 'not assigned yet'}`,
+    `Address: ${addressLine(ps.address, a) || ps.area || ''}${a.landmark ? `, near ${a.landmark}` : ''}`,
+    a.lat != null && a.lng != null && `Map: https://www.google.com/maps?q=${a.lat},${a.lng}`,
+    ps.phone && `Patient phone: ${ps.phone}`,
+    (r.tests ?? []).length + (r.testItems ?? []).length > 0 && `Tests: ${[...new Set([...(r.testItems ?? []).map((t: any) => t.name), ...(r.tests ?? [])])].join(', ')}`,
+    tubeLines.length && `Tubes to bring:\n${tubeLines.join('\n')}`,
+    tr.mode === 'UNICO_CAR' || tr.needed ? `Transport: Unico car${tr.pickupAt ? `, pick-up ${fmtTime(tr.pickupAt)}` : ''}${r.vehicle?.name ? `, ${r.vehicle.name}` : ''}${r.driver?.name ? `, driver ${titleCase(r.driver.name)}` : ''}` : 'Transport: own',
     r.clinical?.complaint && `Complaint: ${r.clinical.complaint}`,
-    r.assignment?.instructions && `Instructions: ${r.assignment.instructions}`,
-    (r.clinical?.allergies ?? []).length && `Allergies: ${r.clinical.allergies.join(', ')}`,
-    vit.recordedAt && `Vitals: ${[vit.bpSys && `BP ${vit.bpSys}/${vit.bpDia}`, vit.pulse && `pulse ${vit.pulse}`, vit.tempC && `temp ${vit.tempC}°C`, vit.spo2 && `SpO2 ${vit.spo2}%`, vit.rbs && `RBS ${vit.rbs}`, vit.painScore != null && `pain ${vit.painScore}/10`].filter(Boolean).join(', ')}`,
-    (v.checklist ?? []).length && `Checklist done: ${(v.checklist ?? []).filter((c: any) => c.done).map((c: any) => c.label).join(', ') || 'none'}; open: ${(v.checklist ?? []).filter((c: any) => !c.done).map((c: any) => c.label).join(', ') || 'none'}`,
+    ((r.clinical?.allergies?.length ? r.clinical.allergies : p?.allergies) ?? []).length ? `Allergies: ${(r.clinical?.allergies?.length ? r.clinical.allergies : p.allergies).join(', ')}` : 'Allergies: none known',
+    r.assignment?.instructions && `Instructions to the team: ${r.assignment.instructions}`,
+    vit.recordedAt && `Vitals: ${[vit.bpSys && `BP ${vit.bpSys}/${vit.bpDia} mmHg`, vit.pulse && `pulse ${vit.pulse}/min`, vit.tempC && `temperature ${vit.tempC} °C`, vit.spo2 && `SpO2 ${vit.spo2}%`, vit.respRate && `respiration ${vit.respRate}/min`, vit.rbs && `blood sugar ${vit.rbs} mmol/L`, vit.painScore != null && `pain ${vit.painScore}/10`].filter(Boolean).join(', ')}`,
+    done.length && `Done during the visit: ${done.join(', ')}`,
+    open.length && `Not done yet: ${open.join(', ')}`,
     (v.medications ?? []).length && `Medicines given: ${(v.medications ?? []).map((m: any) => [m.drug, m.dose, m.route].filter(Boolean).join(' ')).join('; ')}`,
-    v.notes?.clinical && `Clinical notes: ${String(v.notes.clinical).slice(0, 500)}`,
-    v.notes?.nursing && `Nursing notes: ${String(v.notes.nursing).slice(0, 500)}`,
-    v.remarks && `Remarks: ${String(v.remarks).slice(0, 300)}`,
-    r.timeline?.checkInAt && `Checked in ${fmtTime(r.timeline.checkInAt)}${r.timeline?.checkOutAt ? `, out ${fmtTime(r.timeline.checkOutAt)}` : ''}`,
+    v.notes?.clinical && `Clinical notes: ${String(v.notes.clinical).slice(0, 600)}`,
+    v.notes?.nursing && `Nursing notes: ${String(v.notes.nursing).slice(0, 600)}`,
+    v.remarks && `Remarks / advice: ${String(v.remarks).slice(0, 400)}`,
+    r.timeline?.checkInAt && `Arrived ${fmtTime(r.timeline.checkInAt)}${r.timeline?.checkOutAt ? `, left ${fmtTime(r.timeline.checkOutAt)}` : ''}`,
     r.cancellation?.reason && `Cancelled: ${r.cancellation.reason}`,
+    (r.billing?.dueAmount ?? 0) > 0 && `Bill due: ${r.billing.dueAmount} Tk`,
+    // the hotline and signature only for messages to the patient (staff messages end without them)
+    forPatient && `Hospital: ${g.hospitalName}, ${g.department.replace(' · Home Care', '')} Department — Home Care`,
+    forPatient && `Hotline: ${g.hospitalPhone}`,
+    forPatient && `Signature to use: ${ai.signature || `${g.hospitalName} · Home Care`}`,
   ]
-  return lines.filter(Boolean).join('\n').slice(0, 6000)
+  return lines.filter(Boolean).join('\n').slice(0, 7000)
 }
 
-/** the best accepted examples for an action and box (refreshed weekly, not per call — keeps the prompt cacheable) */
-async function examplesFor(action: string, context: string): Promise<string> {
-  return memo(`ai:ex:${action}:${context}`, 7 * 86400_000, async () => {
+/** the hospital's writing style for every answer (fixed text, changes only when Settings → AI changes) */
+export function styleBlock(s: any, patientFacing: boolean) {
+  const style = {
+    professional: 'Tone: professional, courteous and clear, like a senior hospital coordinator.',
+    warm: 'Tone: warm, caring and reassuring, still professional.',
+    concise: 'Tone: brief and to the point; no extra words.',
+    detailed: 'Tone: complete and explanatory, still clear and well structured.',
+  }[s.style as string] ?? ''
+  const length = { short: 'Keep it short.', standard: '', detailed: 'Give a little more detail where the facts allow.' }[s.length as string] ?? ''
+  const parts = [style, length, s.houseRules?.trim() ? `Hospital rules: ${s.houseRules.trim()}` : '']
+  if (patientFacing) {
+    const greet = { respected: 'Open with "Respected Sir/Madam," (in Bangla: "সম্মানিত স্যার/ম্যাডাম,").', dear: 'Open with "Dear" and the patient\'s name.', salam: 'Open with "Assalamu Alaikum" and the patient\'s name.' }[s.greeting as string] ?? ''
+    const lang =
+      s.patientLang === 'en'
+        ? 'Write in simple English.'
+        : s.patientLang === 'bn'
+          ? 'Write in polite, simple Bangla (Bangla script) only. Keep names, numbers, dates, times and the hotline exactly.'
+          : 'Write the message first in polite, simple Bangla (Bangla script); then a line with only "—"; then the same message in short, simple English. Keep names, numbers, dates, times and the hotline exactly in both.'
+    parts.push(greet, lang, s.signature?.trim() ? `End with the signature: ${s.signature.trim()}` : '')
+  }
+  return parts.filter(Boolean).join(' ')
+}
+
+/** tidy the model's answer: real values for any {placeholder}, WhatsApp bold, no preamble, no stray quotes */
+export function polish(text: string, facts: Record<string, string | undefined>) {
+  let t = String(text ?? '').trim()
+  t = t.replace(/^(sure|certainly|of course)[,!.]?\s*/i, '').replace(/^here(?:'s| is)[^:\n]{0,80}:\s*\n?/i, '')
+  t = t.replace(/^["“”']+|["“”']+$/g, '')
+  t = t.replace(/\*\*([^*\n]+)\*\*/g, '*$1*').replace(/__([^_\n]+)__/g, '*$1*').replace(/^#{1,6}\s+/gm, '')
+  t = t.replace(/\{\s*(hospitalPhone|hotline|hospitalName|patientName|date|slot|serviceType|staffName)\s*\}/gi, (m, k: string) => facts[k.toLowerCase()] ?? m)
+  t = t.replace(/\n{3,}/g, '\n\n')
+  return t.trim()
+}
+
+/** the best accepted examples for an action and box (refreshed weekly, not per call — keeps the prompt cacheable);
+ *  for the visit tools, the house-style examples learned from messages staff edited and sent */
+async function examplesFor(action: string, context: string, tool: boolean): Promise<string> {
+  return memo(`ai:ex:${action}:${tool ? 'example' : context}`, 7 * 86400_000, async () => {
+    if (tool) {
+      const rows = await AiMemory.find({ action, context: 'example', retired: false }).sort({ accepted: -1, lastAt: -1 }).limit(2).select('outMasked').lean<any[]>()
+      const ok = rows.filter((x) => x.outMasked.length < 900)
+      return ok.length ? `\nThis hospital's house style — answers staff approved and sent (follow the format and tone, not the facts):\n${ok.map((x, i) => `Example ${i + 1}:\n${x.outMasked}`).join('\n\n')}` : ''
+    }
     const rows = await AiMemory.find({ action, context, retired: false, accepted: { $gte: 2 } }).sort({ accepted: -1 }).limit(2).select('inMasked outMasked').lean<any[]>()
-    const ok = rows.filter((r) => r.inMasked.length < 300 && r.outMasked.length < 400)
-    return ok.length ? `\nExamples of answers this hospital accepted:\n${ok.map((r) => `Input: ${r.inMasked}\nOutput: ${r.outMasked}`).join('\n\n')}` : ''
+    const ok = rows.filter((x) => x.inMasked.length < 300 && x.outMasked.length < 400)
+    return ok.length ? `\nExamples of answers this hospital accepted:\n${ok.map((x) => `Input: ${x.inMasked}\nOutput: ${x.outMasked}`).join('\n\n')}` : ''
   })
 }
 
@@ -105,9 +180,10 @@ export async function aiWrite(user: SessionUser, input: z.infer<typeof AiWriteIn
   if (act.id === 'custom' && !input.instruction?.trim()) throw bad('Write the instruction')
   if (act.id === 'template' && !input.text.trim() && !input.instruction?.trim()) throw bad('Describe the message you want')
 
-  const { known, r } = await knownFor(input.requestId, input.patientId)
+  const { known, r, p } = await knownFor(input.requestId, input.patientId)
   const doMask = s.maskPatientData !== false
-  const source = visitTool && r ? await visitDigest(r) : act.id === 'reply' ? (input.chat ?? []).map((m) => `${m.from === 'us' ? 'Hospital' : 'Patient'}: ${m.text}`).join('\n') : input.text
+  const patientFacing = PATIENT_FACING.includes(act.id) || (input.context === 'patient' && !['spelling', 'shorter', 'bullets', 'bangla_to_en', 'check'].includes(act.id))
+  const source = visitTool && r ? await visitDigest(r, p, patientFacing) : act.id === 'reply' ? (input.chat ?? []).map((m) => `${m.from === 'us' ? 'Hospital' : 'Patient'}: ${m.text}`).join('\n') : input.text
   const { text: maskedIn, map } = doMask ? mask(source, known) : { text: source, map: [] as [string, string][] }
   const started = Date.now()
 
@@ -142,9 +218,12 @@ export async function aiWrite(user: SessionUser, input: z.infer<typeof AiWriteIn
 
   // 3 · the call: fixed rules + fixed action prompt first (cached by DeepSeek), then the text
   const custom = (s.prompts ?? {})[act.id]?.trim()
-  const system = `${AI_RULES}\n\nTask: ${custom || act.prompt}${act.memo ? await examplesFor(act.id, input.context) : ''}`
+  // patient-facing: the follow-up, "write for the patient", Bangla translation, and replies / tone changes in a patient box
+  const style = styleBlock(s, patientFacing && act.id !== 'en_to_bn')
+  const examples = act.memo || visitTool ? await examplesFor(act.id, input.context, visitTool) : ''
+  const system = `${AI_RULES}${style ? `\n\nStyle: ${style}` : ''}\n\nTask: ${custom || act.prompt}${examples}`
   const user1 = [
-    act.id === 'custom' || act.id === 'template' ? `Instruction: ${input.instruction ?? ''}` : '',
+    act.id === 'custom' || act.id === 'template' || (act.id === 'reply' && input.instruction) ? `Instruction: ${input.instruction ?? ''}` : '',
     visitTool ? `Visit facts:\n${maskedIn}` : act.id === 'reply' ? `Chat:\n${maskedIn}` : act.id === 'template' && !maskedIn.trim() ? '' : `Text:\n${maskedIn}`,
   ]
     .filter(Boolean)
@@ -153,14 +232,19 @@ export async function aiWrite(user: SessionUser, input: z.infer<typeof AiWriteIn
     { role: 'system', content: system },
     { role: 'user', content: user1 },
   ]
-  const maxTokens = capTokens(act, maskedIn.length, usage.economy)
+  const bilingual = patientFacing && s.patientLang === 'bn_en' ? 2.4 : patientFacing && s.patientLang === 'bn' ? 1.8 : 1
+  // "higher quality" for the visit tools: DeepSeek's reasoning model (thinks first — needs room for that)
+  const reason = !!s.highQuality && visitTool && !usage.economy
+  const maxTokens = capTokens(act, maskedIn.length, usage.economy, { length: s.length, bangla: bilingual }) + (reason ? 2500 : 0)
   try {
-    const res = await chat(messages, { model: s.model, maxTokens, temperature: act.id === 'reply' || act.id === 'followup' ? 0.5 : 0.3 })
+    const res = await chat(messages, { model: reason ? 'deepseek-reasoner' : s.model, maxTokens, temperature: act.id === 'reply' || act.id === 'followup' || act.id === 'for_patient' ? 0.5 : 0.3, timeoutMs: reason ? 60_000 : 25_000 })
     const cost = costOf(res.usage, s.prices)
     const call = await recordCall({ userId: user.id, userName: user.name, action: act.id, context: input.context, requestId: input.requestId, source: 'ai', promptTokens: res.usage.prompt, completionTokens: res.usage.completion, cacheHitTokens: res.usage.cacheHit, costUsd: cost, ms: Date.now() - started })
     await audit(user, 'ai.write', 'ai', String(call._id), { after: { action: act.id, box: input.context, tokens: res.usage.prompt + res.usage.completion, costUsd: Number(cost.toFixed(6)) }, label: act.label }, meta)
     const left = { todayUsd: Math.max(0, usage.limits.dailyUsd - usage.today.usd - cost), monthUsd: Math.max(0, usage.limits.monthlyUsd - usage.month.usd - cost), mine: Math.max(0, usage.limits.perUserDaily - usage.mine.calls - 1) }
-    return { callId: String(call._id), text: unmask(res.text, map), source: 'ai' as const, costUsd: cost, left }
+    const g = (await getSettings()).general
+    const facts = { hospitalphone: g.hospitalPhone, hotline: g.hospitalPhone, hospitalname: g.hospitalName, patientname: known.patient ?? undefined, date: r?.scheduledAt ? fmtDate(r.scheduledAt) : undefined, slot: r?.scheduledAt ? fmtTime(r.scheduledAt) : undefined, servicetype: (r?.services ?? []).map((x: any) => x.name).join(', ') || undefined, staffname: user.name }
+    return { callId: String(call._id), text: polish(unmask(res.text, map), facts), source: 'ai' as const, costUsd: cost, left }
   } catch (e: any) {
     await recordCall({ userId: user.id, userName: user.name, action: act.id, context: input.context, requestId: input.requestId, source: 'ai', ok: false, error: String(e?.message ?? e).slice(0, 200), ms: Date.now() - started })
     throw new ApiError(502, 'AI_FAILED', e?.message ?? 'The AI did not answer')
@@ -184,12 +268,19 @@ export async function aiFeedback(user: SessionUser, input: z.infer<typeof AiFeed
   const s = (await getSettings()).ai
   const act = aiAction(call.action)
   if (call.source === 'memory' && call.memoryId && ['retried', 'disliked'].includes(input.outcome)) await memoryRejected(call.memoryId)
-  if (call.source === 'ai' && act?.memo && s.memory !== false && ['accepted', 'liked'].includes(input.outcome) && input.input && input.output) {
+  const good = ['accepted', 'liked', 'edited'].includes(input.outcome)
+  // box answers: the pair is remembered (free next time); an edit after Replace teaches the edited version
+  if (call.source === 'ai' && act?.memo && s.memory !== false && good && input.input && input.output) {
     const { known } = await knownFor(call.requestId ? String(call.requestId) : undefined)
     const a = mask(input.input, known).text
     const b = mask(input.output, known).text
     await learn(call.context, call.action, a, b)
     if (s.dictionary !== false && (call.action === 'spelling' || call.action === 'bangla_to_en')) await learnWords(a, b)
+  }
+  // visit tools: what staff sent / copied (as edited) becomes a house-style example for that tool
+  if (call.source === 'ai' && VISIT_TOOLS.includes(call.action) && s.memory !== false && good && input.output) {
+    const { known } = await knownFor(call.requestId ? String(call.requestId) : undefined)
+    await learnExample(call.action, mask(input.output, known).text, input.outcome === 'edited')
   }
   return { ok: true }
 }

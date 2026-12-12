@@ -82,7 +82,7 @@ export function ComposeButton({ requestId, contact, whatsappLive }: { requestId:
           )}
           <label className="block">
             <span className="hc-label">Message</span>
-            <AiTextarea aiRequestId={requestId} aiContext="message" className="hc-input" rows={9} value={text} onChange={(e) => setText(e.target.value)} />
+            <AiTextarea aiRequestId={requestId} aiContext="patient" className="hc-input" rows={9} value={text} onChange={(e) => setText(e.target.value)} />
           </label>
           <p className="text-[12.5px] text-slate-500">{channel === 'WHATSAPP' ? (whatsappLive ? 'Sent from the hospital WhatsApp automatically and logged under Messages.' : 'WhatsApp is not connected: the message opens in your WhatsApp pre-filled, and is logged as prepared.') : 'Sent from the department Gmail and logged under Messages.'}</p>
         </div>

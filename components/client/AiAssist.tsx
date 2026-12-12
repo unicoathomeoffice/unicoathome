@@ -114,10 +114,21 @@ export function useAiAssist({ get, put, context = 'general', requestId, patientI
     const before = get()
     let out = res.text
     if (res.action.id === 'check' && out.includes('---')) out = out.split('---').slice(1).join('---').trim()
-    put(mode === 'replace' ? out : `${before.trimEnd()}${before.trim() ? '\n\n' : ''}${out}`)
+    const now = mode === 'replace' ? out : `${before.trimEnd()}${before.trim() ? '\n\n' : ''}${out}`
+    put(now)
     setUndo(before)
     feedback('accepted', out)
+    // if the person then edits the AI's words, the edited version is what the AI learns (on leaving the box)
+    applied.current = res.callId ? { callId: res.callId, input: res.input, text: now } : null
     setRes(null)
+  }
+  const applied = useRef<{ callId: string; input: string; text: string } | null>(null)
+  /** the box was left: an edit of the AI's words since Replace → 'edited' with the final text (the learning signal) */
+  function noteFinal(value: string) {
+    const a = applied.current
+    if (!a || value.trim() === a.text.trim()) return
+    applied.current = null
+    api('/ai/feedback', { body: { callId: a.callId, outcome: 'edited', input: a.input, output: value } }).catch(() => {})
   }
 
   const button = cfg.enabled ? (
@@ -276,13 +287,20 @@ export function useAiAssist({ get, put, context = 'general', requestId, patientI
     </>
   ) : null
 
-  return { button, panel, open: () => setOpen(true), enabled: cfg.enabled }
+  return { button, panel, open: () => setOpen(true), enabled: cfg.enabled, noteFinal }
+}
+
+/** the box's own flex sizing (flex-1, self-*, basis-*…) moves to the wrapper, so the box still fills its row */
+const LAYOUT_RX = /^(flex-1|flex-auto|flex-none|grow|grow-0|shrink-0|self-.+|basis-.+|order-.+|col-span-.+|row-span-.+)$/
+function wrapClass(className?: string) {
+  const lay = String(className ?? '').split(/\s+/).filter((c) => LAYOUT_RX.test(c))
+  return cx('relative min-w-0', lay.length ? lay.join(' ') : 'w-full')
 }
 
 type AiProps = { aiContext?: AiContext; aiRequestId?: string; aiPatientId?: string }
 
 /** A textarea with the AI button (top-right). Same props as <textarea>. */
-export const AiTextarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement> & AiProps>(function AiTextarea({ aiContext, aiRequestId, aiPatientId, className, onKeyDown, ...props }, ref) {
+export const AiTextarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement> & AiProps>(function AiTextarea({ aiContext, aiRequestId, aiPatientId, className, onKeyDown, onBlur, ...props }, ref) {
   const el = useRef<HTMLTextAreaElement>(null)
   useImperativeHandle(ref, () => el.current as HTMLTextAreaElement)
   const put = (t: string) => {
@@ -294,12 +312,12 @@ export const AiTextarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes
     requestAnimationFrame(() => x.blur())
   }
   const ai = useAiAssist({ get: () => el.current?.value ?? '', put, context: aiContext ?? 'general', requestId: aiRequestId, patientId: aiPatientId })
-  if (!ai.enabled) return <textarea ref={el} className={className} onKeyDown={onKeyDown} {...props} />
+  if (!ai.enabled) return <textarea ref={el} className={className} onKeyDown={onKeyDown} onBlur={onBlur} {...props} />
   return (
-    <div className="relative w-full min-w-0">
+    <div className={wrapClass(className)}>
       <textarea
         ref={el}
-        className={cx(className, 'pr-14')}
+        className={cx(className, 'w-full pr-14')}
         onKeyDown={(e) => {
           if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'j') {
             e.preventDefault()
@@ -307,9 +325,13 @@ export const AiTextarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes
           }
           onKeyDown?.(e)
         }}
+        onBlur={(e) => {
+          ai.noteFinal(e.currentTarget.value)
+          onBlur?.(e)
+        }}
         {...props}
       />
-      {!props.disabled && !props.readOnly && <div className="absolute right-1.5 top-1.5 z-10">{ai.button}</div>}
+      {!props.disabled && !props.readOnly && <div className={cx('absolute right-1.5 z-10', Number(props.rows) === 1 ? 'top-1/2 -translate-y-1/2' : 'top-1.5')}>{ai.button}</div>}
       {ai.panel}
     </div>
   )
@@ -322,10 +344,10 @@ export const AiInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInpu
   const ai = useAiAssist({ get: () => el.current?.value ?? '', put: (t) => el.current && setNative(el.current, t.replace(/\s*\n+\s*/g, ' ').trim()), context: aiContext ?? 'general', requestId: aiRequestId, patientId: aiPatientId })
   if (!ai.enabled) return <input ref={el} className={className} onKeyDown={onKeyDown} {...props} />
   return (
-    <div className="relative w-full min-w-0">
+    <div className={wrapClass(className)}>
       <input
         ref={el}
-        className={cx(className, 'pr-14')}
+        className={cx(className, 'w-full pr-14')}
         onKeyDown={(e) => {
           if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'j') {
             e.preventDefault()

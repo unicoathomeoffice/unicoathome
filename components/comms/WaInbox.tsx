@@ -904,8 +904,6 @@ export function WaInbox({
               </div>
             )}
 
-            {/* AI: a reply drafted from the last messages (only when pressed; goes into the box to edit and send) */}
-            <SuggestReply thread={thread} onDraft={setDraft} />
             {/* type a message */}
             <form
               className="flex items-end gap-2 bg-[#F0F2F5] px-3 py-2.5"
@@ -914,7 +912,7 @@ export function WaInbox({
                 void compose()
               }}
             >
-              <AiTextarea aiContext="message"
+              <AiTextarea aiContext={/patient/i.test(contact.role ?? "") ? "patient" : "message"}
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => {
@@ -928,6 +926,8 @@ export function WaInbox({
                 placeholder={`Type a message to ${contact.name.split(' (')[0]}`}
                 className="max-h-32 min-h-[42px] flex-1 resize-none rounded-lg bg-white px-3.5 py-2.5 text-[14.5px] leading-[20px] text-[#111B21] outline-none placeholder:text-[#8696A0]"
               />
+              {/* AI: a reply drafted from the last messages (only when pressed; goes into the box to edit and send) */}
+              <SuggestReply thread={thread} onDraft={setDraft} />
               <button type="submit" disabled={!draft.trim() || busy === 'compose'} className="flex size-[42px] flex-none items-center justify-center rounded-full bg-[#00A884] text-white shadow-sm transition hover:bg-[#008F72] disabled:bg-[#8696A0]" aria-label="Send" title="Send now (Enter) — typing it counts as your approval">
                 {busy === 'compose' ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
               </button>
@@ -939,34 +939,47 @@ export function WaInbox({
   )
 }
 
-/** "✨ Suggest a reply": drafts a short reply from the chat's last 6 messages into the box (one AI call per press). */
+/**
+ * "✨ Suggest reply" in the composer bar: drafts the next message from the chat's last 6 messages into the box (one AI
+ * call per press). The patient wrote last → an answer; we wrote last → a polite follow-up. Patient chats: Bangla first.
+ */
 function SuggestReply({ thread, onDraft }: { thread: Thread | null; onDraft: (t: string) => void }) {
   const cfg = useAiCfg()
-  const [busy, setBusy] = useState(false)
-  const [err, setErr] = useState<string | null>(null)
+  const toast = useToast()
+  const [busy, setBusy] = useState<'reply' | 'followup' | null>(null)
   if (!cfg.enabled || !thread || cfg.off.includes('reply')) return null
   const last = thread.items.filter((m) => !m.deleted && m.text?.trim()).slice(-6)
-  if (!last.length || !last[last.length - 1].incoming) return null
-  async function go() {
-    setBusy(true)
-    setErr(null)
+  if (!last.length) return null
+  const patient = /patient/i.test(thread.contact.role ?? '')
+  const visit = [...last].reverse().find((m) => m.visit)?.visit ?? [...thread.items].reverse().find((m) => m.visit)?.visit
+  const chat = last.map((m) => ({ from: m.incoming ? ('them' as const) : ('us' as const), text: m.text.slice(0, 300) }))
+  async function go(kind: 'reply' | 'followup') {
+    setBusy(kind)
     try {
-      const visit = [...last].reverse().find((m) => m.visit)?.visit
-      const r = await api<{ text: string }>('/ai/write', { body: { action: 'reply', text: '', context: 'message', requestId: visit?.id, chat: last.map((m) => ({ from: m.incoming ? 'them' : 'us', text: m.text.slice(0, 300) })) } })
+      // a follow-up for a visit: from the visit's facts; otherwise from the chat
+      const body = kind === 'followup' && visit ? { action: 'followup', text: '', context: 'patient', requestId: visit.id } : { action: 'reply', text: '', instruction: kind === 'followup' ? 'Write a caring follow-up / check-in message to the patient' : undefined, context: patient ? 'patient' : 'message', requestId: visit?.id, chat }
+      const r = await api<{ text: string }>('/ai/write', { body })
       onDraft(r.text)
       window.dispatchEvent(new Event('ai:used'))
     } catch (e: any) {
-      setErr(e.message)
+      toast(e.message, 'err')
     } finally {
-      setBusy(false)
+      setBusy(null)
     }
   }
+  const btn = 'flex h-[42px] flex-none items-center gap-1.5 rounded-full bg-white px-3 text-[12.5px] font-semibold text-[#6D28D9] shadow-sm ring-1 ring-[#DDD6FE] hover:bg-[#F5F3FF] disabled:opacity-60'
   return (
-    <div className="flex items-center gap-2 bg-[#F0F2F5] px-3 pt-2">
-      <button type="button" disabled={busy} onClick={go} className="inline-flex h-7 items-center gap-1.5 rounded-full bg-white px-3 text-[12px] font-semibold text-[#6D28D9] shadow-sm ring-1 ring-[#DDD6FE] hover:bg-[#F5F3FF] disabled:opacity-60">
-        {busy ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} Suggest a reply
+    <>
+      <button type="button" disabled={!!busy} onClick={() => go('reply')} title="✨ Suggest a reply from the chat — goes into the box to edit before sending" className={btn}>
+        {busy === 'reply' ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />}
+        <span className="hidden sm:inline">Suggest reply</span>
       </button>
-      {err && <span className="text-[12px] text-[#B91C1C]">{err}</span>}
-    </div>
+      {patient && !cfg.off.includes('followup') && (
+        <button type="button" disabled={!!busy} onClick={() => go('followup')} title={visit ? `✨ Follow-up message about ${visit.label}` : '✨ A caring follow-up / check-in message'} className={btn}>
+          {busy === 'followup' ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />}
+          <span className="hidden sm:inline">Follow-up</span>
+        </button>
+      )}
+    </>
   )
 }

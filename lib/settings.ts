@@ -75,6 +75,18 @@ export const DEFAULT_SETTINGS = {
     actionCaps: {} as Record<string, number>,
     /** admin's own instruction per action (blank = built-in) */
     prompts: {} as Record<string, string>,
+    // ---- writing style (Settings → AI → Writing style), added to every AI instruction
+    style: 'professional' as 'professional' | 'warm' | 'concise' | 'detailed',
+    length: 'standard' as 'short' | 'standard' | 'detailed',
+    /** how patient messages open */
+    greeting: 'respected' as 'respected' | 'dear' | 'salam',
+    signature: 'Unico Hospitals · Home Care, Family Medicine Department',
+    /** the hospital's own rules for every answer, e.g. "Never promise a time" */
+    houseRules: '',
+    /** messages FOR a patient / family: Bangla first (with English below), Bangla only, or English only */
+    patientLang: 'bn_en' as 'bn_en' | 'bn' | 'en',
+    /** visit tools (summary, handover, follow-up, team message) on DeepSeek's reasoning model — better, dearer */
+    highQuality: false,
   },
   maps: {
     useGoogle: true, // when false, everything runs on free OpenStreetMap even if a key exists
