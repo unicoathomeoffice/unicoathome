@@ -201,6 +201,7 @@ export function TubesEditor({ initial }: { initial: TubeConfig }) {
                       <option value="syringe">Syringe</option>
                     </select>
                     <input className="hc-input h-9 text-center text-[15px]" value={t.emoji} onChange={(e) => setTube(t.key, { emoji: e.target.value })} title="WhatsApp colour dot" maxLength={4} />
+                    <input className="hc-input h-9 text-[13px] md:col-span-7" value={t.use ?? ''} onChange={(e) => setTube(t.key, { use: e.target.value })} placeholder="Used for — which tests (shown in “Which tube is for what?”)" maxLength={240} />
                     <input className="hc-input h-9 text-[13px] md:col-span-7" value={t.note ?? ''} onChange={(e) => setTube(t.key, { note: e.target.value })} placeholder="Handling note (printed under the tube)" />
                     {t.active === false && (
                       // not stocked here: its tests go into another tube (e.g. no yellow gel tube → the red plain one)

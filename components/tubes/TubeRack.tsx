@@ -86,6 +86,40 @@ export function TubeIcon({ tube, h = 96, done = false }: { tube: Pick<Tube, 'cap
   )
 }
 
+/** "Which tube is for what": every tube with the tests it is for and how to handle it (switched-off tubes say which
+ *  tube is used instead). A native <details>, so it works on the server-rendered pages and in the phone app. */
+export function TubeGuide({ tubes, open = false }: { tubes: Tube[]; open?: boolean }) {
+  if (!tubes.length) return null
+  const name = (k?: string) => tubes.find((t) => t.key === k)?.name ?? k
+  return (
+    <details open={open} className="group rounded-xl bg-slate-50 ring-1 ring-slate-200">
+      <summary className="cursor-pointer list-none px-3 py-2.5 text-[13px] font-semibold text-primary-700 [&::-webkit-details-marker]:hidden">
+        <span className="group-open:hidden">▸</span>
+        <span className="hidden group-open:inline">▾</span> Which tube is for what?
+      </summary>
+      <ul className="flex flex-col divide-y divide-slate-200 px-3 pb-2">
+        {tubes.map((t) => (
+          <li key={t.key} className={cx('flex gap-3 py-2.5', t.active === false && 'opacity-70')}>
+            <span className="flex h-[46px] w-[30px] flex-none items-end justify-center">
+              <TubeIcon tube={t} h={44} />
+            </span>
+            <span className="min-w-0 flex-1 text-[12.5px] leading-snug">
+              <b className="text-slate-800">{t.name}</b>
+              {t.additive && <span className="text-slate-500"> · {t.additive}</span>}
+              {t.active === false ? (
+                <span className="block font-semibold text-[#B45309]">Not used here — its tests go in the {name(t.useInstead)}.</span>
+              ) : (
+                t.use && <span className="block text-slate-700">{t.use}</span>
+              )}
+              {t.active !== false && t.note && <span className="block italic text-slate-500">{t.note}</span>}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </details>
+  )
+}
+
 /** The rack: tubes in the order of draw with name, ×count, additive and the tests in each; "ask the lab" for the rest. */
 export function TubeRack({ needs, unknown = [], size = 'md', done, showNotes = true }: { needs: TubeNeed[]; unknown?: string[]; size?: 'sm' | 'md' | 'print'; done?: Record<string, boolean>; showNotes?: boolean }) {
   const h = size === 'sm' ? 64 : size === 'print' ? 78 : 92

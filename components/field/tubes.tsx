@@ -6,11 +6,11 @@ import Link from 'next/link'
 import { Printer } from 'lucide-react'
 import { stamp, useToast } from '@/components/client'
 import { sendOrQueue } from '@/components/field/live'
-import { TubeIcon } from '@/components/tubes/TubeRack'
+import { TubeGuide, TubeIcon } from '@/components/tubes/TubeRack'
 import { cx } from '@/lib/format'
-import type { TubeNeed } from '@/lib/tubes'
+import type { Tube, TubeNeed } from '@/lib/tubes'
 
-export function TubesCard({ id, needs, unknown, done: initial, canTick }: { id: string; needs: TubeNeed[]; unknown: string[]; done: Record<string, boolean>; canTick: boolean }) {
+export function TubesCard({ id, needs, unknown, done: initial, canTick, guide = [] }: { id: string; needs: TubeNeed[]; unknown: string[]; done: Record<string, boolean>; canTick: boolean; guide?: Tube[] }) {
   const toast = useToast()
   const [done, setDone] = useState<Record<string, boolean>>(initial)
   if (!needs.length && !unknown.length) return null
@@ -70,6 +70,11 @@ export function TubesCard({ id, needs, unknown, done: initial, canTick }: { id: 
         })}
       </div>
       {unknown.length > 0 && <div className="mt-3 rounded-lg bg-[#FEF3C7] px-3 py-2 text-[12.5px] text-[#92400E]">Ask the lab which tube: {unknown.join(', ')}</div>}
+      {guide.length > 0 && (
+        <div className="mt-3">
+          <TubeGuide tubes={guide} />
+        </div>
+      )}
     </section>
   )
 }

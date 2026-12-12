@@ -6,7 +6,7 @@ import { ActionButton } from '@/components/client'
 import { Avatar, Empty, MapEmbed, StatusChip, Tag, mapsUrl, type Tone } from '@/components/ui'
 import { PAYMENT_METHOD_LABEL, ROLE_LABEL, TRANSPORT_MODE_LABEL, type Role } from '@/lib/constants'
 import { ServiceBadges } from '@/components/ui/ServiceBadge'
-import { TubeRack } from '@/components/tubes/TubeRack'
+import { TubeGuide, TubeRack } from '@/components/tubes/TubeRack'
 import type { TubeNeed } from '@/lib/tubes'
 import { addressLine, ago, cx, date, dateTime, dayNum, dur, minutesBetween, phone, taka, time, clock } from '@/lib/format'
 import { directionsUrl } from '@/lib/maps'
@@ -45,7 +45,7 @@ export function OverviewTab({
   staffWhatsAppAt: string | null
   historyCount: number
   /** sample visits: the tubes the tests need (lib/services/tubes.ts) */
-  tubes?: { needs: TubeNeed[]; unknown: string[]; done: Record<string, boolean> } | null
+  tubes?: { needs: TubeNeed[]; unknown: string[]; done: Record<string, boolean>; guide?: import('@/lib/tubes').Tube[] } | null
 }) {
   const t = r.timeline ?? {}
   const p = patient ?? {}
@@ -325,6 +325,11 @@ export function OverviewTab({
         >
           <div className="mt-3">
             <TubeRack needs={tubes.needs} unknown={tubes.unknown} done={tubes.done} />
+            {tubes.guide && (
+              <div className="mt-3">
+                <TubeGuide tubes={tubes.guide} />
+              </div>
+            )}
           </div>
         </Panel>
       )}

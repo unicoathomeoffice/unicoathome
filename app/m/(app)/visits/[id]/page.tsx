@@ -237,7 +237,7 @@ export default async function VisitDetail({ params, searchParams }: { params: Pr
         )}
       </div>
 
-      <TubesCard id={id} needs={plain(tubes.needs)} unknown={tubes.unknown} done={tubes.done} canTick={team && !['CLOSED', 'CANCELLED'].includes(r.status)} />
+      <TubesCard id={id} needs={plain(tubes.needs)} unknown={tubes.unknown} done={tubes.done} canTick={team && !['CLOSED', 'CANCELLED'].includes(r.status)} guide={plain(tubes.guide)} />
 
       <TestsCard id={id} tests={r.tests ?? []} labs={labMap} canEdit={team && !['COMPLETED', 'CLOSED', 'CANCELLED'].includes(r.status)} />
 

@@ -16,10 +16,13 @@ export async function tubeConfig(): Promise<TubeConfig> {
 
 /** The tubes a request's tests need, with what has been ticked as collected. */
 export async function tubesForRequest(r: any) {
-  const { needs, unknown } = tubesFor(visitTests(r), await tubeConfig())
+  const cfg = await tubeConfig()
+  const { needs, unknown } = tubesFor(visitTests(r), cfg)
   const done: Record<string, boolean> = {}
   for (const t of r.visit?.tubes ?? []) if (t.done) done[t.key] = true
-  return { needs, unknown, done, collected: (r.visit?.tubes ?? []).filter((t: any) => t.done).map((t: any) => ({ key: t.key, at: t.doneAt, by: t.doneByName })) }
+  // "Which tube is for what": every tube in use here (switched-off ones say which tube replaces them)
+  const guide = cfg.tubes.filter((t) => t.active !== false || t.useInstead)
+  return { needs, unknown, done, guide, collected: (r.visit?.tubes ?? []).filter((t: any) => t.done).map((t: any) => ({ key: t.key, at: t.doneAt, by: t.doneByName })) }
 }
 
 export const TubeTickInput = z.object({ key: z.string().trim().min(1).max(30), done: z.boolean(), deviceAt: z.string().optional() })

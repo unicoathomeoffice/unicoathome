@@ -23,29 +23,32 @@ export type Tube = {
   /** WhatsApp colour dot */
   emoji: string
   active: boolean
+  /** which tests this tube is for — the "Which tube is for what" guide */
+  use?: string
   /** switched off (not stocked here): its tests go into this tube instead — e.g. no yellow gel tube, use the red plain one */
   useInstead?: TubeKey
 }
 
 export const BUILTIN_TUBES: Tube[] = [
-  { key: 'culture', name: 'Blood culture bottles', cap: '#334155', band: '#7C3AED', additive: 'Aerobic + anaerobic broth', volume: '8–10 ml each', order: 1, shape: 'bottle', note: 'First in the draw. Clean the top with alcohol.', emoji: '⚫', active: true },
-  { key: 'citrate', name: 'Light blue · Citrate', cap: '#38BDF8', additive: 'Sodium citrate 3.2%', volume: '2.7 ml', order: 2, shape: 'tube', note: 'Fill exactly to the line. Invert 3–4 times.', emoji: '🔵', active: true },
-  { key: 'plain', name: 'Red · Plain', cap: '#DC2626', additive: 'No additive (clot)', volume: '5 ml', order: 3, shape: 'tube', note: 'Let it clot 30 min upright.', emoji: '🔴', active: true },
-  { key: 'sst', name: 'Yellow · Gel (SST)', cap: '#F5B301', additive: 'Clot activator + gel', volume: '5 ml', order: 4, shape: 'tube', note: 'Invert 5 times. Clot 30 min upright.', emoji: '🟡', active: false, useInstead: 'plain' }, // not stocked: serum tests go in the red tube
-  { key: 'heparin', name: 'Green · Heparin', cap: '#16A34A', additive: 'Lithium heparin', volume: '4 ml', order: 5, shape: 'tube', note: 'Invert 8–10 times.', emoji: '🟢', active: true },
-  { key: 'edta', name: 'Purple · EDTA', cap: '#8B5CF6', additive: 'K2 EDTA', volume: '3 ml', order: 6, shape: 'tube', note: 'Invert 8–10 times. Do not shake.', emoji: '🟣', active: true },
-  { key: 'fluoride', name: 'Grey · Fluoride', cap: '#9CA3AF', additive: 'Sodium fluoride', volume: '2 ml', order: 7, shape: 'tube', note: 'Invert 8–10 times. Note the time.', emoji: '⚪', active: true },
-  { key: 'esr', name: 'Black · ESR', cap: '#111827', additive: 'Sodium citrate 3.8%', volume: '1.6 ml', order: 8, shape: 'tube', note: 'Fill to the mark.', emoji: '⚫', active: true },
-  { key: 'urine', name: 'Urine container', cap: '#EAB308', additive: 'Clean, dry', volume: '30 ml', order: 20, shape: 'container', note: 'Midstream, first morning if possible.', emoji: '🟨', active: true },
-  { key: 'urine_culture', name: 'Sterile urine container (culture)', cap: '#EF4444', additive: 'Sterile', volume: '20 ml', order: 21, shape: 'container', note: 'Clean-catch midstream. Before antibiotics.', emoji: '🟥', active: true },
-  { key: 'stool', name: 'Stool container', cap: '#92400E', additive: 'With spoon', volume: 'Pea-size', order: 22, shape: 'container', note: 'Fresh sample; reach the lab within 2 h.', emoji: '🟫', active: true },
-  { key: 'sputum', name: 'Sputum container', cap: '#0EA5E9', additive: 'Sterile, wide mouth', volume: '5 ml', order: 23, shape: 'container', note: 'Early morning, deep cough (not saliva).', emoji: '🟦', active: true },
-  { key: 'swab', name: 'Swab in transport tube', cap: '#F97316', additive: 'Transport medium', order: 24, shape: 'swab', note: 'Label the site. Keep cool.', emoji: '🟧', active: true },
-  { key: 'urine24', name: '24-hour urine bottle', cap: '#CA8A04', additive: 'Clean bottle (preservative if the lab gives one)', volume: '2–3 L', order: 25, shape: 'container', note: 'Discard the first morning urine, then collect every drop for 24 h. Keep cool.', emoji: '🟨', active: true },
-  { key: 'sterile', name: 'Sterile container (fluid / pus / tissue)', cap: '#DC2626', additive: 'Sterile, screw cap', volume: '5–20 ml', order: 26, shape: 'container', note: 'Collected by the doctor. Label the site. To the lab within 1 h.', emoji: '🟥', active: true },
-  { key: 'formalin', name: 'Formalin jar (biopsy / tissue)', cap: '#0D9488', additive: '10% formalin', volume: '10× the tissue', order: 27, shape: 'container', note: 'Tissue fully covered by formalin. Never freeze.', emoji: '🟩', active: true },
-  { key: 'slide', name: 'Glass slides (fixed)', cap: '#64748B', additive: 'Fixative / air-dried', volume: '2–4 slides', order: 28, shape: 'slide', note: 'Write the name on the frosted end in pencil.', emoji: '⬜', active: true },
-  { key: 'abg', name: 'Heparin syringe (blood gas)', cap: '#16A34A', additive: 'Heparinised syringe', volume: '1 ml', order: 29, shape: 'syringe', note: 'No air bubbles. Cap at once; to the lab on ice within 15 min.', emoji: '💉', active: true },
+  { key: 'culture', name: 'Blood culture bottles', cap: '#334155', band: '#7C3AED', additive: 'Aerobic + anaerobic broth', volume: '8–10 ml each', order: 1, shape: 'bottle', note: 'First in the draw. Clean the top with alcohol.', emoji: '⚫', use: 'Blood culture (sepsis, fever with chills). Draw before antibiotics: one aerobic + one anaerobic bottle, always first.', active: true },
+  { key: 'citrate', name: 'Light blue · Citrate', cap: '#38BDF8', additive: 'Sodium citrate 3.2%', volume: '2.7 ml', order: 2, shape: 'tube', note: 'Fill exactly to the line. Invert 3–4 times.', emoji: '🔵', use: 'Clotting tests: PT / INR, APTT, D-dimer, fibrinogen.', active: true },
+  { key: 'plain', name: 'Red · Plain', cap: '#DC2626', additive: 'No additive (clot)', volume: '5 ml', order: 3, shape: 'tube', note: 'Let it clot 30 min upright.', emoji: '🔴', use: 'All serum tests: liver (LFT), kidney (creatinine, urea, electrolytes), lipids, thyroid, vitamins, hormones, CRP, serology (HBsAg, HCV, HIV, dengue).', active: true },
+  { key: 'sst', name: 'Yellow · Gel (SST)', cap: '#F5B301', additive: 'Clot activator + gel', volume: '5 ml', order: 4, shape: 'tube', note: 'Invert 5 times. Clot 30 min upright.', emoji: '🟡', use: 'The same serum tests as the red tube — only where gel tubes are stocked.', active: false, useInstead: 'plain' }, // not stocked: serum tests go in the red tube
+  { key: 'heparin', name: 'Green · Heparin', cap: '#16A34A', additive: 'Lithium heparin', volume: '4 ml', order: 5, shape: 'tube', note: 'Invert 8–10 times.', emoji: '🟢', use: 'Only when the lab asks: karyotype / chromosome study, QuantiFERON, point-of-care tests. Blood gas uses the heparin syringe, not this tube.', active: true },
+  { key: 'edta', name: 'Purple · EDTA', cap: '#8B5CF6', additive: 'K2 EDTA', volume: '3 ml', order: 6, shape: 'tube', note: 'Invert 8–10 times. Do not shake.', emoji: '🟣', use: 'Haematology: CBC (with ESR), HbA1c, blood group & Rh, cross-match, blood film / malaria, G6PD, ammonia, PCR / viral load.', active: true },
+  { key: 'fluoride', name: 'Grey · Fluoride', cap: '#9CA3AF', additive: 'Sodium fluoride', volume: '2 ml', order: 7, shape: 'tube', note: 'Invert 8–10 times. Note the time.', emoji: '⚪', use: 'Blood sugar: fasting, random, 2 h after breakfast, OGTT; lactate.', active: true },
+  { key: 'esr', name: 'Black · ESR', cap: '#111827', additive: 'Sodium citrate 3.8%', volume: '1.6 ml', order: 8, shape: 'tube', note: 'Fill to the mark.', emoji: '⚫', use: 'Only for an ESR on its own (Westergren) when the lab asks. ‘CBC with ESR’ goes in the purple EDTA tube — no black tube needed.', active: true },
+  { key: 'urine', name: 'Urine container', cap: '#EAB308', additive: 'Clean, dry', volume: '30 ml', order: 20, shape: 'container', note: 'Midstream, first morning if possible.', emoji: '🟨', use: 'Urine routine (R/E), spot urine, microalbumin / ACR, pregnancy test, drug screen.', active: true },
+  { key: 'urine_culture', name: 'Sterile urine container (culture)', cap: '#EF4444', additive: 'Sterile', volume: '20 ml', order: 21, shape: 'container', note: 'Clean-catch midstream. Before antibiotics.', emoji: '🟥', use: 'Urine culture & sensitivity (C/S).', active: true },
+  { key: 'stool', name: 'Stool container', cap: '#92400E', additive: 'With spoon', volume: 'Pea-size', order: 22, shape: 'container', note: 'Fresh sample; reach the lab within 2 h.', emoji: '🟫', use: 'Stool routine, occult blood (OBT), stool culture.', active: true },
+  { key: 'sputum', name: 'Sputum container', cap: '#0EA5E9', additive: 'Sterile, wide mouth', volume: '5 ml', order: 23, shape: 'container', note: 'Early morning, deep cough (not saliva).', emoji: '🟦', use: 'Sputum for AFB / TB (GeneXpert) and sputum culture.', active: true },
+  { key: 'swab', name: 'Swab in transport tube', cap: '#F97316', additive: 'Transport medium', order: 24, shape: 'swab', note: 'Label the site. Keep cool.', emoji: '🟧', use: 'Throat, nasal, wound or vaginal swabs; COVID / respiratory PCR; HPV.', active: true },
+  { key: 'urine24', name: '24-hour urine bottle', cap: '#CA8A04', additive: 'Clean bottle (preservative if the lab gives one)', volume: '2–3 L', order: 25, shape: 'container', note: 'Discard the first morning urine, then collect every drop for 24 h. Keep cool.', emoji: '🟨', use: '24-hour urine protein, creatinine clearance and other 24-hour tests.', active: true },
+  { key: 'sterile', name: 'Sterile container (fluid / pus / tissue)', cap: '#DC2626', additive: 'Sterile, screw cap', volume: '5–20 ml', order: 26, shape: 'container', note: 'Collected by the doctor. Label the site. To the lab within 1 h.', emoji: '🟥', use: 'Body fluids (pleural, ascitic, CSF, joint), pus, catheter tips — collected by a doctor.', active: true },
+  { key: 'formalin', name: 'Formalin jar (biopsy / tissue)', cap: '#0D9488', additive: '10% formalin', volume: '10× the tissue', order: 27, shape: 'container', note: 'Tissue fully covered by formalin. Never freeze.', emoji: '🟩', use: 'Biopsy / tissue for histopathology.', active: true },
+  { key: 'slide', name: 'Glass slides (fixed)', cap: '#64748B', additive: 'Fixative / air-dried', volume: '2–4 slides', order: 28, shape: 'slide', note: 'Write the name on the frosted end in pencil.', emoji: '⬜', use: 'Blood film when the lab asks, FNAC and other cytology smears. Pap smear has its own kit.', active: true },
+  { key: 'abg', name: 'Heparin syringe (blood gas)', cap: '#16A34A', additive: 'Heparinised syringe', volume: '1 ml', order: 29, shape: 'syringe', note: 'No air bubbles. Cap at once; to the lab on ice within 15 min.', emoji: '💉', use: 'Arterial blood gas (ABG).', active: true },
+  { key: 'pap', name: 'Pap smear kit', cap: '#DB2777', additive: 'Slides + 95% alcohol or spray fixative', volume: '2 slides', order: 30, shape: 'slide', note: 'Carry: sterile speculum (right size), Ayre spatula + cytobrush, 2 frosted slides, slide jar with 95% alcohol or spray fixative, gloves, torch. Smear thinly and fix within 10 seconds — never let it dry. Not during menses. Name on the frosted end in pencil.', emoji: '🩷', use: 'Pap smear (cervical cytology): by a doctor / trained nurse, with consent and a female chaperone.', active: true },
 ]
 
 /**
@@ -54,7 +57,7 @@ export const BUILTIN_TUBES: Tube[] = [
  * ("physio*" → physiotherapy). `first`: a SPECIMEN rule (urine, CSF, tissue, swab…) — checked before the analyte rules,
  * so "Urinary Sodium" is a urine test, not a blood one. `custom`: an admin's own rule (set by mergeTubes).
  */
-export type TubeRule = { id: string; label: string; words: string[]; codes: string[]; tube: TubeKey | 'none'; active: boolean; first?: boolean; custom?: boolean; rank?: number }
+export type TubeRule = { id: string; label: string; words: string[]; codes: string[]; tube: TubeKey | 'none'; active: boolean; first?: boolean; custom?: boolean; rank?: number; top?: boolean }
 
 const rule = (id: string, tube: TubeKey | 'none', label: string, words: string[], first = false, rank = 0): TubeRule => ({ id, label, words, codes: [], tube, active: true, ...(first ? { first } : {}), ...(rank ? { rank } : {}) })
 
@@ -70,7 +73,9 @@ export const BUILTIN_TUBE_RULES: TubeRule[] = [
   rule('swab', 'swab', 'Swab / PCR', ['swab', 'covid*', 'adeno virus', 'adenovirus', 'hsv-1', 'hsv-2', 'vzv pcr', 'discharge', 'urethral smear', 'prostatic smear', 'valval smear', 'vaginal smear', 'endometrial sample', 'rt-pcr', 'rt pcr', 'covid', 'respiratory panel', 'eye infection panel', 'hpv', 'human papiloma*', 'human papilloma*'], true),
   rule('sterile', 'sterile', 'Body fluid / pus / tissue (sterile)', ['csf', 'ascitic', 'pleural', 'synovial', 'pericardial', 'peritoneal', 'joint fluid', 'body fluid', 'cystic fluid', 'hemorrhagic fluid', 'bile for', 'pus', 'tissue for', '- tissue', 'bal', 'bronchoalveolar', 'tracheal aspirate', 'tracheal tube', 'tip', 'tip for c/s', 'femoral catheter', 'semen', 'cervical node', 'lymph node', 'pneumocystis*', 'pneumocystistis*', 'skin scraping*', 'hair plucking', 'nail clipping', 'nipple fluid', 'meningitis', 'neuro 9'], true),
   rule('histo', 'formalin', 'Biopsy / histopathology (formalin)', ['histopath*', 'biopsy', 'block and slide', 'frozen section', 'specimen uterus', 'immunohistochemistry*', 'per block', 'core biopsy'], true),
-  rule('cyto', 'slide', 'Cytology (slides)', ['fnac', 'nipple discharge cytology', 'ct guided fnac', 'usg guided fnac', 'paps', 'pap smear', 'cytology', 'cytopathology*', 'per slide'], true),
+  // Pap smear has its own kit (speculum, spatula, brush, fixative) — wins over the H360 catalog's 'slides'
+  { ...rule('pap', 'pap', 'Pap smear (cervical cytology)', ['paps', 'pap smear', 'paps smear', 'pap test', 'cervical smear', 'cervical cytology', 'liquid based cytology', 'lbc'], true, 3), top: true },
+  rule('cyto', 'slide', 'Cytology (slides)', ['fnac', 'nipple discharge cytology', 'ct guided fnac', 'usg guided fnac', 'cytology', 'cytopathology*', 'per slide'], true),
   rule('abg', 'abg', 'Blood gas (heparin syringe)', ['abg', 'arterial blood gas*', 'blood gas*', 'cg4+', 'cg8+', 'chem8+', 'eg7', 'g3+'], true),
   rule('blood_product', 'none', 'Blood products & procedures (not a sample)', ['prbc', 'packed cell', 'ffp', 'fresh frozen plasma', 'cryo precipitate', 'whole blood', 'platelet apheresis', 'aphaeretic platelet', 'aphaeretic*', 'platelet concentrate', 'platelet rich plasma', 'irradiation*', 'blood letting', 'plasma exchange', 'screening panel (donor)'], true),
   rule('ipc', 'none', 'Infection control & skin tests (not a sample)', ['mantoux*', 'efficacy testing', 'autoclaved*', 'bacteriological surveillance', 'sterility testing', 'bt', 'ct', 'bleeding time', 'clotting time'], true),
@@ -95,7 +100,7 @@ export const BUILTIN_TUBE_RULES: TubeRule[] = [
   rule('hormones', 'sst', 'Hormones', ['beta hcg', 'b-hcg', 'prolactin', 'testosterone', 'cortisol', 'insulin', 'fsh', 'lh', 'estradiol', 'progesterone', 'psa', 'pth']),
   rule('serology', 'sst', 'Serology / viral markers', ['hbsag', 'anti hcv', 'hcv', 'hiv', 'vdrl', 'tpha', 'widal', 'dengue', 'ns1', 'typhidot', 'febrile antigen', 'kala azar', 'kala-azar', 'pivka*', 'des-gamma*', 'des gamma*', 'protein electrophoresis', 'anti ds dna', 'ds dna']),
   // not a sample: services, imaging, procedures — never "ask the lab"
-  rule('not_sample', 'none', 'Not a sample (imaging, procedures, services)', ['ecg', 'x-ray', 'xray', 'usg', 'ultrasound*', 'echo*', 'ct scan', 'mri', 'dressing*', 'injection*', 'nebuli*', 'physio*', 'rehab*', 'consult*', 'visit*', 'nursing*', 'catheter*', 'cannula*', 'vaccin*', 'home care', 'home healthcare', 'service charge', 'oxygen', 'ng tube', 'suction', 'bp check', 'sample collection', 'collection charge', 'procedure*']),
+  rule('not_sample', 'none', 'Not a sample (imaging, procedures, services)', ['ecg', 'x-ray', 'xray', 'usg', 'ultrasound*', 'echo*', 'ct scan', 'mri', 'dressing*', 'injection*', 'nebuli*', 'physio*', 'rehab*', 'consult*', 'visit*', 'nursing*', 'catheter*', 'cannula*', 'vaccin*', 'home care', 'home healthcare', 'service charge', 'oxygen', 'ng tube', 'suction', 'bp check', 'sample collection', 'collection charge', 'procedure*', 'bmd', 'bone mineral density', 'dexa', 'mammogra*', 'diet*', 'counsel*', 'breakfast', 'lunch', 'package*', 'checkup', 'check up', 'health check*', 'endoscop*', 'colonoscop*', 'spirometry', 'pft', 'eeg', 'emg', 'ncs', 'doppler', 'audiometry', 'dental*', 'eye test', 'vision test']),
 ]
 
 /** an H360 department → tube, when no rule matched the name */
@@ -162,6 +167,9 @@ export function ruleFor(test: { name: string; code?: string | null; dept?: strin
   const n = norm(test.name)
   const own = bestWord(n, active.filter((r) => r.custom))
   if (own) return { tube: own.tube, rule: own, how: 'word' }
+  // a few built-ins know better than the catalog (Pap smear → its kit, not plain slides)
+  const top = bestWord(n, active.filter((r) => r.top && !r.custom))
+  if (top) return { tube: top.tube, rule: top, how: 'word' }
   const cat = opts.noCatalog ? null : (code && H360_LAB_BY_CODE[code]) || H360_LAB_BY_NAME[n.trim()]
   if (cat) return { tube: cat, how: 'catalog' }
   const spec = bestWord(n, active.filter((r) => r.first && !r.custom))
@@ -234,9 +242,10 @@ export const TubeInput = z.object({
   volume: z.string().trim().max(30).optional(),
   order: z.number().int().min(0).max(99),
   shape: z.enum(['tube', 'bottle', 'container', 'swab', 'slide', 'syringe']),
-  note: z.string().trim().max(160).optional(),
+  note: z.string().trim().max(400).optional(),
   emoji: z.string().trim().min(1).max(4),
   active: z.boolean(),
+  use: z.string().trim().max(240).optional(),
   useInstead: z.string().trim().max(30).optional(),
 })
 export const TubeRuleInput = z.object({
@@ -246,5 +255,9 @@ export const TubeRuleInput = z.object({
   codes: z.array(z.string().trim().min(1).max(40)).max(60),
   tube: z.string().trim().min(1).max(30),
   active: z.boolean(),
+  // kept when a built-in rule is edited
+  first: z.boolean().optional(),
+  rank: z.number().int().min(0).max(9).optional(),
+  top: z.boolean().optional(),
 })
 export const TubeConfigInput = z.object({ tubes: z.array(TubeInput).max(40), rules: z.array(TubeRuleInput).max(200) })
