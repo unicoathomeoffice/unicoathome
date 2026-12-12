@@ -282,6 +282,7 @@ export async function boardRows(p: BoardFilters, limit = 400): Promise<BoardRow[
     phone: r.patientSnapshot?.phone ?? '',
     area: r.patientSnapshot?.area ?? '',
     services: (r.services ?? []).map((x: any) => x.name).join(', '),
+    serviceList: (r.services ?? []).map((x: any) => ({ code: String(x.code ?? ''), name: String(x.name ?? '') })),
     schedule: scheduleLabel(r),
     staff: r.primaryStaff ? { id: r.primaryStaff.id, name: r.primaryStaff.name, short: shortName(r.primaryStaff.name), photoUrl: r.primaryStaff.photoUrl } : null,
     sla: boardSla(r, s),

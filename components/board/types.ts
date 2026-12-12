@@ -12,6 +12,8 @@ export type BoardRow = {
   phone: string
   area: string
   services: string
+  /** code + name of each service — the cartoon badge of the kind of visit (components/ui/ServiceBadge.tsx) */
+  serviceList: { code: string; name: string }[]
   schedule: string
   staff: { id: string; name: string; short: string; photoUrl?: string } | null
   sla: { tone: string; label: string } | null

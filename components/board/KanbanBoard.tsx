@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useState, type DragEvent } from 'react'
 import { Clock, GripVertical, Loader2, Plus } from 'lucide-react'
 import { Avatar, PriorityBadge, SlaPill, StatusChip } from '@/components/ui'
+import { ServiceBadges } from '@/components/ui/ServiceBadge'
 import { api, Elapsed, useToast, VisitCountdown } from '@/components/client'
 import { BOARD_COLUMNS, STATUS_COLORS, STATUS_LABEL, type Status } from '@/lib/constants'
 import { cx } from '@/lib/format'
@@ -193,10 +194,16 @@ function KanbanCard({
         </div>
         <PriorityBadge priority={r.priority} />
       </div>
-      <div className="mt-2 truncate text-sm font-semibold">
-        {r.patient} {r.ageGender && <span className="text-[12px] font-normal text-slate-500">{r.ageGender}</span>}
+      <div className="mt-2 flex items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-sm font-semibold">
+            {r.patient} {r.ageGender && <span className="text-[12px] font-normal text-slate-500">{r.ageGender}</span>}
+          </div>
+          <div className="mt-px truncate text-[12px] text-slate-500">{[r.services, r.area].filter(Boolean).join(' · ')}</div>
+        </div>
+        {/* the kind of visit at a glance (doctor, nursing, physio…) */}
+        <ServiceBadges services={r.serviceList} size="md" />
       </div>
-      <div className="mt-px truncate text-[12px] text-slate-500">{[r.services, r.area].filter(Boolean).join(' · ')}</div>
       <div className="mt-2.5 flex flex-col items-start gap-1.5">
         <div className="flex min-w-0 max-w-full items-center gap-1.5 text-[12px] text-slate-700">
           {r.staff ? (

@@ -28,9 +28,10 @@ export function Panel({ title, right, children, className }: { title: ReactNode;
 }
 
 /** Horizontal TimelineStepper with stamped times */
-export function Stepper({ steps }: { steps: Step[] }) {
+export function Stepper({ steps, aside }: { steps: Step[]; aside?: ReactNode }) {
   return (
-    <div className="overflow-x-auto rounded-card bg-white p-5 shadow-card">
+    <div className="flex items-center gap-4 rounded-card bg-white p-5 shadow-card">
+      <div className="min-w-0 flex-1 overflow-x-auto">
       <div className="flex min-w-[980px]">
         {steps.map((s, i) => {
           const last = i === steps.length - 1
@@ -76,6 +77,8 @@ export function Stepper({ steps }: { steps: Step[] }) {
           )
         })}
       </div>
+      </div>
+      {aside && <div className="flex-none border-l border-slate-100 pl-5">{aside}</div>}
     </div>
   )
 }

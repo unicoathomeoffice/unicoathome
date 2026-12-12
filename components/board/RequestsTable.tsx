@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { BOARD_COLUMNS, type Status } from '@/lib/constants'
 import { Clock, ExternalLink, MoreVertical, Trash2, UserPlus } from 'lucide-react'
 import { Avatar, PriorityBadge, SlaPill, StatusChip } from '@/components/ui'
+import { ServiceBadges } from '@/components/ui/ServiceBadge'
 import { Elapsed, useToast, VisitCountdown, WhatsAppButton } from '@/components/client'
 import { cx } from '@/lib/format'
 import { downloadCsv } from './csv'
@@ -98,8 +99,9 @@ export function RequestsTable({ rows: loaded, canAssign, canMessage, canDelete =
                   <div className="truncate text-[12px] text-slate-500">{r.area || '—'}</div>
                 </div>
               </div>
-              <div className="truncate pr-3" title={r.services}>
-                {r.services}
+              <div className="flex min-w-0 items-center gap-2 pr-3" title={r.services}>
+                <ServiceBadges services={r.serviceList} size="sm" />
+                <span className="truncate">{r.services}</span>
               </div>
               <div className="pr-3">
                 <PriorityBadge priority={r.priority} />

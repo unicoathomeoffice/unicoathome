@@ -5,6 +5,7 @@ import { Bell, Car, CircleDot, ExternalLink, FileText, Navigation, Mail, Message
 import { ActionButton } from '@/components/client'
 import { Avatar, Empty, MapEmbed, StatusChip, Tag, mapsUrl, type Tone } from '@/components/ui'
 import { PAYMENT_METHOD_LABEL, ROLE_LABEL, TRANSPORT_MODE_LABEL, type Role } from '@/lib/constants'
+import { ServiceBadges } from '@/components/ui/ServiceBadge'
 import { addressLine, ago, cx, date, dateTime, dayNum, dur, minutesBetween, phone, taka, time, clock } from '@/lib/format'
 import { directionsUrl } from '@/lib/maps'
 import { Field, MetricsTable, Panel, Stepper, SubTitle, VitalTiles } from './ui'
@@ -57,7 +58,7 @@ export function OverviewTab({
   const hasVisit = !!t.checkInAt
   return (
     <div className="flex flex-col gap-4">
-      <Stepper steps={lifecycleSteps(r, sla)} />
+      <Stepper steps={lifecycleSteps(r, sla)} aside={<ServiceBadges services={r.services} size="lg" label />} />
       <div className="grid gap-5 xl:grid-cols-[1.1fr_1fr_1fr]">
         {/* Patient */}
         <Panel
