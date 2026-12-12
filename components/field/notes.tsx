@@ -1,5 +1,6 @@
 'use client'
 // M10 Notes & medications: nursing / clinical notes with autosave + dictation, medication rows, consumables, remarks.
+import { AiTextarea } from '@/components/client/AiAssist'
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Mic, MicOff, Minus, Plus, Loader2, Trash2 } from 'lucide-react'
@@ -119,7 +120,7 @@ export function NotesEditor({
           ]}
         />
         <div className="rounded-card bg-white px-4 py-3.5 shadow-card">
-          <textarea
+          <AiTextarea aiRequestId={id} aiContext="notes"
             value={f[tab]}
             disabled={!editable}
             onChange={(e) => setF((o) => ({ ...o, [tab]: e.target.value }))}
@@ -205,7 +206,7 @@ export function NotesEditor({
 
         <div className="mt-1 text-[13px] font-semibold uppercase tracking-[.06em] text-slate-500">Remarks</div>
         <div className="rounded-card bg-white px-4 py-3 shadow-card">
-          <textarea
+          <AiTextarea aiRequestId={id} aiContext="remarks"
             value={f.remarks}
             disabled={!editable}
             onChange={(e) => setF((o) => ({ ...o, remarks: e.target.value }))}

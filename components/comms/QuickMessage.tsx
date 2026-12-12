@@ -2,6 +2,7 @@
 // "Send a message": pick a ready type (staff request to HOD, bill request, types from Settings → Message types) or
 // write your own, tick who gets it, edit the text, send. Every message waits in the Outbox for approval.
 // Used on the request page (Drawer), the WhatsApp page (Drawer, with a visit search) and the phone app (full screen).
+import { AiTextarea } from '@/components/client/AiAssist'
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Check, Loader2, MessageSquarePlus, Plus, Search, Send, X } from 'lucide-react'
@@ -178,7 +179,7 @@ export function QuickMessageForm({ requestId: initialId, mobile = false, pickVis
           {typeId && (
             <label className="block">
               <span className="hc-label">Text</span>
-              <textarea ref={ta} value={text} onChange={(e) => setText(e.target.value)} maxLength={1500} spellCheck className={cx('hc-input hc-scroll min-h-[160px] w-full resize-none py-2.5 leading-[21px]', mobile && 'hc-input-lg')} />
+              <AiTextarea aiRequestId={initialId ?? undefined} aiContext="message" ref={ta} value={text} onChange={(e) => setText(e.target.value)} maxLength={1500} spellCheck className={cx('hc-input hc-scroll min-h-[160px] w-full resize-none py-2.5 leading-[21px]', mobile && 'hc-input-lg')} />
               <span className="mt-1 flex justify-between text-[12px] text-slate-400">
                 <span>“Sir/Madam” becomes Sir or Madam for each person.</span>
                 <span>{text.length}/1500</span>

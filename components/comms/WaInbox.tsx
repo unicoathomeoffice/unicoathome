@@ -4,9 +4,10 @@
 // documents), what the app sent (waiting, sent ✓, delivered ✓✓, read blue ✓✓, failed → Retry, not sent) and what was
 // typed on the phone. Waiting messages are edited / sent / discarded in the chat; an admin can reply. While the page is
 // open it checks WhatsApp for new messages about every 2 minutes (one shared, safe session). Data: lib/wa/history.ts.
+import { AiTextarea, useAiCfg } from '@/components/client/AiAssist'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Zap, AlertCircle, ArrowLeft, Ban, Check, CheckCheck, ChevronDown, ChevronUp, Clock3, ExternalLink, FileText, Info, Loader2, MessageCircle, Pencil, RefreshCw, RotateCcw, Search, Send, ShieldCheck, Smartphone, Trash2, UserRound, Users, X } from 'lucide-react'
+import { Zap, AlertCircle, ArrowLeft, Ban, Check, CheckCheck, ChevronDown, ChevronUp, Clock3, ExternalLink, FileText, Info, Loader2, MessageCircle, Pencil, RefreshCw, RotateCcw, Search, Send, Sparkles, ShieldCheck, Smartphone, Trash2, UserRound, Users, X } from 'lucide-react'
 import { api, useToast } from '@/components/client'
 import { outboxChanged } from '@/components/client/WaReview'
 import { cx, phone as fmtPhone } from '@/lib/format'
@@ -271,7 +272,7 @@ function Bubble({ m, requestHref, edit, onEdit, onAct, busy }: { m: Msg; request
         ) : null}
         {m.deleted ? null : editing ? (
           <div>
-            <textarea className="w-full min-w-[260px] rounded-md border border-[#86EFAC] bg-white p-2 text-[13.5px] leading-[19px] outline-none focus:border-[#25D366]" rows={Math.min(16, Math.max(4, text.split('\n').length + 1))} value={text} onChange={(e) => onEdit(e.target.value)} autoFocus maxLength={1500} />
+            <AiTextarea aiContext="message" className="w-full min-w-[260px] rounded-md border border-[#86EFAC] bg-white p-2 text-[13.5px] leading-[19px] outline-none focus:border-[#25D366]" rows={Math.min(16, Math.max(4, text.split('\n').length + 1))} value={text} onChange={(e) => onEdit(e.target.value)} autoFocus maxLength={1500} />
             <div className="mt-1 flex items-center gap-3 text-[12px]">
               <button type="button" className="inline-flex items-center gap-1 font-semibold text-[#008069]" onClick={() => setEditing(false)}>
                 <Check size={13} /> Done
@@ -903,6 +904,8 @@ export function WaInbox({
               </div>
             )}
 
+            {/* AI: a reply drafted from the last messages (only when pressed; goes into the box to edit and send) */}
+            <SuggestReply thread={thread} onDraft={setDraft} />
             {/* type a message */}
             <form
               className="flex items-end gap-2 bg-[#F0F2F5] px-3 py-2.5"
@@ -911,7 +914,7 @@ export function WaInbox({
                 void compose()
               }}
             >
-              <textarea
+              <AiTextarea aiContext="message"
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => {
@@ -932,6 +935,38 @@ export function WaInbox({
           </>
         )}
       </section>
+    </div>
+  )
+}
+
+/** "✨ Suggest a reply": drafts a short reply from the chat's last 6 messages into the box (one AI call per press). */
+function SuggestReply({ thread, onDraft }: { thread: Thread | null; onDraft: (t: string) => void }) {
+  const cfg = useAiCfg()
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  if (!cfg.enabled || !thread || cfg.off.includes('reply')) return null
+  const last = thread.items.filter((m) => !m.deleted && m.text?.trim()).slice(-6)
+  if (!last.length || !last[last.length - 1].incoming) return null
+  async function go() {
+    setBusy(true)
+    setErr(null)
+    try {
+      const visit = [...last].reverse().find((m) => m.visit)?.visit
+      const r = await api<{ text: string }>('/ai/write', { body: { action: 'reply', text: '', context: 'message', requestId: visit?.id, chat: last.map((m) => ({ from: m.incoming ? 'them' : 'us', text: m.text.slice(0, 300) })) } })
+      onDraft(r.text)
+      window.dispatchEvent(new Event('ai:used'))
+    } catch (e: any) {
+      setErr(e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="flex items-center gap-2 bg-[#F0F2F5] px-3 pt-2">
+      <button type="button" disabled={busy} onClick={go} className="inline-flex h-7 items-center gap-1.5 rounded-full bg-white px-3 text-[12px] font-semibold text-[#6D28D9] shadow-sm ring-1 ring-[#DDD6FE] hover:bg-[#F5F3FF] disabled:opacity-60">
+        {busy ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} Suggest a reply
+      </button>
+      {err && <span className="text-[12px] text-[#B91C1C]">{err}</span>}
     </div>
   )
 }

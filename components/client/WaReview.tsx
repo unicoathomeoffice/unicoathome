@@ -4,6 +4,7 @@
 //  · WaReviewProvider — mounted once for admins: the WhatsApp dock on the right (chat bubbles, Send / Edit / Discard).
 //    Every change made through api() carries a batch id; when that click created WhatsApp messages the dock opens.
 //  · OutboxBadge — red count of waiting messages, for the sidebar and the top bar.
+import { AiTextarea } from '@/components/client/AiAssist'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
@@ -103,7 +104,7 @@ function Bubble({ m, fresh, text, onText, onDone }: { m: OutboxItem; fresh: bool
         </div>
         {editing ? (
           <>
-            <textarea className="w-full rounded-lg border border-[#86EFAC] bg-white p-2 text-[13px] leading-[19px] outline-none focus:border-[#25D366]" rows={Math.min(14, Math.max(5, text.split('\n').length + 1))} value={text} onChange={(e) => onText(e.target.value)} autoFocus maxLength={1500} />
+            <AiTextarea aiRequestId={m.requestId ?? undefined} aiContext="message" className="w-full rounded-lg border border-[#86EFAC] bg-white p-2 text-[13px] leading-[19px] outline-none focus:border-[#25D366]" rows={Math.min(14, Math.max(5, text.split('\n').length + 1))} value={text} onChange={(e) => onText(e.target.value)} autoFocus maxLength={1500} />
             <div className="mt-1 flex items-center gap-3 text-[12px]">
               <button type="button" className="inline-flex items-center gap-1 font-semibold text-[#008069]" onClick={() => setEditing(false)}>
                 <Check size={13} /> Done

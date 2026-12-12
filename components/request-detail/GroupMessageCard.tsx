@@ -1,6 +1,7 @@
 'use client'
 // Request page: a tidy message about this request for the team's WhatsApp group — edit it, copy it, or open it in
 // WhatsApp (you pick the group and press send). Nothing is sent from here. Format: Settings → Templates → Group message.
+import { AiTextarea } from '@/components/client/AiAssist'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
@@ -97,7 +98,7 @@ function Editor({ requestId, canEditFormat, autoLoad, version }: { requestId: st
           <Loader2 size={18} className="animate-spin text-slate-400" />
         </div>
       ) : (
-        <textarea
+        <AiTextarea aiRequestId={requestId} aiContext="message"
           ref={ta}
           value={text}
           onChange={(e) => setText(e.target.value)}

@@ -1,6 +1,7 @@
 'use client'
 // L1 (6f) Prescription & lab results. Doctors on the team write / sign the e-Rx; everyone else reads.
 // Lab results: pending with ETA, the care team can enter a value / flag.
+import { AiTextarea } from '@/components/client/AiAssist'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { FileText, Loader2, Plus, ShieldCheck, Trash2 } from 'lucide-react'
@@ -133,7 +134,7 @@ export function RxScreen({
         <>
           <div className="mt-3 text-[12px] font-semibold text-slate-500">Dx</div>
           {editable ? (
-            <textarea value={dx} onChange={(e) => setDx(e.target.value)} placeholder="Diagnosis" className="hc-input mt-1 min-h-[60px] text-[15px]" />
+            <AiTextarea aiRequestId={id} aiContext="notes" value={dx} onChange={(e) => setDx(e.target.value)} placeholder="Diagnosis" className="hc-input mt-1 min-h-[60px] text-[15px]" />
           ) : (
             <div className="mt-0.5 whitespace-pre-wrap text-[15px] leading-[22px]">{dx || '—'}</div>
           )}
@@ -172,7 +173,7 @@ export function RxScreen({
           )}
           <div className="mt-3 text-[12px] font-semibold text-slate-500">Advice &amp; follow-up</div>
           {editable ? (
-            <textarea value={advice} onChange={(e) => setAdvice(e.target.value)} placeholder="Advice, tests, follow-up" className="hc-input mt-1 min-h-[70px] text-[15px]" />
+            <AiTextarea aiRequestId={id} aiContext="notes" value={advice} onChange={(e) => setAdvice(e.target.value)} placeholder="Advice, tests, follow-up" className="hc-input mt-1 min-h-[70px] text-[15px]" />
           ) : (
             <div className="mt-0.5 whitespace-pre-wrap text-[15px] leading-[22px]">{advice || '—'}</div>
           )}

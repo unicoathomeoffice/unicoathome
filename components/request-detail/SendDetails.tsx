@@ -2,6 +2,7 @@
 // Staff links → Send: the visit's details to one team member's WhatsApp. Tick the blocks (visit, notes, staff,
 // transport, bill, their bag & checklist link) and the request's files to attach (H360 bill copy, prescription…); the
 // text can be edited before sending. Everything waits in the Outbox for approval; the HC number is never in it.
+import { AiTextarea } from '@/components/client/AiAssist'
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { FileText, Image as ImageIcon, Loader2, RotateCcw, Send } from 'lucide-react'
@@ -160,7 +161,7 @@ export function SendDetails({ requestId, member, onClose }: { requestId: string;
                 </button>
               )}
             </div>
-            <textarea
+            <AiTextarea aiRequestId={requestId} aiContext="message"
               className="hc-input min-h-[260px] font-mono text-[12.5px] leading-[19px]"
               value={text}
               onChange={(e) => {

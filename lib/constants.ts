@@ -72,6 +72,8 @@ export const PERMISSIONS = {
   'reports.view': ['SUPER_ADMIN', 'HC_ADMIN', 'VIEWER'],
   'audit.view': ['SUPER_ADMIN', 'HC_ADMIN'],
   'approvals.decide': ['SUPER_ADMIN', 'HC_ADMIN'],
+  // AI writing help (DeepSeek) on text boxes — only when the person presses an AI button (Settings → AI)
+  'ai.use': ['SUPER_ADMIN', 'HC_ADMIN'],
 } as const satisfies Record<string, readonly Role[]>
 export type Permission = keyof typeof PERMISSIONS
 

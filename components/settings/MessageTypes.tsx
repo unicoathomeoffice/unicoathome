@@ -1,6 +1,7 @@
 'use client'
 // Settings → Message types: the ready texts of "Send a message" (who gets each, fixed people such as the billing desk,
 // whether staff may send it from the app) and the group message's optional extra lines.
+import { AiTextarea } from '@/components/client/AiAssist'
 import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ChevronDown, Loader2, MessageSquarePlus, Plus, Save, Trash2, X } from 'lucide-react'
@@ -168,7 +169,7 @@ function TypeEditor({ t, groups, builtin, onChange, onDelete }: { t: QType; grou
       </div>
       <div>
         <span className="hc-label">Text</span>
-        <textarea ref={ta} className="hc-input hc-scroll min-h-[170px] w-full py-2.5 leading-[21px]" value={t.body} maxLength={1500} onChange={(e) => onChange({ body: e.target.value })} />
+        <AiTextarea aiContext="template" ref={ta} className="hc-input hc-scroll min-h-[170px] w-full py-2.5 leading-[21px]" value={t.body} maxLength={1500} onChange={(e) => onChange({ body: e.target.value })} />
         <div className="mt-1.5 flex flex-wrap gap-1">
           {FIELDS.map((k) => (
             <button key={k} type="button" onClick={() => insert(k)} className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11.5px] text-slate-600 hover:bg-primary-50 hover:text-primary-700">

@@ -35,6 +35,7 @@ const ENV: { key: string; need: 'required' | 'email' | 'recommended' | 'optional
   { key: 'CRON_SECRET', need: 'recommended', what: 'Lets Vercel Cron run the sweep / digest jobs' },
   { key: 'WA_DEFAULT_COUNTRY', need: 'optional', what: 'Country code for WhatsApp numbers (default 880)' },
   { key: 'HOSPITAL_PHONE', need: 'optional', what: 'Hotline shown in messages (can also be set here)' },
+  { key: 'DEEPSEEK_API_KEY', need: 'optional', what: 'AI writing help (Settings → AI writing help) — DeepSeek platform key' },
 ]
 
 /** "0 14 * * *" (UTC) → "daily 20:00" (Dhaka) */
@@ -135,6 +136,7 @@ export default async function SettingsPage() {
             { href: '/settings/message-types', icon: FileText, label: 'Message types', sub: 'Send a message: staff request to HOD, bill request · group message lines' },
             { href: '/settings/checklists', icon: FileText, label: 'Visit checklists', sub: 'Printable checklist per service · blank forms for offline visits' },
             { href: '/settings/tubes', icon: FileText, label: 'Sample tubes', sub: 'Which coloured tube each test needs · labels for the collector' },
+            { href: '/settings/ai', icon: FileText, label: 'AI writing help', sub: 'DeepSeek in every text box · costs, limits, what it learned' },
             { href: '/messages', icon: BellRing, label: 'Messages log', sub: 'Every email, WhatsApp and push with status' },
             { href: '/audit', icon: FileText, label: 'Audit log', sub: 'Append-only record of every change' },
           ].map((l) => (

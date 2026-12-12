@@ -1,5 +1,6 @@
 'use client'
 // Custom messages: to the patient of a request (ComposeButton) and to staff groups / people (BroadcastButton).
+import { AiInput, AiTextarea } from '@/components/client/AiAssist'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Loader2, Mail, Megaphone, MessageCircle, Send } from 'lucide-react'
@@ -76,12 +77,12 @@ export function ComposeButton({ requestId, contact, whatsappLive }: { requestId:
           {channel === 'EMAIL' && (
             <label className="block">
               <span className="hc-label">Subject</span>
-              <input className="hc-input" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Unico Hospitals · your home care visit" />
+              <AiInput aiContext="message" aiRequestId={requestId} className="hc-input" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Unico Hospitals · your home care visit" />
             </label>
           )}
           <label className="block">
             <span className="hc-label">Message</span>
-            <textarea className="hc-input" rows={9} value={text} onChange={(e) => setText(e.target.value)} />
+            <AiTextarea aiRequestId={requestId} aiContext="message" className="hc-input" rows={9} value={text} onChange={(e) => setText(e.target.value)} />
           </label>
           <p className="text-[12.5px] text-slate-500">{channel === 'WHATSAPP' ? (whatsappLive ? 'Sent from the hospital WhatsApp automatically and logged under Messages.' : 'WhatsApp is not connected: the message opens in your WhatsApp pre-filled, and is logged as prepared.') : 'Sent from the department Gmail and logged under Messages.'}</p>
         </div>
@@ -185,11 +186,11 @@ export function BroadcastButton({ people }: { people: { id: string; name: string
           </div>
           <label className="block">
             <span className="hc-label">Title</span>
-            <input className="hc-input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Duty roster change on Friday" />
+            <AiInput aiContext="message" className="hc-input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Duty roster change on Friday" />
           </label>
           <label className="block">
             <span className="hc-label">Message</span>
-            <textarea className="hc-input" rows={7} value={text} onChange={(e) => setText(e.target.value)} />
+            <AiTextarea aiContext="message" className="hc-input" rows={7} value={text} onChange={(e) => setText(e.target.value)} />
           </label>
         </div>
       </Drawer>

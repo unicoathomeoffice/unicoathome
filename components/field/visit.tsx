@@ -1,6 +1,7 @@
 'use client'
 // M05 visit detail islands: action bar (next step only), M06 accept/decline sheet, overflow menu,
 // live timer widget, petty cash (S5) sheet.
+import { AiTextarea } from '@/components/client/AiAssist'
 import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -94,7 +95,7 @@ export function AcceptSheet({ r, open, onClose, primary, assignedBy }: { r: any;
               <Radio key={x} on={reason === x} label={x} onClick={() => (setReason(x), setErr(false))} />
             ))}
           </div>
-          {reason && <textarea className="hc-input mt-2 min-h-[64px] text-[15px]" placeholder="Note to coordinator (optional)" value={note} onChange={(e) => setNote(e.target.value)} />}
+          {reason && <AiTextarea aiRequestId={String(r._id ?? r.id)} aiContext="reason" className="hc-input mt-2 min-h-[64px] text-[15px]" placeholder="Note to coordinator (optional)" value={note} onChange={(e) => setNote(e.target.value)} />}
         </>
       ) : (
         <div className="mt-3.5 text-[13px] text-slate-500">You are on the care team for this visit. Only the primary staff member can decline.</div>

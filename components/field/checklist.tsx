@@ -1,5 +1,6 @@
 'use client'
 // M08 Checklist (M08-e "by the book"): 28px boxes, mandatory star, stamped time pill, note link, optimistic ticks.
+import { AiTextarea } from '@/components/client/AiAssist'
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -296,7 +297,7 @@ export function ChecklistScreen({
           </button>
         }
       >
-        <textarea autoFocus className="hc-input min-h-[110px] text-[15px]" value={noteText} onChange={(e) => setNoteText(e.target.value)} placeholder="e.g. Sacral area intact, no redness" />
+        <AiTextarea aiRequestId={id} aiContext="notes" autoFocus className="hc-input min-h-[110px] text-[15px]" value={noteText} onChange={(e) => setNoteText(e.target.value)} placeholder="e.g. Sacral area intact, no redness" />
         <div className="h-2" />
       </Sheet>
 

@@ -1,4 +1,5 @@
 'use client'
+import { AiTextarea } from '@/components/client/AiAssist'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -446,7 +447,7 @@ export function NewRequestForm({ me, services, initialPatient, from, backHref }:
         />
         <div>
           <FLabel>Reason for the coordinator</FLabel>
-          <textarea className="hc-input hc-input-lg h-[104px] py-2.5 leading-6" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="What should happen at the next visit, and why?" />
+          <AiTextarea aiContext="reason" className="hc-input hc-input-lg h-[104px] py-2.5 leading-6" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="What should happen at the next visit, and why?" />
         </div>
         <div className="flex items-center gap-3 rounded-card bg-white px-4 py-3 shadow-card">
           <div className="flex size-9 flex-none items-center justify-center rounded-full bg-primary-50 text-[12px] font-bold text-primary-700">{me.initials}</div>
@@ -560,7 +561,7 @@ export function NewRequestForm({ me, services, initialPatient, from, backHref }:
         </div>
         <div>
           <FLabel>Notes for the coordinator</FLabel>
-          <textarea className="hc-input hc-input-lg h-[76px] py-2.5" placeholder="Optional" value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <AiTextarea aiContext="notes" className="hc-input hc-input-lg h-[76px] py-2.5" placeholder="Optional" value={notes} onChange={(e) => setNotes(e.target.value)} />
         </div>
         <button type="button" onClick={() => setMode(1)} className="flex h-11 items-center justify-center rounded-xl border-[1.5px] border-dashed border-slate-300 text-[14px] font-semibold text-primary-700">
           More details · priority, slot, clinical{me.canAssign ? ', assign staff' : ''}
@@ -773,7 +774,7 @@ export function NewRequestForm({ me, services, initialPatient, from, backHref }:
           {miniCard([codes.map((c) => svcByCode[c]?.name).join(', ') || other, date && dayLabel(date), slot || time].filter(Boolean).join(' · '))}
           <div>
             <FLabel>Chief complaint</FLabel>
-            <textarea className="hc-input hc-input-lg h-[104px] py-2.5 leading-6" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Why is the visit needed?" />
+            <AiTextarea aiContext="reason" className="hc-input hc-input-lg h-[104px] py-2.5 leading-6" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Why is the visit needed?" />
           </div>
           <div className="grid grid-cols-2 gap-2.5">
             <div>
@@ -817,7 +818,7 @@ export function NewRequestForm({ me, services, initialPatient, from, backHref }:
           </div>
           <div>
             <FLabel>Internal remarks</FLabel>
-            <textarea className="hc-input hc-input-lg h-[76px] py-2.5" placeholder="Visible to coordinator only" value={remarks} onChange={(e) => setRemarks(e.target.value)} />
+            <AiTextarea aiContext="remarks" className="hc-input hc-input-lg h-[76px] py-2.5" placeholder="Visible to coordinator only" value={remarks} onChange={(e) => setRemarks(e.target.value)} />
           </div>
           {notifyParams && <NotifyPicker params={notifyParams} value={notify} onChange={setNotify} />}
           {dupCard}
@@ -857,7 +858,7 @@ export function NewRequestForm({ me, services, initialPatient, from, backHref }:
           )}
           <div>
             <FLabel>Instructions to team</FLabel>
-            <textarea className="hc-input hc-input-lg h-20 py-2.5" placeholder="Optional" value={instructions} onChange={(e) => setInstructions(e.target.value)} />
+            <AiTextarea aiContext="instructions" className="hc-input hc-input-lg h-20 py-2.5" placeholder="Optional" value={instructions} onChange={(e) => setInstructions(e.target.value)} />
           </div>
           {notifyParams && <NotifyPicker params={notifyParams} value={notify} onChange={setNotify} />}
           {dupCard}

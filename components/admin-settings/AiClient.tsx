@@ -1,0 +1,242 @@
+'use client'
+// Settings → AI: the limits and switches form, the connection test, and what the AI has learned (words and remembered
+// answers — masked) with correct / delete / clear all.
+import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { Check, Loader2, PlugZap, RotateCcw, Save, Trash2 } from 'lucide-react'
+import { api, Toggle, useToast } from '@/components/client'
+import { Card, CardHeader, btnClass } from '@/components/ui'
+import { cx } from '@/lib/format'
+
+type AiSettings = {
+  enabled: boolean
+  model: string
+  monthlyUsd: number
+  dailyUsd: number
+  perUserDaily: number
+  economyAtPct: number
+  economy: boolean
+  maskPatientData: boolean
+  memory: boolean
+  suggestions: boolean
+  dictionary: boolean
+  retentionMonths: number
+  bdtPerUsd: number
+  prices: { input: number; cacheHit: number; output: number }
+  off: string[]
+  actionCaps: Record<string, number>
+  prompts: Record<string, string>
+}
+
+function Num({ label, value, onChange, step = 1, suffix, hint }: { label: string; value: number; onChange: (n: number) => void; step?: number; suffix?: string; hint?: string }) {
+  return (
+    <label className="flex flex-col gap-1">
+      <span className="hc-label !mb-0">{label}</span>
+      <span className="flex items-center gap-1.5">
+        <input type="number" step={step} min={0} className="hc-input h-9" value={value} onChange={(e) => onChange(Number(e.target.value) || 0)} />
+        {suffix && <span className="flex-none text-[12px] text-slate-500">{suffix}</span>}
+      </span>
+      {hint && <span className="text-[11px] text-slate-500">{hint}</span>}
+    </label>
+  )
+}
+
+export function AiSettingsForm({ initial, actions }: { initial: AiSettings; actions: { id: string; label: string; prompt: string }[] }) {
+  const router = useRouter()
+  const toast = useToast()
+  const [v, setV] = useState<AiSettings>(initial)
+  const [busy, setBusy] = useState(false)
+  const [dirty, setDirty] = useState(false)
+  const [openPrompt, setOpenPrompt] = useState<string | null>(null)
+  const set = (p: Partial<AiSettings>) => {
+    setV((x) => ({ ...x, ...p }))
+    setDirty(true)
+  }
+  async function save() {
+    setBusy(true)
+    try {
+      await api('/settings', { method: 'PATCH', body: { key: 'ai', value: v } })
+      toast('AI settings saved', 'ok')
+      setDirty(false)
+      router.refresh()
+    } catch (e: any) {
+      toast(e.message, 'err')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Card>
+      <CardHeader title="Limits & switches" sub="Applied at once to every AI press" />
+      <div className="flex flex-col gap-3">
+        <Toggle on={v.enabled} onChange={(x) => set({ enabled: x })} label="AI writing help is on" />
+        <div className="grid grid-cols-2 gap-3">
+          <Num label="Monthly budget" value={v.monthlyUsd} step={0.5} suffix="US$" onChange={(n) => set({ monthlyUsd: n })} hint={`≈ ৳${Math.round(v.monthlyUsd * v.bdtPerUsd)}`} />
+          <Num label="Daily budget" value={v.dailyUsd} step={0.1} suffix="US$" onChange={(n) => set({ dailyUsd: n })} hint={v.dailyUsd > 0 ? undefined : `auto: $${(v.monthlyUsd / 15).toFixed(2)} (monthly ÷ 15)`} />
+          <Num label="Presses per person per day" value={v.perUserDaily} onChange={(n) => set({ perUserDaily: Math.round(n) })} hint="0 = no cap" />
+          <Num label="Economy mode from" value={v.economyAtPct} suffix="% of month" onChange={(n) => set({ economyAtPct: Math.round(n) })} hint="shorter answers; visit tools for admins only" />
+        </div>
+        <Toggle on={v.economy} onChange={(x) => set({ economy: x })} label="Economy mode now (shorter answers, heavy tools for admins only)" />
+        <Toggle on={v.maskPatientData} onChange={(x) => set({ maskPatientData: x })} label="Hide patient names, numbers, UHID and address from DeepSeek" />
+        <div className="mt-1 text-[12px] font-bold uppercase tracking-wide text-slate-500">Learning (makes it cheaper)</div>
+        <Toggle on={v.memory} onChange={(x) => set({ memory: x })} label="Remember accepted answers — the same request is free next time" />
+        <Toggle on={v.dictionary} onChange={(x) => set({ dictionary: x })} label="Learn spelling / Banglish words — 'Fix spelling only' without AI when it can" />
+        <Toggle on={v.suggestions} onChange={(x) => set({ suggestions: x })} label="'Common here' chips — the most accepted wordings per box" />
+        <Num label="Keep learned data for" value={v.retentionMonths} suffix="months" onChange={(n) => set({ retentionMonths: Math.max(1, Math.round(n)) })} />
+        <div className="mt-1 text-[12px] font-bold uppercase tracking-wide text-slate-500">Prices · US$ per 1M tokens</div>
+        <div className="grid grid-cols-3 gap-2">
+          <Num label="Input" value={v.prices.input} step={0.01} onChange={(n) => set({ prices: { ...v.prices, input: n } })} />
+          <Num label="Cached input" value={v.prices.cacheHit} step={0.001} onChange={(n) => set({ prices: { ...v.prices, cacheHit: n } })} />
+          <Num label="Output" value={v.prices.output} step={0.01} onChange={(n) => set({ prices: { ...v.prices, output: n } })} />
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <label className="flex flex-col gap-1">
+            <span className="hc-label !mb-0">Model</span>
+            <input className="hc-input h-9" value={v.model} onChange={(e) => set({ model: e.target.value })} />
+          </label>
+          <Num label="৳ per US$" value={v.bdtPerUsd} step={0.5} onChange={(n) => set({ bdtPerUsd: n })} />
+        </div>
+
+        <div className="mt-1 text-[12px] font-bold uppercase tracking-wide text-slate-500">Actions</div>
+        <div className="flex flex-col divide-y divide-slate-100 rounded-lg ring-1 ring-slate-200">
+          {actions.map((a) => {
+            const on = !v.off.includes(a.id)
+            return (
+              <div key={a.id} className="px-3 py-2">
+                <div className="flex items-center gap-2">
+                  <input type="checkbox" className="size-4 accent-[#7C3AED]" checked={on} onChange={(e) => set({ off: e.target.checked ? v.off.filter((x) => x !== a.id) : [...v.off, a.id] })} />
+                  <span className={cx('min-w-0 flex-1 text-[13px] font-semibold', !on && 'text-slate-400')}>{a.label}</span>
+                  <input type="number" min={0} className="hc-input h-7 w-[70px] py-0 text-[12px]" title="Daily limit for this action (0 = none)" value={v.actionCaps?.[a.id] ?? 0} onChange={(e) => set({ actionCaps: { ...v.actionCaps, [a.id]: Math.max(0, Math.round(Number(e.target.value) || 0)) } })} />
+                  <button type="button" onClick={() => setOpenPrompt(openPrompt === a.id ? null : a.id)} className="text-[12px] font-semibold text-[#6D28D9] hover:underline">
+                    {v.prompts?.[a.id]?.trim() ? 'Own instruction' : 'Instruction'}
+                  </button>
+                </div>
+                {openPrompt === a.id && (
+                  <div className="mt-2 flex flex-col gap-1.5">
+                    <textarea className="hc-input min-h-[80px] text-[12.5px]" value={v.prompts?.[a.id] ?? ''} placeholder={a.prompt} onChange={(e) => set({ prompts: { ...v.prompts, [a.id]: e.target.value } })} />
+                    <div className="flex items-center justify-between text-[11.5px] text-slate-500">
+                      <span>Blank = the built-in instruction (shown faded). The shared safety rules always apply.</span>
+                      {v.prompts?.[a.id]?.trim() && (
+                        <button type="button" onClick={() => set({ prompts: { ...v.prompts, [a.id]: '' } })} className="inline-flex items-center gap-1 font-semibold text-slate-600">
+                          <RotateCcw size={12} /> Built-in
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </div>
+        <div className="sticky bottom-0 -mx-5 mt-2 flex items-center justify-end gap-3 border-t border-slate-100 bg-white px-5 pt-3">
+          {dirty && <span className="text-[12.5px] text-[#B45309]">Unsaved changes</span>}
+          <button type="button" disabled={busy || !dirty} onClick={save} className={btnClass('p')}>
+            {busy ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Save
+          </button>
+        </div>
+      </div>
+    </Card>
+  )
+}
+
+export function AiTestButton({ disabled }: { disabled?: boolean }) {
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  async function test() {
+    setBusy(true)
+    try {
+      const r = await api<{ ok: boolean; answer?: string; ms?: number; error?: string }>('/ai/test', { body: {} })
+      toast(r.ok ? `DeepSeek answered "${r.answer}" in ${((r.ms ?? 0) / 1000).toFixed(1)} s` : r.error ?? 'No answer', r.ok ? 'ok' : 'err')
+    } catch (e: any) {
+      toast(e.message, 'err')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <button type="button" disabled={disabled || busy} onClick={test} className={btnClass('o', 'sm')} title="One tiny AI call to check the key">
+      {busy ? <Loader2 size={14} className="animate-spin" /> : <PlugZap size={14} />} Test
+    </button>
+  )
+}
+
+type Learned = { words: { id: string; wrong: string; right: string; n: number }[]; memory: { id: string; context: string; action: string; inMasked: string; outMasked: string; accepted: number; rejected: number; uses: number }[]; memoryCount: number }
+
+export function AiLearned() {
+  const toast = useToast()
+  const [d, setD] = useState<Learned | null>(null)
+  const [edit, setEdit] = useState<Record<string, string>>({})
+  const load = () => api<Learned>('/ai/learned').then(setD).catch(() => setD({ words: [], memory: [], memoryCount: 0 }))
+  useEffect(() => {
+    void load()
+  }, [])
+  async function op(body: Record<string, unknown>, ok: string) {
+    try {
+      await api('/ai/learned', { body })
+      toast(ok, 'ok')
+      void load()
+    } catch (e: any) {
+      toast(e.message, 'err')
+    }
+  }
+  if (!d) return null
+  return (
+    <Card>
+      <CardHeader
+        title="What the AI has learned"
+        sub={`${d.words.length} words · ${d.memoryCount} remembered answers (patient data masked). Answers from here are free.`}
+        right={
+          (d.words.length > 0 || d.memoryCount > 0) && (
+            <button type="button" onClick={() => confirm('Clear everything the AI has learned? Answers will cost again until it learns anew.') && op({ op: 'clearAll' }, 'Learned data cleared')} className={btnClass('o', 'sm')}>
+              <Trash2 size={14} /> Clear all
+            </button>
+          )
+        }
+      />
+      <div className="grid gap-5 lg:grid-cols-2">
+        <div>
+          <div className="mb-1.5 text-[12px] font-bold uppercase text-slate-500">Learned words</div>
+          <div className="flex max-h-[320px] flex-col divide-y divide-slate-100 overflow-y-auto text-[12.5px]">
+            {d.words.map((w) => (
+              <div key={w.id} className="flex items-center gap-2 py-1">
+                <span className="w-[110px] truncate text-slate-500 line-through">{w.wrong}</span>→
+                <input className="hc-input h-7 flex-1 py-0 text-[12.5px]" value={edit[w.id] ?? w.right} onChange={(e) => setEdit({ ...edit, [w.id]: e.target.value })} />
+                {edit[w.id] != null && edit[w.id] !== w.right && (
+                  <button type="button" title="Save" onClick={() => op({ op: 'word', id: w.id, right: edit[w.id] }, 'Word corrected')} className="flex size-7 items-center justify-center rounded text-[#15803D] hover:bg-slate-100">
+                    <Check size={14} />
+                  </button>
+                )}
+                <span className="text-[11px] text-slate-400">×{w.n}</span>
+                <button type="button" title="Delete" onClick={() => op({ op: 'deleteWord', id: w.id }, 'Word removed')} className="flex size-7 items-center justify-center rounded text-slate-400 hover:bg-slate-100">
+                  <Trash2 size={13} />
+                </button>
+              </div>
+            ))}
+            {!d.words.length && <div className="py-2 text-slate-500">Nothing yet — words are learned when staff accept a spelling or Banglish fix.</div>}
+          </div>
+        </div>
+        <div>
+          <div className="mb-1.5 text-[12px] font-bold uppercase text-slate-500">Most used remembered answers</div>
+          <div className="flex max-h-[320px] flex-col divide-y divide-slate-100 overflow-y-auto text-[12px]">
+            {d.memory.map((m) => (
+              <div key={m.id} className="flex gap-2 py-1.5">
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-slate-500">{m.inMasked}</div>
+                  <div className="truncate font-medium">→ {m.outMasked}</div>
+                  <div className="text-[10.5px] text-slate-400">
+                    {m.action} · {m.context} · used {m.uses}× · accepted {m.accepted}
+                    {m.rejected ? ` · rejected ${m.rejected}` : ''}
+                  </div>
+                </div>
+                <button type="button" title="Forget this answer" onClick={() => op({ op: 'deleteMemory', id: m.id }, 'Answer forgotten')} className="flex size-7 flex-none items-center justify-center rounded text-slate-400 hover:bg-slate-100">
+                  <Trash2 size={13} />
+                </button>
+              </div>
+            ))}
+            {!d.memory.length && <div className="py-2 text-slate-500">Nothing yet — answers are remembered when staff press Replace.</div>}
+          </div>
+        </div>
+      </div>
+    </Card>
+  )
+}

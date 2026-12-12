@@ -1,6 +1,7 @@
 'use client'
 // Settings → Visit checklists: the printable checklist for each service (sections; items: tick · Yes/No/N.A. · answer
 // line · choice · table · note box), the shared sections printed with every form, a live preview and "Print blank".
+import { AiTextarea } from '@/components/client/AiAssist'
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowDown, ArrowUp, Copy, Download, Eye, Loader2, Plus, Printer, RotateCcw, Save, Star, Trash2, Upload } from 'lucide-react'
@@ -303,7 +304,7 @@ export function ChecklistForms({ initial, services, org }: { initial: CkForm[]; 
                           <Star size={15} fill={it.critical ? 'currentColor' : 'none'} />
                         </button>
                         {it.kind === 'info' ? (
-                          <textarea className="hc-input min-h-[64px] min-w-[200px] flex-1 py-1.5 text-[13px]" value={it.label} placeholder="Text printed in a box (★ = red warning box)" onChange={(e) => setItem(si, ii, { label: e.target.value })} />
+                          <AiTextarea aiContext="general" className="hc-input min-h-[64px] min-w-[200px] flex-1 py-1.5 text-[13px]" value={it.label} placeholder="Text printed in a box (★ = red warning box)" onChange={(e) => setItem(si, ii, { label: e.target.value })} />
                         ) : (
                           <input className="hc-input h-9 min-w-[200px] flex-1" value={it.label} placeholder={it.kind === 'table' ? 'Table name' : 'What to check or do'} onChange={(e) => setItem(si, ii, { label: e.target.value })} />
                         )}

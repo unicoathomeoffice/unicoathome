@@ -52,6 +52,30 @@ export const DEFAULT_SETTINGS = {
     holdNew: false, // unconfirmed (new) requests also occupy their slot
   },
   /** Google Maps cost control (free tier). Public pages fall back to OpenStreetMap when a cap is reached. */
+  /** AI writing help (lib/ai, Settings → AI) — runs only when a person presses an AI button; key in env DEEPSEEK_API_KEY */
+  ai: {
+    enabled: true,
+    model: 'deepseek-chat',
+    monthlyUsd: 5,
+    dailyUsd: 0, // 0 = auto (monthly ÷ 15)
+    perUserDaily: 100, // AI presses per person per day
+    economyAtPct: 80, // economy mode from this share of the monthly budget
+    economy: false, // economy mode switched on by hand
+    maskPatientData: true, // patient names, numbers, UHID and address never reach DeepSeek
+    memory: true, // answer repeats from what was learned (free)
+    suggestions: true, // "Common here" chips from accepted answers
+    dictionary: true, // learned spelling / Banglish words
+    retentionMonths: 12,
+    bdtPerUsd: 120,
+    /** US$ per 1M tokens — check DeepSeek's pricing page and update here if it changes */
+    prices: { input: 0.28, cacheHit: 0.028, output: 0.42 },
+    /** actions switched off, e.g. ['en_to_bn'] */
+    off: [] as string[],
+    /** optional daily caps per action, e.g. { summary: 30 } */
+    actionCaps: {} as Record<string, number>,
+    /** admin's own instruction per action (blank = built-in) */
+    prompts: {} as Record<string, string>,
+  },
   maps: {
     useGoogle: true, // when false, everything runs on free OpenStreetMap even if a key exists
     monthlyFree: 10000, // Google's free calls per month per API, Essentials tier (Pro APIs get half: lib/maps-usage.ts)

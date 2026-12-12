@@ -1,4 +1,5 @@
 'use client'
+import { AiTextarea } from '@/components/client/AiAssist'
 import { useMemo, useState } from 'react'
 import { Check, Loader2, ChevronDown, HeartHandshake, X } from 'lucide-react'
 import { api, useAction, useToast, Toggle } from '@/components/client'
@@ -197,7 +198,7 @@ export function AssignForm({ id, requestNo, candidates, need, initialTeam, initi
 
       <div>
         <FLabel>Instructions to team</FLabel>
-        <textarea className="hc-input hc-input-lg h-20 py-2.5" placeholder="Optional" value={instructions} onChange={(e) => setInstructions(e.target.value)} />
+        <AiTextarea aiRequestId={id} aiContext="instructions" className="hc-input hc-input-lg h-20 py-2.5" placeholder="Optional" value={instructions} onChange={(e) => setInstructions(e.target.value)} />
       </div>
       {canAccept && (
         <div className="flex items-center justify-between gap-3 rounded-card bg-[#FFFBEB] px-3.5 py-3 ring-1 ring-[#FDE68A]">

@@ -3,6 +3,7 @@
 // groups follow a service category; custom groups pick services) and/or the Unico car + claims (built-in Security and
 // Transport groups). Each group has people (name, designation, WhatsApp — for new requests optionally limited to some
 // services) and can have its own new-request message. Sent from the paired hospital number (lib/services/hod.ts).
+import { AiTextarea } from '@/components/client/AiAssist'
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -226,7 +227,7 @@ export function HodContacts({ initial, services, wa }: { initial: { enabled: boo
                   </button>
                   {msgOpen === g.id && (
                     <div className="mt-1.5">
-                      <textarea className="hc-input text-[13px]" rows={4} value={g.message ?? ''} onChange={(e) => updG(g.id, { message: e.target.value })} placeholder="Leave empty to use the shared “New request → head of department” template" />
+                      <AiTextarea aiContext="template" className="hc-input text-[13px]" rows={4} value={g.message ?? ''} onChange={(e) => updG(g.id, { message: e.target.value })} placeholder="Leave empty to use the shared “New request → head of department” template" />
                       <div className="mt-1 text-[11px] leading-[16px] text-slate-400">Placeholders: {PLACEHOLDERS}</div>
                     </div>
                   )}

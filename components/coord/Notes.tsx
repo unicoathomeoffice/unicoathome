@@ -1,4 +1,5 @@
 'use client'
+import { AiTextarea } from '@/components/client/AiAssist'
 import { useEffect, useRef, useState } from 'react'
 import { Check, ChevronDown, Loader2, Mic, MicOff, MoreVertical, PenLine, Search, Trash2, X } from 'lucide-react'
 import { api, useAction, Sheet, Segmented } from '@/components/client'
@@ -190,7 +191,7 @@ function NoteSheet({ open, onClose, draft, me, canSearchPatients, allVisits }: {
         </div>
       )}
       <div className="relative mt-3">
-        <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="Write the note…" className="h-[140px] w-full resize-none rounded-xl border-[1.5px] border-slate-300 bg-white px-3.5 py-3 pb-12 text-[15px] leading-6 outline-none focus:border-primary" />
+        <AiTextarea aiContext="notes" value={text} onChange={(e) => setText(e.target.value)} placeholder="Write the note…" className="h-[140px] w-full resize-none rounded-xl border-[1.5px] border-slate-300 bg-white px-3.5 py-3 pb-12 text-[15px] leading-6 outline-none focus:border-primary" />
         <button type="button" onClick={dictate} className={cx('absolute bottom-3 right-3 flex size-9 items-center justify-center rounded-[10px]', listening ? 'bg-[#DC2626] text-white' : 'bg-slate-100 text-slate-700')} aria-label="Dictate">
           {listening ? <MicOff size={18} /> : <Mic size={18} />}
         </button>

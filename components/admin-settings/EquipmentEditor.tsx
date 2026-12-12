@@ -2,6 +2,7 @@
 // Settings → Equipment & consumables: the catalog the services' bags are built from (Settings → Services) — name,
 // picture, equipment (comes back) or consumable (used up), unit — and the store: how many are in stock. Consumables
 // recorded on visits are taken out of the stock automatically (lib/services/stock.ts). Items in use can only be hidden.
+import { AiTextarea } from '@/components/client/AiAssist'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -344,7 +345,7 @@ function EditItem({
         </label>
         <label>
           <span className="hc-label">Notes</span>
-          <textarea className="hc-input" rows={2} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} placeholder="Size, brand, where it is kept…" />
+          <AiTextarea aiContext="notes" className="hc-input" rows={2} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} placeholder="Size, brand, where it is kept…" />
         </label>
         <label className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2.5 text-[13px]">
           <span>

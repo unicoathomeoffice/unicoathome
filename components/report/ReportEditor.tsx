@@ -2,7 +2,8 @@
 // Visit report editor: build the report from medical blocks (add · move · hide · remove), write the clinical text in
 // a small rich-text editor, edit the vitals / medication tables, then save the draft, finalise, print / PDF or save
 // as an image. The sheet is the same one the print page shows (components/report/ReportSheet.tsx).
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { AiTextarea, useAiAssist } from '@/components/client/AiAssist'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
@@ -252,6 +253,7 @@ export function ReportEditor({ requestId, requestNo, data, initial, saved, statu
   }
 
   return (
+    <ReportReq.Provider value={requestId}>
     <div className="hc-scroll min-h-0 min-w-0 flex-1 overflow-y-auto bg-slate-100 print:overflow-visible">
       <style>{`@page { size: A4; margin: 0 } @media print { html, body { background: #fff } .sheet { box-shadow: none !important; margin: 0 !important } .hc-edit-ui, .no-print { display: none !important } } .hc-exporting .hc-edit-ui, .hc-exporting [data-hidden="1"] { display: none !important } .hc-exporting [data-blk] { box-shadow: none !important; background: transparent !important; opacity: 1 !important } @media print { [data-hidden="1"] { display: none !important } [data-blk] { box-shadow: none !important; background: transparent !important } } @media print { body * { visibility: hidden !important } .sheet, .sheet * { visibility: visible !important } .sheet { position: absolute; left: 0; top: 0 } .hc-edit-ui { display: none !important } }`}</style>
       {/* top bar */}
@@ -386,6 +388,7 @@ export function ReportEditor({ requestId, requestNo, data, initial, saved, statu
         </div>
       </div>
     </div>
+    </ReportReq.Provider>
   )
 }
 
@@ -596,7 +599,7 @@ function AutoBlockEditor({ b, d, view, onPatch }: { b: ReportBlock; d: ReportDat
           <div key={i}>
             <input aria-label="Label" className={cx(field, 'text-[11px] font-bold uppercase tracking-[.08em] text-primary-700')} value={c[0] ?? ''} onChange={(e) => set(i, 0, e.target.value)} />
             <input aria-label="Heading" className={cx(field, 'text-[16px] font-bold')} value={c[1] ?? ''} onChange={(e) => set(i, 1, e.target.value)} />
-            <textarea aria-label="Details" rows={Math.max(3, (c[2] ?? '').split('\n').length + 1)} className={cx(field, 'resize-y text-[12px] leading-[18px] text-slate-700')} value={c[2] ?? ''} onChange={(e) => set(i, 2, e.target.value)} />
+            <AiTextarea aiContext="report" aria-label="Details" rows={Math.max(3, (c[2] ?? '').split('\n').length + 1)} className={cx(field, 'resize-y text-[12px] leading-[18px] text-slate-700')} value={c[2] ?? ''} onChange={(e) => set(i, 2, e.target.value)} />
           </div>
         ))}
       </div>
@@ -788,8 +791,49 @@ function VitalsEditor({ title, onTitle, rows, edited, recordedAt, onChange }: { 
 }
 
 /** A small word processor: bold, italic, underline, heading, bullet and numbered lists. */
+/** the request this report belongs to (AI masks its patient's name and numbers) */
+const ReportReq = createContext('')
+
+/** rich block HTML → plain text for the AI (paragraphs and bullets kept) */
+function htmlToText(html: string) {
+  const d = document.createElement('div')
+  d.innerHTML = html.replace(/<li[^>]*>/gi, '\n• ').replace(/<\/(p|div|h3|li)>/gi, '\n').replace(/<br\s*\/?>/gi, '\n')
+  return (d.textContent ?? '').replace(/\n{3,}/g, '\n\n').trim()
+}
+/** the AI's plain text → simple HTML: "• " lines become a list, *bold* becomes bold */
+function textToHtml(t: string) {
+  const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\*([^*\n]+)\*/g, '<b>$1</b>')
+  const out: string[] = []
+  let list: string[] = []
+  const flush = () => {
+    if (list.length) out.push(`<ul>${list.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`)
+    list = []
+  }
+  for (const line of t.split('\n')) {
+    const m = line.match(/^\s*(?:[•\-*]|\d+[.)])\s+(.*)$/)
+    if (m) list.push(m[1])
+    else {
+      flush()
+      if (line.trim()) out.push(`<p>${esc(line.trim())}</p>`)
+    }
+  }
+  flush()
+  return out.join('')
+}
+
 function RichEditor({ html, placeholder, onChange }: { html: string; placeholder: string; onChange: (html: string) => void }) {
   const ref = useRef<HTMLDivElement>(null)
+  const requestId = useContext(ReportReq)
+  const ai = useAiAssist({
+    get: () => htmlToText(ref.current?.innerHTML ?? ''),
+    put: (t) => {
+      if (!ref.current) return
+      ref.current.innerHTML = sanitizeHtml(textToHtml(t))
+      onChange(ref.current.innerHTML)
+    },
+    context: 'report',
+    requestId: requestId || undefined,
+  })
   useEffect(() => {
     if (ref.current) ref.current.innerHTML = sanitizeHtml(html) // only simple formatting from saved text
     // set once; afterwards the element owns its text
@@ -816,6 +860,7 @@ function RichEditor({ html, placeholder, onChange }: { html: string; placeholder
             {icon}
           </button>
         ))}
+        {ai.button && <span className="ml-auto">{ai.button}</span>}
       </div>
       <div
         ref={ref}
@@ -825,6 +870,7 @@ function RichEditor({ html, placeholder, onChange }: { html: string; placeholder
         onInput={() => onChange(ref.current?.innerHTML ?? '')}
         className="hc-rich min-h-[56px] px-2.5 py-2 text-[12.5px] leading-[19px] text-slate-800 outline-none empty:before:text-slate-400 empty:before:content-[attr(data-placeholder)]"
       />
+      {ai.panel && <div className="hc-edit-ui px-2 pb-2">{ai.panel}</div>}
     </div>
   )
 }

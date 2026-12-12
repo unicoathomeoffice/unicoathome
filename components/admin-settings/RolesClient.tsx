@@ -1,4 +1,5 @@
 'use client'
+import { AiTextarea } from '@/components/client/AiAssist'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Copy, Loader2, Pencil, Plus, Trash2 } from 'lucide-react'
@@ -193,7 +194,7 @@ function RoleDrawer({ role, fromRole, onClose }: { role?: CustomRoleDoc; fromRol
           />
         </Field>
         <Field label="Description" error={fe.errors.description} className="col-span-2">
-          <textarea className="hc-input" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Who gets this and why" />
+          <AiTextarea aiContext="general" className="hc-input" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Who gets this and why" />
         </Field>
       </div>
       <div className="mb-2 mt-5 flex items-center gap-2">

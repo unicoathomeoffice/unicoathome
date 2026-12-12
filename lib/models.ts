@@ -1176,6 +1176,58 @@ const ApiUsageSchema = new Schema<any>({ day: { type: String, required: true }, 
 ApiUsageSchema.index({ day: 1, provider: 1, kind: 1 }, { unique: true })
 export const ApiUsage = model('ApiUsage', ApiUsageSchema, 'api_usage')
 
+// AI writing help (lib/ai): one row per AI button press — who, which tool, tokens and cost; never the text itself
+const AiCallSchema = new Schema<any>(
+  {
+    at: { type: Date, default: Date.now, index: true },
+    userId: { type: ObjectId, ref: 'User', index: true },
+    userName: String,
+    action: String,
+    context: String,
+    requestId: { type: ObjectId, ref: 'HomecareRequest' },
+    /** ai = DeepSeek · memory / dictionary = answered from what was learned (free) */
+    source: { type: String, enum: ['ai', 'memory', 'dictionary'], default: 'ai' },
+    promptTokens: { type: Number, default: 0 },
+    completionTokens: { type: Number, default: 0 },
+    cacheHitTokens: { type: Number, default: 0 },
+    costUsd: { type: Number, default: 0 },
+    /** what a DeepSeek call would have cost (for "saved" when answered from memory) */
+    savedUsd: { type: Number, default: 0 },
+    ms: Number,
+    ok: { type: Boolean, default: true },
+    error: String,
+    /** what the person did with the answer: accepted (Replace / Insert) · edited · retried · cancelled */
+    outcome: { type: String, enum: ['accepted', 'edited', 'retried', 'cancelled', 'liked', 'disliked'] },
+    memoryId: { type: ObjectId, ref: 'AiMemory' },
+  },
+  opts,
+)
+export const AiCall = model('AiCall', AiCallSchema, 'ai_calls')
+
+// AI learning memory: accepted answers (patient data masked) so the same request is answered free next time
+const AiMemorySchema = new Schema<any>(
+  {
+    context: String,
+    action: String,
+    inHash: { type: String, index: true },
+    inMasked: String,
+    outMasked: String,
+    grams: [String],
+    accepted: { type: Number, default: 1 },
+    rejected: { type: Number, default: 0 },
+    uses: { type: Number, default: 0 },
+    lastAt: Date,
+    retired: { type: Boolean, default: false },
+  },
+  opts,
+)
+AiMemorySchema.index({ context: 1, action: 1, retired: 1, lastAt: -1 })
+export const AiMemory = model('AiMemory', AiMemorySchema, 'ai_memory')
+
+// AI learned words: spelling / Banglish → English pairs accepted by staff (Settings → AI → Learned words)
+const AiWordSchema = new Schema<any>({ wrong: { type: String, index: true, unique: true }, right: String, n: { type: Number, default: 1 }, lastAt: Date }, opts)
+export const AiWord = model('AiWord', AiWordSchema, 'ai_words')
+
 // WhatsApp (Baileys) session + lease + meta, see lib/wa (strict off: creds/keys/lock rows have different shapes)
 /**
  * No-login link for an assigned staff member (lib/services/staff-links.ts): the visit's bag + checklist. Only a hash of

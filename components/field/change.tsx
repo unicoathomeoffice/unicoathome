@@ -1,5 +1,6 @@
 'use client'
 // R1 (6c) Staff asks to reschedule / cancel / hand over a visit → coordinator approval.
+import { AiTextarea } from '@/components/client/AiAssist'
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -131,7 +132,7 @@ export function ChangeForm({ id, requestNo, sub, slots, pending }: { id: string;
 
         <label className="block">
           <span className="mb-1.5 block text-[13px] font-semibold text-slate-700">Note to coordinator</span>
-          <textarea className="hc-input min-h-[64px] border-[1.5px] text-[15px]" value={note} onChange={(e) => setNote(e.target.value)} placeholder={type === 'RESCHEDULE' ? 'e.g. Running 40 min late from Banani, can reach by 17:15.' : 'Anything the coordinator should know'} />
+          <AiTextarea aiRequestId={id} aiContext="reason" className="hc-input min-h-[64px] border-[1.5px] text-[15px]" value={note} onChange={(e) => setNote(e.target.value)} placeholder={type === 'RESCHEDULE' ? 'e.g. Running 40 min late from Banani, can reach by 17:15.' : 'Anything the coordinator should know'} />
         </label>
         <div className="flex items-center justify-between gap-3 rounded-card bg-white px-4 py-3 shadow-card">
           <span className="text-[14px] font-semibold">I have already informed the patient</span>

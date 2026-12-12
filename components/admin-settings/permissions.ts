@@ -7,6 +7,7 @@ export const PERMISSION_LABEL: Record<Permission, string> = {
   'master.manage': 'Designations, departments, zones, service types',
   'settings.manage': 'Settings & integrations',
   'templates.manage': 'Message templates',
+  'ai.use': 'AI writing help (rewrite, remarks, complaint…)',
   'announcements.manage': 'Announcements on the home screen + push',
   'papers.update': 'Car papers: resend and upload gate pass / requisition copies',
   'requests.create': 'Create request',

@@ -1,4 +1,5 @@
 'use client'
+import { AiInput, AiTextarea } from '@/components/client/AiAssist'
 import { RepeatPicker, REPEAT_DEFAULT, repeatToInput, type Repeat } from '@/components/schedule/RepeatPicker'
 import Link from 'next/link'
 import { H360TestPicker } from '@/components/client/H360TestPicker'
@@ -1072,10 +1073,10 @@ function StepClinical({ f, set, services, autoFee }: { f: F; set: SetF; services
         <SectionCard title="Clinical">
           <div className="grid gap-3 md:grid-cols-2">
             <Field label="Chief complaint" className="md:col-span-2">
-              <textarea className="hc-input" rows={2} value={f.complaint} onChange={(e) => set('complaint', e.target.value)} placeholder="Reason for the visit" />
+              <AiTextarea aiPatientId={f.patient?._id} aiContext="complaint" className="hc-input" rows={2} value={f.complaint} onChange={(e) => set('complaint', e.target.value)} placeholder="Reason for the visit" />
             </Field>
             <Field label="Clinical notes" className="md:col-span-2">
-              <textarea className="hc-input" rows={3} value={f.notes} onChange={(e) => set('notes', e.target.value)} placeholder="History, current medication, instructions for the team" />
+              <AiTextarea aiPatientId={f.patient?._id} aiContext="notes" className="hc-input" rows={3} value={f.notes} onChange={(e) => set('notes', e.target.value)} placeholder="History, current medication, instructions for the team" />
             </Field>
             <Field label="Referring doctor">
               <DoctorPicker value={f.refDoctor} onChange={(v) => set('refDoctor', v)} />
@@ -1097,7 +1098,7 @@ function StepClinical({ f, set, services, autoFee }: { f: F; set: SetF; services
               </select>
             </Field>
             <Field label="Remarks">
-              <input className="hc-input" value={f.remarks} onChange={(e) => set('remarks', e.target.value)} placeholder="Anything the coordinator should know" />
+              <AiInput aiContext="remarks" aiPatientId={f.patient?._id} className="hc-input" value={f.remarks} onChange={(e) => set('remarks', e.target.value)} placeholder="Anything the coordinator should know" />
             </Field>
           </div>
         </SectionCard>

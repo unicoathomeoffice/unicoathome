@@ -1,5 +1,6 @@
 'use client'
 // M13 (1h) + S6 (5h): summary before the irreversible step, bill + paid/due, transport used, remarks → Check-out & complete.
+import { AiTextarea } from '@/components/client/AiAssist'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -287,7 +288,7 @@ export function CheckoutScreen(p: CheckoutProps) {
 
         <label className="block">
           <span className="mb-1.5 block text-[13px] font-semibold text-slate-700">Special instructions / notes</span>
-          <textarea value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder="e.g. Patient stable. Next visit Fri, same slot." className="hc-input min-h-[64px] border-[1.5px] text-[15px]" />
+          <AiTextarea aiRequestId={p.id} aiContext="remarks" value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder="e.g. Patient stable. Next visit Fri, same slot." className="hc-input min-h-[64px] border-[1.5px] text-[15px]" />
         </label>
 
         <div className="flex gap-2.5 rounded-card bg-slate-200/60 px-3.5 py-3 text-[12px] leading-[18px] text-slate-500">

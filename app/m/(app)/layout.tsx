@@ -6,13 +6,18 @@ import { LiveShare } from '@/components/field/LiveShare'
 import { teamFilter } from '@/components/field/data'
 import { WaReviewProvider } from '@/components/client/WaReview'
 import { can } from '@/lib/constants'
+import { AiProvider } from '@/components/client/AiAssist'
 
 /** Field app frame: phone-width column centred on larger screens. */
 export default async function MobileLayout({ children }: { children: React.ReactNode }) {
   const user = await requireAppUser()
   // coordinators on the phone approve WhatsApp too: "Review & send" opens after a click that created messages
-  const review = can(user, 'messages.approve') && (await getSettings()).whatsapp.approval !== 'OFF'
+  const settings = await getSettings()
+  const review = can(user, 'messages.approve') && settings.whatsapp.approval !== 'OFF'
+  // AI writing help on text boxes: only for roles with 'ai.use' (Settings → Roles), when switched on (Settings → AI)
+  const ai = { enabled: can(user, 'ai.use') && settings.ai.enabled !== false, prices: { input: settings.ai.prices.input, output: settings.ai.prices.output }, bdtPerUsd: settings.ai.bdtPerUsd, off: settings.ai.off ?? [] }
   return (
+    <AiProvider value={ai}>
     <div className="min-h-dvh bg-slate-200/60">
       {review && <WaReviewProvider overlay />}
       <div className="mx-auto min-h-dvh w-full max-w-[480px] bg-slate-100 shadow-[0_0_0_1px_rgba(15,23,42,.06)]">
@@ -22,6 +27,7 @@ export default async function MobileLayout({ children }: { children: React.React
         {children}
       </div>
     </div>
+    </AiProvider>
   )
 }
 

@@ -1,5 +1,6 @@
 'use client'
 // W04 header action bar + lifecycle dialogs (confirm, reschedule, cancel, close / invoice, email, WhatsApp, edit).
+import { AiTextarea } from '@/components/client/AiAssist'
 import { useEffect, useState, type ReactNode } from 'react'
 import { H360TestPicker } from '@/components/client/H360TestPicker'
 import { type TestItem } from '@/lib/schemas'
@@ -442,7 +443,7 @@ function RescheduleDialog({ r, slots, onClose }: { r: ReqLite; slots: string[]; 
           </F>
         </div>
         <F label="Reason" req>
-          <textarea className="hc-input" rows={3} value={f.reason} placeholder="e.g. Patient asked for the evening slot" onChange={(e) => set('reason', e.target.value)} />
+          <AiTextarea aiRequestId={r.id} aiContext="reason" className="hc-input" rows={3} value={f.reason} placeholder="e.g. Patient asked for the evening slot" onChange={(e) => set('reason', e.target.value)} />
         </F>
         {r.primaryStaffName && (
           <div className="flex gap-2 rounded-lg bg-[#FFF7ED] px-3 py-2.5 text-[13px] text-[#9A3412]">
@@ -544,7 +545,7 @@ function UndoDialog({ r, onClose }: { r: ReqLite; onClose: () => void }) {
           <ChipPicker options={UNDO_REASONS} value={reason ? [reason] : []} onChange={(v) => setReason(v[0] ?? '')} max={1} />
         </div>
         <F label="Note">
-          <textarea className="hc-input" rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional details for the record" />
+          <AiTextarea aiRequestId={r.id} aiContext="notes" className="hc-input" rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional details for the record" />
         </F>
         <ul className="list-disc space-y-1 pl-5 text-[12.5px] text-slate-500">
           <li>WhatsApp this step left waiting for approval is discarded, so it never goes out.</li>
@@ -591,7 +592,7 @@ function CancelDialog({ r, onClose }: { r: ReqLite; onClose: () => void }) {
           <ChipPicker options={CANCEL_REASONS} value={reason ? [reason] : []} onChange={(v) => setReason(v[0] ?? '')} max={1} />
         </div>
         <F label="Note">
-          <textarea className="hc-input" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Details for the record" />
+          <AiTextarea aiRequestId={r.id} aiContext="notes" className="hc-input" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Details for the record" />
         </F>
         <div className="text-[12.5px] text-slate-500">The care team and driver get an in-app notice. This cannot be undone.</div>
         <NotifyPicker params={{ events: ['CANCELLED'], requestId: r.id }} value={notify} onChange={setNotify} />
@@ -1029,13 +1030,13 @@ function EditDialog({ r, onClose }: { r: ReqLite; onClose: () => void }) {
           </F>
         </div>
         <F label="Chief complaint">
-          <textarea className="hc-input" rows={2} value={f.complaint} onChange={(e) => set('complaint', e.target.value)} />
+          <AiTextarea aiRequestId={r.id} aiContext="complaint" className="hc-input" rows={2} value={f.complaint} onChange={(e) => set('complaint', e.target.value)} />
         </F>
         <F label="Instructions to staff">
-          <textarea className="hc-input" rows={2} value={f.instructions} onChange={(e) => set('instructions', e.target.value)} />
+          <AiTextarea aiRequestId={r.id} aiContext="instructions" className="hc-input" rows={2} value={f.instructions} onChange={(e) => set('instructions', e.target.value)} />
         </F>
         <F label="Internal remarks">
-          <textarea className="hc-input" rows={2} value={f.remarks} onChange={(e) => set('remarks', e.target.value)} />
+          <AiTextarea aiRequestId={r.id} aiContext="remarks" className="hc-input" rows={2} value={f.remarks} onChange={(e) => set('remarks', e.target.value)} />
         </F>
         <div>
           <span className="hc-label">Tests / procedures</span>

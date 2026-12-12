@@ -1,4 +1,5 @@
 'use client'
+import { AiTextarea } from '@/components/client/AiAssist'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Loader2, Pencil, Plus } from 'lucide-react'
@@ -321,7 +322,7 @@ function PatientDrawer({ patient, zones, onClose, redirectOnCreate }: { patient?
           <input className="hc-input" value={v.conditions} onChange={set('conditions')} placeholder="Type 2 diabetes, Hypertension" />
         </Field>
         <Field label="Notes" error={err('notes')} className="col-span-2">
-          <textarea className="hc-input" rows={3} value={v.notes} onChange={set('notes')} placeholder="Family prefers afternoon slots…" />
+          <AiTextarea aiContext="notes" className="hc-input" rows={3} value={v.notes} onChange={set('notes')} placeholder="Family prefers afternoon slots…" />
         </Field>
         <Field label="Tags" hint="Comma separated" error={err('tags')} className="col-span-2">
           <input className="hc-input" value={v.tags} onChange={set('tags')} placeholder="VIP, Care plan" />

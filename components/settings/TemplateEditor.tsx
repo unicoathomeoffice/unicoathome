@@ -1,4 +1,5 @@
 'use client'
+import { AiTextarea } from '@/components/client/AiAssist'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -236,7 +237,7 @@ export function TemplateEditor({ tpl, history, requests, placeholders, myEmail }
         <input ref={subjectRef} className="hc-input" value={subject} onFocus={() => (lastFocus.current = 'subject')} onChange={(e) => setSubject(e.target.value)} />
 
         <label className="hc-label mt-4">Body (WhatsApp text · email paragraphs · push body)</label>
-        <textarea ref={bodyRef} className="hc-input min-h-[180px] font-[inherit]" rows={8} value={bodyText} onFocus={() => (lastFocus.current = 'body')} onChange={(e) => setBody(e.target.value)} />
+        <AiTextarea aiContext="template" ref={bodyRef} className="hc-input min-h-[180px] font-[inherit]" rows={8} value={bodyText} onFocus={() => (lastFocus.current = 'body')} onChange={(e) => setBody(e.target.value)} />
         <div className="mt-1 text-[11.5px] text-slate-500">A blank line starts a new paragraph in email. {bodyText.length} characters.</div>
 
         {unknown.length > 0 && (

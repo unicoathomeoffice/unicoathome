@@ -160,6 +160,12 @@ export async function dailyDigest() {
   // backstop for the WhatsApp summary (8 PM cron) in case nobody used the app after the chosen time
   const { sendDailySummary } = await import('./daily')
   await sendDailySummary().catch((e) => console.error('[daily summary]', e))
+  // AI learning: forget remembered answers / words not used within the retention period (Settings → AI); no AI call
+  await (async () => {
+    const { AiMemory, AiWord } = await import('../models')
+    const cutoff = new Date(Date.now() - Math.max(1, s.ai?.retentionMonths ?? 12) * 30 * 86400_000)
+    await Promise.all([AiMemory.deleteMany({ $or: [{ lastAt: { $lt: cutoff } }, { retired: true, updatedAt: { $lt: cutoff } }] }), AiWord.deleteMany({ lastAt: { $lt: cutoff } })])
+  })().catch((e) => console.error('[ai retention]', e))
   if (!s.email.dailyDigest) return { skipped: true }
   const { start, end } = dayRange(isoDay())
   const [created, completed, cancelled, open] = await Promise.all([

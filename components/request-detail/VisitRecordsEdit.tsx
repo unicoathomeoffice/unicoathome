@@ -1,6 +1,7 @@
 'use client'
 // Request page → Visit data: an admin fills the checklist and the clinical notes for the staff (e.g. a nurse who
 // forgot or had no data). Every tick / note is saved as entered by the admin "for <staff>" and audited on behalf.
+import { AiTextarea } from '@/components/client/AiAssist'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Activity, Check, Clock3, Loader2, Pencil, Pill, Plus } from 'lucide-react'
@@ -170,15 +171,15 @@ export function NotesEditButton({ requestId, clinical, nursing, remarks, staffNa
           <div className="flex flex-col gap-3.5">
             <label>
               <span className="hc-label">Clinical notes</span>
-              <textarea className="hc-input" rows={5} value={v.clinical} onChange={(e) => setV({ ...v, clinical: e.target.value })} placeholder="Findings, what was done, advice" />
+              <AiTextarea aiRequestId={requestId} aiContext="notes" className="hc-input" rows={5} value={v.clinical} onChange={(e) => setV({ ...v, clinical: e.target.value })} placeholder="Findings, what was done, advice" />
             </label>
             <label>
               <span className="hc-label">Nursing notes</span>
-              <textarea className="hc-input" rows={3} value={v.nursing} onChange={(e) => setV({ ...v, nursing: e.target.value })} />
+              <AiTextarea aiRequestId={requestId} aiContext="notes" className="hc-input" rows={3} value={v.nursing} onChange={(e) => setV({ ...v, nursing: e.target.value })} />
             </label>
             <label>
               <span className="hc-label">Remarks</span>
-              <textarea className="hc-input" rows={2} value={v.remarks} onChange={(e) => setV({ ...v, remarks: e.target.value })} />
+              <AiTextarea aiRequestId={requestId} aiContext="remarks" className="hc-input" rows={2} value={v.remarks} onChange={(e) => setV({ ...v, remarks: e.target.value })} />
             </label>
           </div>
         </Drawer>

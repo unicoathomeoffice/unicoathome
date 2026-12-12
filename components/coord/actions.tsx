@@ -1,4 +1,5 @@
 'use client'
+import { AiTextarea } from '@/components/client/AiAssist'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { Loader2, Search, X } from 'lucide-react'
@@ -104,7 +105,7 @@ export function CancelRequestButton({ id, requestNo, kind = 'o', big, className,
             </button>
           ))}
         </div>
-        <textarea className="hc-input hc-input-lg mt-3 h-20 py-2.5" placeholder={reason === 'Other' ? 'Tell us why (required)' : 'Note (optional)'} value={note} onChange={(e) => setNote(e.target.value)} />
+        <AiTextarea aiRequestId={id} aiContext="reason" className="hc-input hc-input-lg mt-3 h-20 py-2.5" placeholder={reason === 'Other' ? 'Tell us why (required)' : 'Note (optional)'} value={note} onChange={(e) => setNote(e.target.value)} />
       </Sheet>
     </>
   )
@@ -168,7 +169,7 @@ export function RescheduleButton({ id, requestNo, date, slot, kind = 'o', classN
         <div className="mb-1.5 mt-3 text-[13px] font-semibold text-slate-700">
           Reason <span className="text-[#DC2626]">*</span>
         </div>
-        <textarea className="hc-input hc-input-lg h-20 py-2.5" placeholder="e.g. Patient asked for the evening" value={reason} onChange={(e) => setReason(e.target.value)} />
+        <AiTextarea aiRequestId={id} aiContext="reason" className="hc-input hc-input-lg h-20 py-2.5" placeholder="e.g. Patient asked for the evening" value={reason} onChange={(e) => setReason(e.target.value)} />
       </Sheet>
     </>
   )

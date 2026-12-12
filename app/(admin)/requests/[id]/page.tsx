@@ -47,6 +47,7 @@ import { TimeoutBanner } from '@/components/request-detail/TimeoutBanner'
 import { tubesForRequest } from '@/lib/services/tubes'
 import { getChecklist } from '@/lib/services/checklist-answers'
 import { ChecklistFill } from '@/components/checklist/ChecklistFill'
+import { AiVisitTools } from '@/components/request-detail/AiVisitTools'
 
 export const metadata = { title: 'Request detail' }
 
@@ -570,6 +571,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
           />
         )}
         <Tabs items={tabItems} active={tab} />
+        {tab === 'overview' && <AiVisitTools requestId={id} />}
         {tab === 'overview' && (
           <OverviewTab
             r={R}

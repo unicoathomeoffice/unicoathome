@@ -92,6 +92,33 @@ export const PATCH = route(
     // Online booking: coordinators. Transport documents: also the car supervisor (Fleet & drivers page).
     const ok = input.key === 'booking' ? can(user, 'requests.manage') : input.key === 'transportDocs' ? canOpenSettings(user) || can(user, 'transport.manage') : canOpenSettings(user)
     if (!ok) throw forbidden()
+    if (input.key === 'ai') {
+      const r = z
+        .object({
+          enabled: z.boolean(),
+          model: z.string().trim().min(3).max(40),
+          monthlyUsd: z.number().min(0).max(1000),
+          dailyUsd: z.number().min(0).max(100),
+          perUserDaily: z.number().int().min(0).max(5000),
+          economyAtPct: z.number().int().min(10).max(100),
+          economy: z.boolean(),
+          maskPatientData: z.boolean(),
+          memory: z.boolean(),
+          suggestions: z.boolean(),
+          dictionary: z.boolean(),
+          retentionMonths: z.number().int().min(1).max(60),
+          bdtPerUsd: z.number().min(1).max(1000),
+          prices: z.object({ input: z.number().min(0).max(100), cacheHit: z.number().min(0).max(100), output: z.number().min(0).max(100) }),
+          off: z.array(z.string().max(40)).max(60),
+          actionCaps: z.record(z.string().max(40), z.number().int().min(0).max(10000)),
+          prompts: z.record(z.string().max(40), z.string().max(2000)),
+        })
+        .partial()
+        .strict()
+        .safeParse(input.value)
+      if (!r.success) throw bad(`AI: ${r.error.issues[0]?.path.join('.')} ${r.error.issues[0]?.message}`)
+      input.value = r.data
+    }
     if (input.key === 'maps') {
       const r = z.object({ useGoogle: z.boolean(), monthlyFree: z.number().int().min(100).max(1_000_000), reservePct: z.number().int().min(0).max(50), dailyCap: z.union([z.literal('none'), z.literal('auto'), z.number().int().min(1).max(100_000)]) }).partial().strict().safeParse(input.value)
       if (!r.success) throw bad(`Maps: ${r.error.issues[0]?.path.join('.')} ${r.error.issues[0]?.message}`)

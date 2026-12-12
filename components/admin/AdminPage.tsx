@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { Suspense, type ReactNode } from 'react'
 import { Bell, Plus } from 'lucide-react'
 import { HeaderSearch } from './HeaderSearch'
+import { AiUsageChip } from '@/components/client/AiUsageChip'
 import { getUser } from '@/lib/auth'
 import { unreadCount } from '@/lib/unread'
 import { can } from '@/lib/constants'
@@ -38,6 +39,8 @@ export async function AdminPage({
           <h1 className="truncate text-xl font-bold tracking-[-.01em]">{title}</h1>
         </div>
         {actions}
+        {/* live AI use (tokens · cost) for people who may use AI */}
+        {can(user, 'ai.use') && <AiUsageChip canManage={can(user, 'settings.manage')} />}
         {/* only the icon; opens over the bar when clicked (or "/") so the page header keeps its room */}
         <HeaderSearch />
         {can(user, 'requests.create') && (
