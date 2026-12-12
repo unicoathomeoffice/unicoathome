@@ -125,22 +125,32 @@ async function photonSuggest(input: string, signal: AbortSignal): Promise<Sugges
  */
 export async function searchPlaces(q: string, n = 3): Promise<(PickedPlace & { main: string })[]> {
   const ctrl = new AbortController()
-  const t = setTimeout(() => ctrl.abort(), 10000)
-  try {
-    let list: Suggestion[] = []
-    if ((await googleUsable('places_autocomplete').catch(() => false)) && (await googleUsable('places_details').catch(() => false))) {
-      // each picked Google place is one Places details call — at most 2
-      list = (await googleSuggest(q).catch(() => [])).slice(0, Math.min(n, 2))
-    }
-    if (!list.length) list = (await photonSuggest(q, ctrl.signal)).slice(0, n)
-    const out: (PickedPlace & { main: string })[] = []
+  const t = setTimeout(() => ctrl.abort(), 12000)
+  const out: (PickedPlace & { main: string })[] = []
+  const pickAll = async (list: Suggestion[]) => {
     for (const s of list) {
-      const p = await s.pick()
+      // one place that fails (e.g. Google refusing its details) never loses the others
+      const p = await s.pick().catch(() => null)
       if (p) out.push({ ...p, main: s.main })
     }
+  }
+  try {
+    // 1 · Google (villages, lanes, small places) while its key is accepted and its allowance lasts — at most 2 places
+    if ((await googleUsable('places_autocomplete').catch(() => false)) && (await googleUsable('places_details').catch(() => false))) {
+      await pickAll((await googleSuggest(q).catch(() => [])).slice(0, Math.min(n, 2)))
+    }
+    // 2 · OpenStreetMap asked by our server (districts, upazilas, towns, unions, Dhaka places)
+    if (!out.length) {
+      const r = await fetch(`/api/v1/address/geocode?q=${encodeURIComponent(q)}`, { signal: ctrl.signal })
+        .then((x) => (x.ok ? x.json() : null))
+        .catch(() => null)
+      for (const g of (r?.items ?? []).slice(0, n)) if (Number.isFinite(g.lat) && Number.isFinite(g.lng)) out.push({ lat: g.lat, lng: g.lng, full: g.full, main: g.main })
+    }
+    // 3 · the browser's own free map search
+    if (!out.length) await pickAll((await photonSuggest(q, ctrl.signal).catch(() => [])).slice(0, n))
     return out
   } catch {
-    return []
+    return out
   } finally {
     clearTimeout(t)
   }

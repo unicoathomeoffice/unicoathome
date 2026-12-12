@@ -59,19 +59,21 @@ export function SmartFill({ value: v, zones, onFill, onPin, onHints }: { value: 
     const road = v.road.split(',').slice(0, 2).join(',').trim()
     const lm = v.landmark.replace(/\([^)]*\)/g, '').trim()
     const outside = (q: string) => BD_DISTRICTS.some((d) => d !== 'Dhaka' && new RegExp(`\\b${d.replace(/[^a-z ]/gi, '')}\\b`, 'i').test(q))
-    const queries = [...aiQuery.current, lm && `${lm}, ${area || 'Dhaka'}`, road && `${road}, ${area}`, area && v.house && road && `${v.house} ${road}, ${area}`, area && (outside(area) ? area : `${area}, Dhaka`)]
+    // "…, Dhaka" only for a Dhaka area (Morrelganj, Burhanuddin… are searched in all Bangladesh)
+    const inDhaka = (q: string) => !!findArea(q, zones, aliasCache ?? {})
+    const queries = [...aiQuery.current, lm && `${lm}, ${area || 'Dhaka'}`, road && `${road}, ${area}`, area && v.house && road && `${v.house} ${road}, ${area}`, area]
       .filter((q): q is string => !!q && q.replace(/[ ,]/g, '').length > 3)
       // outside Dhaka (a district named): search all Bangladesh, not "…, Dhaka"
-      .map((q) => (/dhaka|bangladesh/i.test(q) || outside(q) ? q : `${q}, Dhaka`))
+      .map((q) => (/dhaka|bangladesh/i.test(q) ? q : inDhaka(q) && !outside(q) ? `${q}, Dhaka` : `${q}, Bangladesh`))
     setPinBusy(true)
     setSearched(null)
     const found: Pin[] = []
     try {
       for (const [i, q] of [...new Set(queries)].entries()) {
-        const areaOnly = area && (q.toLowerCase() === `${area}, dhaka`.toLowerCase() || q.toLowerCase() === area.toLowerCase())
+        const areaOnly = area && [`${area}, dhaka`, `${area}, bangladesh`, area].map((x) => x.toLowerCase()).includes(q.toLowerCase())
         for (const m of await searchPlaces(q, 3)) {
           if (found.some((f) => kmBetween(f, m) < 0.08)) continue
-          found.push({ lat: m.lat, lng: m.lng, label: areaOnly ? `${area} (area centre — move the pin to the door)` : m.full, how: 'map' })
+          found.push({ lat: m.lat, lng: m.lng, label: areaOnly ? `${area} — the town / upazila centre: move the pin to the house` : m.full, how: 'map' })
         }
         if (found.length >= 2 || (found.length && i >= 2)) break
       }
