@@ -997,6 +997,7 @@ function StepPatient({ f, set, setIn, zones, errors, initialQuery, hospital, onC
           mapHeight={220}
           idPrefix="rq"
           smart
+          noLocate
           hospital={hospital}
           zones={zones}
           value={{ road: f.addr.full, house: f.addr.house, flat: f.addr.flat, area: f.addr.area, landmark: f.addr.landmark, lat: f.addr.lat, lng: f.addr.lng }}

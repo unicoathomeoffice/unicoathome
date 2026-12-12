@@ -247,52 +247,56 @@ export function SmartFill({ value: v, zones, onFill, onPin, onHints }: { value: 
   }, [key, v.lat])
 
   return (
-    <div className="rounded-xl bg-gradient-to-br from-[#F5F3FF] to-white p-3 ring-1 ring-[#DDD6FE]">
-      <div className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold text-[#6D28D9]">
-        <Wand2 size={15} /> Smart fill
-        <span className="font-normal text-slate-500">· paste the whole address (English, Banglish or বাংলা) — the boxes fill themselves</span>
-      </div>
-      <textarea
-        className="hc-input min-h-[60px] bg-white py-2 text-[14px] leading-5"
-        rows={2}
-        value={text}
-        maxLength={400}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && !e.shiftKey) {
-            e.preventDefault()
-            fill()
-          }
-        }}
-        placeholder="e.g. H-68/A, Flat A4, Rd 11/A, Dhanmondi, near Abahani field"
-      />
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => fill()} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#7C3AED] px-3.5 text-[13px] font-semibold text-white hover:bg-[#6D28D9]">
-          <Sparkles size={14} /> Fill the boxes
-        </button>
-        <button type="button" onClick={paste} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-white px-3 text-[13px] font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50">
-          <ClipboardPaste size={14} /> Paste
+    <div className="rounded-xl bg-[#FAF8FF] p-2 ring-1 ring-[#E9D5FF]">
+      {/* one compact line: the whole address in, the boxes below fill themselves */}
+      <div className="flex items-center gap-1.5 rounded-lg bg-white py-1 pl-2.5 pr-1 ring-1 ring-slate-200 focus-within:ring-2 focus-within:ring-[#A78BFA]">
+        <Wand2 size={15} className="flex-none text-[#7C3AED]" />
+        <input
+          className="h-8 min-w-0 flex-1 border-0 bg-transparent p-0 text-[14px] outline-none placeholder:text-slate-400"
+          value={text}
+          maxLength={400}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              fill()
+            }
+          }}
+          onPaste={(e) => {
+            // a pasted address fills the boxes at once
+            const t = e.clipboardData.getData('text')
+            if (t.trim().length > 6) {
+              e.preventDefault()
+              fill(t.trim().replace(/\s*\n\s*/g, ', ').slice(0, 400))
+            }
+          }}
+          placeholder="Smart fill — paste or type the whole address (English, Banglish, বাংলা)"
+          aria-label="Smart fill: the whole address"
+        />
+        <button type="button" onClick={paste} title="Paste from the clipboard" aria-label="Paste" className="flex size-8 flex-none items-center justify-center rounded-md text-slate-500 hover:bg-slate-100">
+          <ClipboardPaste size={15} />
         </button>
         {ai.enabled && unsure && (
-          <button type="button" disabled={!!busy} onClick={askAi} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-white px-3 text-[13px] font-semibold text-[#6D28D9] ring-1 ring-[#DDD6FE] hover:bg-[#F5F3FF] disabled:opacity-50" title="Not sure about some parts — the AI splits it (a small cost, free if the same line was split before)">
-            {busy === 'ai' ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />} Ask AI to split
+          <button type="button" disabled={!!busy} onClick={askAi} className="inline-flex h-8 flex-none items-center gap-1 rounded-md bg-white px-2 text-[12.5px] font-semibold text-[#6D28D9] ring-1 ring-[#DDD6FE] hover:bg-[#F5F3FF] disabled:opacity-50" title="Not sure about some parts — the AI splits it">
+            {busy === 'ai' ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} AI
           </button>
         )}
-        <span className="text-[11.5px] text-slate-400">Free · learns from your corrections</span>
+        <button type="button" onClick={() => fill()} className="inline-flex h-8 flex-none items-center gap-1 rounded-md bg-[#7C3AED] px-3 text-[12.5px] font-semibold text-white hover:bg-[#6D28D9]">
+          <Sparkles size={13} /> Fill
+        </button>
       </div>
       {/* an address already in the form as one long line (e.g. from the patient's record or H360): sort it into the boxes */}
       {!text.trim() && !v.house.trim() && !v.landmark.trim() && (v.road.split(',').length >= 3 || v.road.trim().length > 30) && (
-        <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-white px-3 py-2 text-[12.5px] ring-1 ring-[#DDD6FE]">
-          <Wand2 size={14} className="flex-none text-[#7C3AED]" />
-          <span className="min-w-0 flex-1 truncate text-slate-600" title={v.road}>
-            The whole address is in one box: <b className="font-semibold text-slate-800">{v.road}</b>
+        <div className="mt-1.5 flex items-center gap-2 px-1 text-[12px]">
+          <span className="min-w-0 flex-1 truncate text-slate-500" title={v.road}>
+            Whole address in one box: <b className="font-semibold text-slate-700">{v.road}</b>
           </span>
-          <button type="button" onClick={() => fill([v.road, v.area].filter((x) => x.trim()).join(', '))} className="inline-flex h-8 flex-none items-center gap-1 rounded-lg bg-[#7C3AED] px-3 text-[12.5px] font-semibold text-white hover:bg-[#6D28D9]">
-            <Sparkles size={13} /> Sort into the boxes
+          <button type="button" onClick={() => fill([v.road, v.area].filter((x) => x.trim()).join(', '))} className="flex-none font-semibold text-[#6D28D9] hover:underline">
+            Sort into the boxes
           </button>
         </div>
       )}
-      {note && <div className={cx('mt-2 rounded-lg px-2.5 py-1.5 text-[12.5px]', note.tone === 'ok' ? 'bg-[#DCFCE7] text-[#166534]' : note.tone === 'warn' ? 'bg-[#FEF3C7] text-[#92400E]' : 'bg-[#FEE2E2] text-[#B91C1C]')}>{note.text}</div>}
+      {note && <div className={cx('mt-1 px-1 text-[12px] font-medium', note.tone === 'ok' ? 'text-[#15803D]' : note.tone === 'warn' ? 'text-[#B45309]' : 'text-[#B91C1C]')}>{note.tone === 'ok' ? '✓ ' : ''}{note.text}</div>}
       {near && v.lat != null && (near.places.length > 0 || (near.area && near.area.toLowerCase() !== v.area.trim().toLowerCase())) && (
         <div className="mt-2 rounded-lg bg-white px-3 py-2 text-[12.5px] ring-1 ring-[#BFDBFE]">
           <div className="flex flex-wrap items-center gap-1.5">

@@ -96,6 +96,7 @@ export function AddressBlock({
   children,
   smart = false,
   hospital,
+  noLocate = false,
 }: {
   value: AddressValue
   onChange: (patch: Partial<AddressValue>) => void
@@ -120,6 +121,8 @@ export function AddressBlock({
   smart?: boolean
   /** the hospital's pin (Settings → General) for "≈ km from the hospital" */
   hospital?: { lat: number | null; lng: number | null } | null
+  /** no "Use this device's location" bar (office computers: the device is at the hospital, not the patient's home) */
+  noLocate?: boolean
 }) {
   const [hints, setHints] = useState<AddressHints>({ landmarks: [], roads: [] })
   const [auto, setAuto] = useState<string[]>([])
@@ -294,7 +297,7 @@ export function AddressBlock({
   )
   return (
     <div ref={root} className="flex flex-col gap-3.5">
-      {locateInto === undefined ? <div className="flex gap-2">{locateBtn}</div> : locateInto ? createPortal(locateBtn, locateInto) : null}
+      {noLocate ? null : locateInto === undefined ? <div className="flex gap-2">{locateBtn}</div> : locateInto ? createPortal(locateBtn, locateInto) : null}
       {locMsg && <div className={cx('rounded-lg px-3 py-2 text-[13px]', locMsg.tone === 'ok' ? 'bg-[#DCFCE7] text-[#15803D]' : locMsg.tone === 'warn' ? 'bg-[#FEF3C7] text-[#92400E]' : 'bg-[#FEE2E2] text-[#B91C1C]')}>{locMsg.text}</div>}
       {smart && (
         <SmartFill
