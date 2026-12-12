@@ -34,6 +34,7 @@ export type AiActionId =
   | 'team'
   | 'address_split'
   | 'report_write'
+  | 'address_web'
 
 export type AiAction = {
   id: AiActionId
@@ -103,6 +104,19 @@ export const AI_ACTIONS: AiAction[] = [
     false,
     ['report'],
     true,
+  ),
+  // the address finder reading web search results (like DeepSeek's website with Search on)
+  a(
+    'address_web',
+    'Find the address on the web',
+    'Village, union, upazila, landmarks from web results',
+    'tools',
+    'You get a Bangladeshi home address and web search results about it. From the results only, work out where the place is. Answer ONLY one line of JSON: {"place":"","union":"","upazila":"","district":"","landmarks":[],"queries":[],"note":""}. ' +
+      'place = the village / mohalla / area name in its standard English spelling; union, upazila, district in standard English spelling; landmarks = up to 3 named places at or next to it that a driver can ask for (madrasa, school, mosque, bazar, union parishad office), exactly as named in the results; ' +
+      'queries = up to 4 map searches, best first (a landmark with the upazila and district, the place with the union and upazila, the union with the upazila, the upazila with the district). note = one short line in English on what the results say, or "Not found in the results" — never invent a place the results do not mention.',
+    { x: 1, min: 300, max: 420 },
+    false,
+    ['general'],
   ),
   // the address form's "Ask AI to split" (lib/address-parse.ts does it free first) — not in the text-box menus
   a(
@@ -208,7 +222,7 @@ export const aiAction = (id: string) => AI_ACTIONS.find((x) => x.id === id)
 
 /** actions shown in a box's menu: its suggested ones first, then the rest (visit tools only where they belong) */
 export function actionsFor(context: AiContext, off: string[] = []): AiAction[] {
-  const box = AI_ACTIONS.filter((x) => !['summary', 'handover', 'followup', 'reply', 'team', 'address_split', 'report_write'].includes(x.id) && (x.id !== 'visit_write' || context === 'report') && (x.id !== 'template' || context === 'template') && !off.includes(x.id))
+  const box = AI_ACTIONS.filter((x) => !['summary', 'handover', 'followup', 'reply', 'team', 'address_split', 'report_write', 'address_web'].includes(x.id) && (x.id !== 'visit_write' || context === 'report') && (x.id !== 'template' || context === 'template') && !off.includes(x.id))
   return [...box.filter((x) => x.for.includes(context)), ...box.filter((x) => !x.for.includes(context))]
 }
 

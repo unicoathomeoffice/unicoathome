@@ -5,7 +5,7 @@
 // of the area teach the parser (aliases); every saved pinned address teaches the places. Plus a quality bar, the
 // "will show as" line, the zone check and the distance from the hospital.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Check, ClipboardPaste, Loader2, MapPin, Navigation, Search, Sparkles, Wand2, X } from 'lucide-react'
+import { Check, ClipboardPaste, Globe, Loader2, MapPin, Navigation, Search, Sparkles, Wand2, X } from 'lucide-react'
 import { api } from './api'
 import { useAiCfg } from './AiAssist'
 import { nearbyLandmarks, reverseGeocode, searchPlaces } from './maps'
@@ -14,7 +14,8 @@ import { BD_DISTRICTS } from '@/lib/dhaka-areas'
 import { cx } from '@/lib/format'
 
 type V = { road: string; house: string; flat: string; area: string; landmark: string; lat: number | null; lng: number | null }
-type Pin = { lat: number; lng: number; label: string; how: 'learned' | 'map' }
+type Pin = { lat: number; lng: number; label: string; how: 'learned' | 'map' | 'web'; centre?: boolean }
+type WebFind = { found: boolean; place: string; union: string; upazila: string; district: string; landmarks: string[]; queries: string[]; note: string; sources: { title: string; url: string }[] }
 export type AddressHints = { landmarks: string[]; roads: string[] }
 
 let aliasCache: AddressLearned | null = null
@@ -53,7 +54,7 @@ export function SmartFill({ value: v, zones, onFill, onPin, onHints }: { value: 
    */
   const vRef = useRef(v)
   vRef.current = v
-  async function findOnMap() {
+  async function findOnMap(extra: string[] = []): Promise<Pin[]> {
     const v = vRef.current // the boxes as they are now (a fill a moment ago included)
     const area = v.area.trim()
     const road = v.road.split(',').slice(0, 2).join(',').trim()
@@ -61,7 +62,7 @@ export function SmartFill({ value: v, zones, onFill, onPin, onHints }: { value: 
     const outside = (q: string) => BD_DISTRICTS.some((d) => d !== 'Dhaka' && new RegExp(`\\b${d.replace(/[^a-z ]/gi, '')}\\b`, 'i').test(q))
     // "…, Dhaka" only for a Dhaka area (Morrelganj, Burhanuddin… are searched in all Bangladesh)
     const inDhaka = (q: string) => !!findArea(q, zones, aliasCache ?? {})
-    const queries = [...aiQuery.current, lm && `${lm}, ${area || 'Dhaka'}`, road && `${road}, ${area}`, area && v.house && road && `${v.house} ${road}, ${area}`, area]
+    const queries = [...extra, ...aiQuery.current, lm && `${lm}, ${area || 'Dhaka'}`, road && `${road}, ${area}`, area && v.house && road && `${v.house} ${road}, ${area}`, area]
       .filter((q): q is string => !!q && q.replace(/[ ,]/g, '').length > 3)
       // outside Dhaka (a district named): search all Bangladesh, not "…, Dhaka"
       .map((q) => (/dhaka|bangladesh/i.test(q) ? q : inDhaka(q) && !outside(q) ? `${q}, Dhaka` : `${q}, Bangladesh`))
@@ -73,7 +74,7 @@ export function SmartFill({ value: v, zones, onFill, onPin, onHints }: { value: 
         const areaOnly = area && [`${area}, dhaka`, `${area}, bangladesh`, area].map((x) => x.toLowerCase()).includes(q.toLowerCase())
         for (const m of await searchPlaces(q, 3)) {
           if (found.some((f) => kmBetween(f, m) < 0.08)) continue
-          found.push({ lat: m.lat, lng: m.lng, label: areaOnly ? `${area} — the town / upazila centre: move the pin to the house` : m.full, how: 'map' })
+          found.push({ lat: m.lat, lng: m.lng, label: areaOnly ? `${area} — the town / upazila centre: move the pin to the house` : m.full, how: extra.includes(q) ? 'web' : 'map', centre: !!areaOnly })
         }
         if (found.length >= 2 || (found.length && i >= 2)) break
       }
@@ -82,6 +83,28 @@ export function SmartFill({ value: v, zones, onFill, onPin, onHints }: { value: 
     }
     setCands((c) => [...c.filter((x) => x.how === 'learned'), ...found].slice(0, 4))
     if (!found.length) setSearched('none')
+    return found
+  }
+
+  // ---- web search (Brave), read by the AI — like DeepSeek's website with Search on
+  const [web, setWeb] = useState<WebFind | null>(null)
+  const [webBusy, setWebBusy] = useState(false)
+  async function webFind(auto = false) {
+    const t = anyAddress()
+    if (t.length < 4) return
+    setWebBusy(true)
+    try {
+      const r = await api<WebFind>('/address/web-find', { body: { text: t, query: aiQuery.current[0] || undefined } })
+      setWeb(r)
+      window.dispatchEvent(new Event('ai:used'))
+      // the map searches the web results suggest (a landmark with the upazila first)
+      if (r.found && r.queries.length && vRef.current.lat == null) await findOnMap(r.queries.map((q) => (/bangladesh/i.test(q) ? q : `${q}, Bangladesh`)))
+    } catch (e: any) {
+      // automatic try without a key set up: quietly skip; a press shows why
+      if (!auto || e?.code !== 'WEB_NOT_SET') setNote({ tone: e?.code === 'WEB_NOT_SET' ? 'warn' : 'err', text: e?.message ?? 'The web search did not work' })
+    } finally {
+      setWebBusy(false)
+    }
   }
 
   // the learned area aliases (once per page)
@@ -132,7 +155,7 @@ export function SmartFill({ value: v, zones, onFill, onPin, onHints }: { value: 
       if (!p) throw new Error('The AI answer could not be read — fill the boxes by hand')
       // "Kalabagan, Dhanmondi" → the one area name the form knows
       const rawArea = String(p.area ?? '')
-      const area = findArea(rawArea, zones, aliasCache ?? {})?.area ?? rawArea.split(',')[0].trim()
+      const area = findArea(rawArea, zones, aliasCache ?? {})?.area ?? rawArea.trim()
       // a part the AI left empty comes from the free reader (e.g. the village line)
       const rules = parseAddress(t, zones, aliasCache ?? {})
       const parsed: ParsedAddress = { house: String(p.house || rules.house || ''), flat: String(p.flat || rules.flat || ''), road: String(p.road || rules.road || ''), area: area || rules.area, landmark: String(p.landmark || rules.landmark || '') }
@@ -140,7 +163,12 @@ export function SmartFill({ value: v, zones, onFill, onPin, onHints }: { value: 
       last.current = { text: t, area: parsed.area, leftovers: [], sent: false }
       setUnsure(false)
       // and straight to the map with the AI's search line (still only suggestions)
-      if (v.lat == null) setTimeout(() => void findOnMap(), 300)
+      // map first; nothing at the village / house level → the web (when a search key is set up)
+      if (v.lat == null)
+        setTimeout(async () => {
+          const f = await findOnMap()
+          if (!f.some((x) => !x.centre)) await webFind(true)
+        }, 300)
       // a good split is remembered: the same line again is answered free
       if (r.callId) api('/ai/feedback', { body: { callId: r.callId, outcome: 'accepted', input: t, output: r.text } }).catch(() => {})
       window.dispatchEvent(new Event('ai:used'))
@@ -306,9 +334,64 @@ export function SmartFill({ value: v, zones, onFill, onPin, onHints }: { value: 
                     {busy === 'ai' ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} AI: find this address
                   </button>
                 )}
+                {ai.enabled && anyAddress().length >= 4 && (
+                  <button type="button" disabled={webBusy} onClick={() => void webFind()} className="inline-flex h-8 items-center gap-1 rounded-lg bg-white px-2.5 text-[12.5px] font-semibold text-[#6D28D9] ring-1 ring-[#DDD6FE] hover:bg-[#F5F3FF] disabled:opacity-50" title="Searches the web (like DeepSeek's website with Search on) and the AI reads the results: village, union, upazila, landmarks">
+                    {webBusy ? <Loader2 size={13} className="animate-spin" /> : <Globe size={13} />} Search the web
+                  </button>
+                )}
               </>
             )}
           </div>
+          {/* what the web says about the place (the AI read the search results) */}
+          {(webBusy || web) && (
+            <div className="mt-2 rounded-lg bg-[#F5F3FF] px-3 py-2 text-[12.5px] ring-1 ring-[#DDD6FE]">
+              {webBusy ? (
+                <span className="flex items-center gap-1.5 text-[#6D28D9]">
+                  <Loader2 size={13} className="animate-spin" /> Searching the web and reading the results…
+                </span>
+              ) : (
+                web && (
+                  <>
+                    <div className="flex flex-wrap items-center gap-1.5 text-[#5B21B6]">
+                      <Globe size={13} className="flex-none" />
+                      {web.found ? (
+                        <b className="font-semibold">{[web.place, web.union && `${web.union} union`, web.upazila && `${web.upazila} upazila`, web.district && `${web.district} district`].filter(Boolean).join(' · ')}</b>
+                      ) : (
+                        <span>{web.note || 'Not found on the web'}</span>
+                      )}
+                      {web.found && (web.upazila || web.district) && (
+                        <button type="button" onClick={() => onFill({ area: [web.upazila, web.district].filter(Boolean).join(', ') }, ['area'])} className="rounded-full bg-white px-2 py-0.5 font-semibold text-[#6D28D9] ring-1 ring-[#DDD6FE] hover:bg-[#EDE9FE]">
+                          Use as area
+                        </button>
+                      )}
+                    </div>
+                    {web.found && web.note && <div className="mt-0.5 text-slate-600">{web.note}</div>}
+                    {web.landmarks.length > 0 && (
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        <span className="text-slate-500">Landmarks:</span>
+                        {web.landmarks.map((l) => (
+                          <button key={l} type="button" onClick={() => onFill({ landmark: l }, ['landmark'])} className="rounded-full bg-white px-2.5 py-0.5 text-slate-700 ring-1 ring-slate-200 hover:bg-primary-50">
+                            + {l}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {web.sources.length > 0 && (
+                      <div className="mt-1 truncate text-[11px] text-slate-400">
+                        Sources:{' '}
+                        {web.sources.map((s, i) => (
+                          <a key={s.url} href={s.url} target="_blank" rel="noreferrer" className="hover:underline">
+                            {i ? ' · ' : ''}
+                            {s.title}
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )
+              )}
+            </div>
+          )}
           {cands.length > 0 && (
             <div className="mt-1.5 flex flex-col gap-1">
               {cands.map((c, i) => (

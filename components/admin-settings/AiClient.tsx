@@ -145,6 +145,82 @@ export function AiKeyCard({ initial }: { initial: KeyInfo }) {
   )
 }
 
+/** Settings → AI: the Brave Search API key (web search for the address finder) — encrypted, last 4 only */
+export function WebSearchKeyCard({ initial }: { initial: KeyInfo & { month: number } }) {
+  const router = useRouter()
+  const toast = useToast()
+  const [info, setInfo] = useState(initial)
+  const [key, setKey] = useState('')
+  const [edit, setEdit] = useState(!initial.source)
+  const [busy, setBusy] = useState(false)
+  async function save(value: string | null) {
+    setBusy(true)
+    try {
+      const r = await api<KeyInfo & { month: number }>('/ai/websearch-key', { method: 'PUT', body: { key: value } })
+      setInfo(r)
+      setKey('')
+      setEdit(!r.source)
+      toast(value ? 'Web search key saved' : 'Web search key removed', 'ok')
+      router.refresh()
+    } catch (e: any) {
+      toast(e.message, 'err')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Card>
+      <CardHeader title="Web search (Brave Search API)" sub="Lets the address finder search the web like DeepSeek's website. 2,000 free searches a month — the app stops at 1,900." />
+      <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 px-3 py-2.5 text-[13px]">
+        <span className={cx('size-2.5 flex-none rounded-full', info.source ? 'bg-[#16A34A]' : 'bg-[#DC2626]')} />
+        {info.source === 'env' ? (
+          <span>
+            Set in Vercel (<code>BRAVE_SEARCH_API_KEY</code>) · ends with <b>••••{info.last4}</b>
+          </span>
+        ) : info.source === 'saved' ? (
+          <span>
+            Saved here · ends with <b>••••{info.last4}</b>
+          </span>
+        ) : (
+          <span className="text-[#B91C1C]">No key — the address finder uses the maps only</span>
+        )}
+        <span className="ml-auto text-slate-500">This month: <b className="text-slate-700">{info.month}</b> / 1,900 searches</span>
+      </div>
+      {info.source === 'env' ? null : edit ? (
+        <form
+          className="flex flex-col gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (key.trim()) void save(key.trim())
+          }}
+        >
+          <input type="password" autoComplete="off" spellCheck={false} className="hc-input" value={key} onChange={(e) => setKey(e.target.value)} placeholder="Brave Search API key (api-dashboard.search.brave.com → API keys)" />
+          <div className="flex gap-2">
+            <button type="submit" disabled={busy || !key.trim()} className={btnClass('p')}>
+              {busy ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Save key
+            </button>
+            {info.source && (
+              <button type="button" onClick={() => (setEdit(false), setKey(''))} className={btnClass('o')}>
+                Cancel
+              </button>
+            )}
+          </div>
+          <div className="text-[12px] text-slate-500">Get it free: api-dashboard.search.brave.com → sign up → choose the Free plan (“Data for AI” / “Search”) → API keys → copy.</div>
+        </form>
+      ) : (
+        <div className="flex gap-2">
+          <button type="button" onClick={() => setEdit(true)} className={btnClass('o')}>
+            Replace key
+          </button>
+          <button type="button" disabled={busy} onClick={() => confirm('Remove the web search key?') && save(null)} className={btnClass('o')}>
+            <Trash2 size={16} /> Remove
+          </button>
+        </div>
+      )}
+    </Card>
+  )
+}
+
 function Num({ label, value, onChange, step = 1, suffix, hint }: { label: string; value: number; onChange: (n: number) => void; step?: number; suffix?: string; hint?: string }) {
   return (
     <label className="flex flex-col gap-1">

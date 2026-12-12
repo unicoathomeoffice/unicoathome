@@ -39,6 +39,8 @@ components/client/AddressBlock.tsx  the one address UI (GPS with strict accuracy
                      used by the public form, patient profile, staff web + app request forms; `smart` (staff) adds
                      components/client/SmartAddress.tsx: one-line fill (lib/address-parse.ts, free; AI 'address_split' on press),
                      pin suggestions + learning (lib/services/address-learn.ts, /api/v1/address/suggest|learn), quality bar
+                     · /api/v1/address/geocode (server-side Nominatim) · /api/v1/address/web-find (Brave web search read by the AI,
+                     lib/websearch.ts — key in Settings → AI, encrypted, 1,900 searches a month)
 lib/services/public.ts · patients-portal.ts  public booking form + patient account/profile/requests
 app/page.tsx + components/public   public landing (hero + booking form, EN/বাংলা via components/public/i18n.tsx)
 app/my/...           patient portal (dashboard, request timeline, profile) · app/join staff Google sign-up
