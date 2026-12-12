@@ -7,6 +7,7 @@ import { Check, Crosshair, Loader2, MapPin } from 'lucide-react'
 import { AddressSearchInput, PinPicker, reportUsage, reverseGeocode } from './maps'
 import { cx } from '@/lib/format'
 import { areaSuggestions } from '@/lib/dhaka-areas'
+import { AddressQuality, SmartFill, type AddressHints } from './SmartAddress'
 
 export type AddressValue = { road: string; house: string; flat: string; area: string; landmark: string; lat: number | null; lng: number | null }
 export type AddressMeta = { source: 'typed' | 'gps' | 'search' | 'pin'; accuracyM?: number; autoFields: string[] }
@@ -93,6 +94,8 @@ export function AddressBlock({
   locateInto,
   required,
   children,
+  smart = false,
+  hospital,
 }: {
   value: AddressValue
   onChange: (patch: Partial<AddressValue>) => void
@@ -113,7 +116,12 @@ export function AddressBlock({
   required?: Partial<Record<keyof AddressValue, boolean>>
   /** extra fields rendered after the landmark (e.g. requester on the staff form) */
   children?: ReactNode
+  /** staff forms: one-line smart fill, pin suggestions, learning, the quality bar (components/client/SmartAddress.tsx) */
+  smart?: boolean
+  /** the hospital's pin (Settings → General) for "≈ km from the hospital" */
+  hospital?: { lat: number | null; lng: number | null } | null
 }) {
+  const [hints, setHints] = useState<AddressHints>({ landmarks: [], roads: [] })
   const [auto, setAuto] = useState<string[]>([])
   const [meta, setMetaState] = useState<AddressMeta>({ source: 'typed', autoFields: [] })
   const [tracking, setTracking] = useState<null | number>(null) // live accuracy while the GPS sharpens
@@ -288,6 +296,26 @@ export function AddressBlock({
     <div ref={root} className="flex flex-col gap-3.5">
       {locateInto === undefined ? <div className="flex gap-2">{locateBtn}</div> : locateInto ? createPortal(locateBtn, locateInto) : null}
       {locMsg && <div className={cx('rounded-lg px-3 py-2 text-[13px]', locMsg.tone === 'ok' ? 'bg-[#DCFCE7] text-[#15803D]' : locMsg.tone === 'warn' ? 'bg-[#FEF3C7] text-[#92400E]' : 'bg-[#FEE2E2] text-[#B91C1C]')}>{locMsg.text}</div>}
+      {smart && (
+        <SmartFill
+          value={v}
+          zones={zones}
+          onHints={setHints}
+          onFill={(patch, filled) => {
+            onChange(patch)
+            const next = [...new Set([...autoRef.current, ...filled])]
+            setAuto(next)
+            setMeta({ ...meta, autoFields: next })
+          }}
+          onPin={(lat, lng) => {
+            takeOver()
+            onChange({ lat, lng })
+            setAcc(null)
+            setLocMsg(null)
+            setMeta({ ...meta, source: 'pin', accuracyM: undefined })
+          }}
+        />
+      )}
 
       <Field {...fp('road')} label={L.road} hint={L.roadHint}>
         <div id={`${idPrefix}-road`}>
@@ -327,7 +355,15 @@ export function AddressBlock({
           </datalist>
         </Field>
         <Field {...fp('landmark')} label={L.landmark}>
-          <input id={`${idPrefix}-landmark`} className={input} value={v.landmark} onChange={(e) => set('landmark', e.target.value)} placeholder={L.landmarkPh} />
+          <input id={`${idPrefix}-landmark`} className={input} value={v.landmark} onChange={(e) => set('landmark', e.target.value)} placeholder={L.landmarkPh} list={smart && hints.landmarks.length ? `${idPrefix}-landmarks` : undefined} autoComplete="off" />
+          {/* the landmarks staff used most in this area (learned) */}
+          {smart && hints.landmarks.length > 0 && (
+            <datalist id={`${idPrefix}-landmarks`}>
+              {hints.landmarks.map((x) => (
+                <option key={x} value={x} />
+              ))}
+            </datalist>
+          )}
         </Field>
       </div>
       {children}
@@ -354,6 +390,7 @@ export function AddressBlock({
         />
         <div className="mt-1 text-[12.5px] text-slate-500">{L.mapHint}</div>
       </div>
+      {smart && <AddressQuality value={v} zones={zones} hospital={hospital} composed={[composeFull(v), v.area.trim(), v.landmark.trim() && `near ${v.landmark.trim()}`].filter(Boolean).join(', ')} />}
     </div>
   )
 }

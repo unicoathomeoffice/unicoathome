@@ -124,6 +124,7 @@ export function AddressChange({ requestId, canEdit }: { requestId: string; canEd
               size="md"
               mapHeight={220}
               idPrefix="chg"
+              smart
               zones={[]}
               value={v}
               onChange={(patch) => setV((x) => ({ ...x, ...patch }))}

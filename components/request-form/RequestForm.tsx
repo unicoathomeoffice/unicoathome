@@ -156,6 +156,7 @@ export function RequestForm({
   startPast = false,
   drivers = [],
   vehicles = [],
+  hospital = null,
 }: {
   nextNo: string
   today: string
@@ -178,6 +179,8 @@ export function RequestForm({
   startPast?: boolean
   drivers?: PastPick[]
   vehicles?: PastPick[]
+  /** the hospital's pin — "≈ km from the hospital" under the address */
+  hospital?: { lat: number | null; lng: number | null } | null
 }) {
   const router = useRouter()
   const toast = useToast()
@@ -534,7 +537,7 @@ export function RequestForm({
             </button>
           </div>
         )}
-        {step === 1 && <StepPatient f={f} set={set} setIn={setIn} zones={zones} errors={errors} initialQuery={initialQuery} />}
+        {step === 1 && <StepPatient f={f} set={set} setIn={setIn} zones={zones} errors={errors} initialQuery={initialQuery} hospital={hospital} />}
         {step === 2 && <StepService f={f} set={set} services={services} slots={slots} booking={booking} today={today} errors={errors} autoDuration={autoDuration} canPast={canPast} setPast={setPast} drivers={drivers} vehicles={vehicles} />}
         {step === 3 && <StepClinical f={f} set={set} services={chosen} autoFee={autoFee} />}
         {step === 4 && (
@@ -729,7 +732,7 @@ type SetF = <K extends keyof F>(k: K, v: F[K]) => void
 type SetIn = <K extends 'np' | 'addr' | 'requester' | 'xp'>(k: K, patch: Partial<F[K]>) => void
 
 // ==================================================================== step 1
-function StepPatient({ f, set, setIn, zones, errors, initialQuery }: { f: F; set: SetF; setIn: SetIn; zones: string[]; errors: Record<string, string>; initialQuery?: string }) {
+function StepPatient({ f, set, setIn, zones, errors, initialQuery, hospital }: { f: F; set: SetF; setIn: SetIn; zones: string[]; errors: Record<string, string>; initialQuery?: string; hospital?: { lat: number | null; lng: number | null } | null }) {
   const [q, setQ] = useState(initialQuery ?? '')
   const [results, setResults] = useState<FormPatient[] | null>(null)
   const [loading, setLoading] = useState(false)
@@ -980,6 +983,8 @@ function StepPatient({ f, set, setIn, zones, errors, initialQuery }: { f: F; set
           size="md"
           mapHeight={220}
           idPrefix="rq"
+          smart
+          hospital={hospital}
           zones={zones}
           value={{ road: f.addr.full, house: f.addr.house, flat: f.addr.flat, area: f.addr.area, landmark: f.addr.landmark, lat: f.addr.lat, lng: f.addr.lng }}
           onChange={(patch) => {

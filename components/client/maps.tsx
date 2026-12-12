@@ -119,6 +119,22 @@ async function photonSuggest(input: string, signal: AbortSignal): Promise<Sugges
   })
 }
 
+/** The best map match for a typed address (free OpenStreetMap search) — the smart fill's "Is this the place?" */
+export async function searchPlace(q: string): Promise<(PickedPlace & { main: string }) | null> {
+  const ctrl = new AbortController()
+  const t = setTimeout(() => ctrl.abort(), 8000)
+  try {
+    const [s] = await photonSuggest(q, ctrl.signal)
+    if (!s) return null
+    const p = await s.pick()
+    return p ? { ...p, main: s.main } : null
+  } catch {
+    return null
+  } finally {
+    clearTimeout(t)
+  }
+}
+
 /**
  * Drop-in replacement for the address <input>: typing suggests places in Bangladesh (biased to Dhaka);
  * choosing one fills the address and its coordinates.

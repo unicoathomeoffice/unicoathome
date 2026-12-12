@@ -77,6 +77,7 @@ export default async function NewRequestPage({ searchParams }: { searchParams: P
         waPaired={await isPaired()}
         repeat={repeat}
         canPast={canPast}
+        hospital={settings.general.hospitalLocation ? { lat: settings.general.hospitalLocation.lat ?? null, lng: settings.general.hospitalLocation.lng ?? null } : null}
         startPast={canPast && past === '1'}
         drivers={drivers.map((d) => ({ id: String(d._id), name: d.status === 'ACTIVE' ? d.name : `${d.name} (inactive)` }))}
         vehicles={vehicles.map((v) => ({ id: String(v._id), name: [v.name, v.plate].filter(Boolean).join(' · ') }))}

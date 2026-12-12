@@ -32,6 +32,7 @@ export type AiActionId =
   | 'reply'
   | 'for_patient'
   | 'team'
+  | 'address_split'
 
 export type AiAction = {
   id: AiActionId
@@ -84,6 +85,17 @@ export const AI_ACTIONS: AiAction[] = [
   a('check', 'Check before sending', 'Spelling, tone, missing facts — then a fixed version', 'fix', 'Check this message before it is sent. First line: "Issues:" then a short list of problems (spelling, unclear or rude wording, a missing patient name, date or time, a date or time that looks wrong) or "Issues: none". Then a line with only "---". Then the corrected message.', { x: 1.6, min: 200, max: 800 }, false, ['message', 'template']),
   a('template', 'Write a template', 'From a one-line description, keeps {placeholders}', 'tools', 'Write a short message template for hospital home care from the description given. Use only these placeholders where useful, written exactly with braces: {patientName} {date} {slot} {serviceType} {staffName} {address} {patientPhone} {hospitalPhone} {tests} {tubes}. Keep it short and polite.', { x: 3, min: 200, max: 400 }, false, ['template']),
   a('custom', 'Custom instruction…', 'Tell it what to do', 'tools', 'Follow the instruction given for this text.', { x: 1.6, min: 150, max: 800 }, true, ALL),
+  // the address form's "Ask AI to split" (lib/address-parse.ts does it free first) — not in the text-box menus
+  a(
+    'address_split',
+    'Split the address',
+    'House, flat, road, area, landmark',
+    'tools',
+    'Split this home address in Dhaka, Bangladesh (it may be English, Banglish or Bangla) into its parts. Answer ONLY one line of JSON: {"house":"","flat":"","road":"","area":"","landmark":""}. house = house / holding / plot number only (e.g. "68/A"); flat = flat / apartment and floor (e.g. "A4, 5th floor"); road = road, lane, block, sector and street name in English (e.g. "Road 11/A, Block C"); area = the Dhaka area or thana in English as commonly written (e.g. "Dhanmondi", "Mirpur 10", "Uttara Sector 4", "Bashundhara R/A"); landmark = a nearby place without the word near (e.g. "Abahani Field"). Translate Bangla words to English, keep numbers exact, leave a part empty if it is not in the text, never invent.',
+    { x: 1, min: 80, max: 220 },
+    true,
+    ['general'],
+  ),
   a(
     'summary',
     'Summarise this visit',
@@ -173,7 +185,7 @@ export const aiAction = (id: string) => AI_ACTIONS.find((x) => x.id === id)
 
 /** actions shown in a box's menu: its suggested ones first, then the rest (visit tools only where they belong) */
 export function actionsFor(context: AiContext, off: string[] = []): AiAction[] {
-  const box = AI_ACTIONS.filter((x) => !['summary', 'handover', 'followup', 'reply', 'team'].includes(x.id) && (x.id !== 'visit_write' || context === 'report') && (x.id !== 'template' || context === 'template') && !off.includes(x.id))
+  const box = AI_ACTIONS.filter((x) => !['summary', 'handover', 'followup', 'reply', 'team', 'address_split'].includes(x.id) && (x.id !== 'visit_write' || context === 'report') && (x.id !== 'template' || context === 'template') && !off.includes(x.id))
   return [...box.filter((x) => x.for.includes(context)), ...box.filter((x) => !x.for.includes(context))]
 }
 

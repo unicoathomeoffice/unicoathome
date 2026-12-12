@@ -555,7 +555,7 @@ export function NewRequestForm({ me, services, initialPatient, from, backHref }:
             </div>
             <div>
               <FLabel req>Address</FLabel>
-              <AddressBlock value={addrValue} onChange={setAddr} zones={[...ZONES]} autoDetect idPrefix="nq" mapHeight={220} labels={{ ...ADDRESS_LABELS_EN, road: 'Road, block & area', useLocation: 'Use my location (at the patient’s home)' }} />
+              <AddressBlock smart value={addrValue} onChange={setAddr} zones={[...ZONES]} autoDetect idPrefix="nq" mapHeight={220} labels={{ ...ADDRESS_LABELS_EN, road: 'Road, block & area', useLocation: 'Use my location (at the patient’s home)' }} />
             </div>
           </>
         )}
@@ -707,7 +707,7 @@ export function NewRequestForm({ me, services, initialPatient, from, backHref }:
                 </div>
               </div>
               <SLabel>Address</SLabel>
-              <AddressBlock value={addrValue} onChange={setAddr} zones={[...ZONES]} autoDetect idPrefix="nf" mapHeight={240} labels={{ ...ADDRESS_LABELS_EN, road: 'Road, block & area', useLocation: 'Use my location (at the patient’s home)' }} />
+              <AddressBlock smart value={addrValue} onChange={setAddr} zones={[...ZONES]} autoDetect idPrefix="nf" mapHeight={240} labels={{ ...ADDRESS_LABELS_EN, road: 'Road, block & area', useLocation: 'Use my location (at the patient’s home)' }} />
             </>
           )}
           <SLabel>Requester</SLabel>

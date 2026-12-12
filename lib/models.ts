@@ -381,7 +381,28 @@ const PatientSchema = new Schema<any>(
   opts,
 )
 PatientSchema.index({ name: 'text', phone: 'text', uhid: 'text' })
+// address learning: every saved address with a pin teaches "this house + road + area is here" (lib/services/address-learn.ts)
+// (the "modified" flags are cleared before post-save runs, so pre-save notes whether the address changed)
+PatientSchema.pre('save', function (this: any) {
+  this.$locals.addressChanged = this.isNew || this.isModified('address')
+})
+PatientSchema.post('save', function (doc: any) {
+  const a = doc?.address
+  if (!a?.area || a.lat == null || a.lng == null || !doc.$locals?.addressChanged) return
+  import('./services/address-learn').then((m) => m.learnPlace({ house: a.house, road: a.full, area: a.area, landmark: a.landmark, lat: a.lat, lng: a.lng })).catch(() => {})
+})
 export const Patient = model('Patient', PatientSchema, 'patients')
+
+// ---------------------------------------------------------------- address learning
+/** a place staff / patients pinned: house + road + area → the pin, how often, and its landmark */
+const AddressPlaceSchema = new Schema<any>(
+  { key: { type: String, unique: true }, house: String, road: String, area: { type: String, index: true }, landmark: String, lat: Number, lng: Number, n: { type: Number, default: 1 }, lastAt: Date },
+  opts,
+)
+export const AddressPlace = model('AddressPlace', AddressPlaceSchema, 'address_places')
+/** an area as people write it ("Dhanmondi 27", "Mirpur10") → the area name the form uses — learned from corrections */
+const AddressAliasSchema = new Schema<any>({ alias: { type: String, unique: true }, area: String, n: { type: Number, default: 1 }, lastAt: Date, by: { type: ObjectId, ref: 'User' } }, opts)
+export const AddressAlias = model('AddressAlias', AddressAliasSchema, 'address_aliases')
 
 // ---------------------------------------------------------------- home care requests
 const stamp = { _id: false, at: Date, lat: Number, lng: Number, accuracyM: Number, deviceAt: Date, offline: Boolean }
