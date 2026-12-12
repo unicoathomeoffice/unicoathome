@@ -96,3 +96,42 @@ export async function finaliseReport(id: string, final: boolean, user: SessionUs
   await audit(user, final ? 'report.final' : 'report.reopen', 'request', r._id, { after: { status: r.report.status }, label: r.requestNo }, meta)
   return { status: r.report.status }
 }
+
+/**
+ * "Common here": sentences staff wrote in finished reports of the same service, per writing block — learned from
+ * the hospital's own reports (no AI, free). A line must appear in at least two reports, and lines with a patient's
+ * name or a phone number are left out.
+ */
+export async function reportPhrases(r: any): Promise<Record<string, string[]>> {
+  const codes = (r.services ?? []).map((s: any) => s.code).filter(Boolean)
+  if (!codes.length) return {}
+  const { memo } = await import('../memo')
+  return memo(`report:phrases:${[...codes].sort().join(',')}`, 600_000, async () => {
+    const rows = await HomecareRequest.find({ 'services.code': { $in: codes }, 'report.blocks': { $exists: true, $ne: null }, 'report.status': 'FINAL' })
+      .sort({ 'report.finalAt': -1 })
+      .limit(200)
+      .select('report.blocks patientSnapshot.name')
+      .lean<any[]>()
+    const count = new Map<string, Map<string, { t: string; n: number }>>()
+    for (const x of rows) {
+      const names = String(x.patientSnapshot?.name ?? '').toLowerCase().split(/\s+/).filter((w: string) => w.length >= 3 && !['mrs', 'mr.', 'mrs.', 'md.', 'mst', 'mst.'].includes(w))
+      const seen = new Set<string>()
+      for (const b of (x.report?.blocks ?? []) as any[]) {
+        if (!['complaint', 'findings', 'assessment', 'plan', 'followup'].includes(b?.type) || !b?.data?.html || b.hidden) continue
+        const text = String(b.data.html).replace(/<li[^>]*>/gi, '\n').replace(/<\/(p|div|li|h3)>|<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')
+        for (const raw of text.split(/\n+/)) {
+          const t = raw.replace(/^\s*[•\-*]\s*/, '').replace(/\s+/g, ' ').trim()
+          const k = t.toLowerCase()
+          if (t.length < 12 || t.length > 160 || /\d{6,}|\+?880/.test(t) || names.some((w) => k.includes(w)) || seen.has(`${b.type}|${k}`)) continue
+          seen.add(`${b.type}|${k}`)
+          const m = count.get(b.type) ?? new Map()
+          m.set(k, { t: m.get(k)?.t ?? t, n: (m.get(k)?.n ?? 0) + 1 })
+          count.set(b.type, m)
+        }
+      }
+    }
+    const out: Record<string, string[]> = {}
+    for (const [type, m] of count) out[type] = [...m.values()].filter((x) => x.n >= 2).sort((a, b) => b.n - a.n).slice(0, 6).map((x) => x.t)
+    return out
+  })
+}

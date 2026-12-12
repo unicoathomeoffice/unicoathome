@@ -33,6 +33,7 @@ export type AiActionId =
   | 'for_patient'
   | 'team'
   | 'address_split'
+  | 'report_write'
 
 export type AiAction = {
   id: AiActionId
@@ -85,6 +86,24 @@ export const AI_ACTIONS: AiAction[] = [
   a('check', 'Check before sending', 'Spelling, tone, missing facts — then a fixed version', 'fix', 'Check this message before it is sent. First line: "Issues:" then a short list of problems (spelling, unclear or rude wording, a missing patient name, date or time, a date or time that looks wrong) or "Issues: none". Then a line with only "---". Then the corrected message.', { x: 1.6, min: 200, max: 800 }, false, ['message', 'template']),
   a('template', 'Write a template', 'From a one-line description, keeps {placeholders}', 'tools', 'Write a short message template for hospital home care from the description given. Use only these placeholders where useful, written exactly with braces: {patientName} {date} {slot} {serviceType} {staffName} {address} {patientPhone} {hospitalPhone} {tests} {tubes}. Keep it short and polite.', { x: 3, min: 200, max: 400 }, false, ['template']),
   a('custom', 'Custom instruction…', 'Tell it what to do', 'tools', 'Follow the instruction given for this text.', { x: 1.6, min: 150, max: 800 }, true, ALL),
+  // the report editor's "Write report with AI": the clinical parts as JSON, with analysis against earlier visits
+  a(
+    'report_write',
+    'Write the visit report',
+    'All clinical parts, compared with earlier visits',
+    'tools',
+    'Write the clinical parts of this home-care visit report for the medical record, from the visit facts, the earlier visits, the trends and the lab results given. Answer ONLY one JSON object: {"complaint":"","findings":"","assessment":"","plan":"","followup":""}. ' +
+      'complaint = reason for the visit and relevant history (from the complaint, earlier visits and notes). ' +
+      'findings = what was found and done at this visit: vital signs with units and whether each is normal or abnormal, steps completed, samples taken, lab results with abnormal ones named. ' +
+      'assessment = a short analysis: compare this visit with the earlier visits using the numbers given (improving, stable or worse — e.g. "BP 150/90, higher than 140/85 on 3 Dec"), point out abnormal readings and results, and the clinical picture ONLY as far as the facts support — never a new diagnosis, never invented findings; if there are no earlier visits say it is the first visit on record. ' +
+      'plan = advice and next steps from the facts (pending steps, results awaited, red flags to watch). ' +
+      'followup = the next visit or review only if the facts give one, otherwise when to call the hospital. ' +
+      'Each value: clear clinical English, 1–4 short sentences or lines starting with "• ". Use "" for a part the facts give nothing for. If "The report so far" is given, stay consistent with it and do not repeat it.',
+    { x: 1, min: 500, max: 900 },
+    false,
+    ['report'],
+    true,
+  ),
   // the address form's "Ask AI to split" (lib/address-parse.ts does it free first) — not in the text-box menus
   a(
     'address_split',
@@ -168,7 +187,9 @@ export const AI_ACTIONS: AiAction[] = [
 export const REWRITE: AiActionId[] = ['improve', 'spelling', 'shorter', 'longer', 'polite', 'friendly', 'urgent', 'apology', 'whatsapp', 'bullets', 'complaint', 'remarks', 'clinical', 'simple', 'bangla_to_en']
 export const REWRITE_TAIL =
   ' Make real improvements, not a copy. If the text is a message of labelled lines (like *Patient:* value), keep that layout but tidy it: consistent labels in a sensible order, no repeated words or duplicate facts (e.g. "Unico car · Unico @ Home Car · driver Driver On Call" → "Unico car · driver on call"), normal capitalisation, no empty labels; add a one-line greeting or closing only when it is a message to people. ' +
-  'If the text truly needs no change for this task, or the task does not suit this text (e.g. "simple words" or "clinical" on a staff message of labelled facts), answer exactly NO_CHANGE and nothing else.'
+  'If the text is a list of names, items, tests or services, present it as a clean list (one per line starting with "• "), with tidy brackets and spacing (e.g. "(45 Mins)" → "(45 min)"), normal capitalisation and codes kept, and never repeat a word or item. ' +
+  'Always correct every spelling mistake, typo and grammar error, and turn broken or unclear phrases into clear, complete sentences with the most likely meaning (e.g. "patinet is very care" → "The patient is well cared for."). ' +
+  'Answer exactly NO_CHANGE (and nothing else) ONLY when the text has no spelling, grammar or clarity problem at all AND already does what this task asks — never because the task seems not to suit the text; then give the closest helpful rewrite instead.'
 for (const x of AI_ACTIONS) if (REWRITE.includes(x.id)) Object.assign(x, { rewrite: true, prompt: x.prompt + REWRITE_TAIL })
 
 /** a message made of labelled lines (*Patient:* …) — a fact sheet for staff */
@@ -185,7 +206,7 @@ export const aiAction = (id: string) => AI_ACTIONS.find((x) => x.id === id)
 
 /** actions shown in a box's menu: its suggested ones first, then the rest (visit tools only where they belong) */
 export function actionsFor(context: AiContext, off: string[] = []): AiAction[] {
-  const box = AI_ACTIONS.filter((x) => !['summary', 'handover', 'followup', 'reply', 'team', 'address_split'].includes(x.id) && (x.id !== 'visit_write' || context === 'report') && (x.id !== 'template' || context === 'template') && !off.includes(x.id))
+  const box = AI_ACTIONS.filter((x) => !['summary', 'handover', 'followup', 'reply', 'team', 'address_split', 'report_write'].includes(x.id) && (x.id !== 'visit_write' || context === 'report') && (x.id !== 'template' || context === 'template') && !off.includes(x.id))
   return [...box.filter((x) => x.for.includes(context)), ...box.filter((x) => !x.for.includes(context))]
 }
 

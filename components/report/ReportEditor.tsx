@@ -2,7 +2,7 @@
 // Visit report editor: build the report from medical blocks (add · move · hide · remove), write the clinical text in
 // a small rich-text editor, edit the vitals / medication tables, then save the draft, finalise, print / PDF or save
 // as an image. The sheet is the same one the print page shows (components/report/ReportSheet.tsx).
-import { AiTextarea, useAiAssist } from '@/components/client/AiAssist'
+import { AiTextarea, useAiAssist, useAiCfg } from '@/components/client/AiAssist'
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -171,6 +171,7 @@ export function ReportEditor({ requestId, requestNo, data, initial, saved, statu
       setBusy('save')
       try {
         await api(`/requests/${requestId}/report`, { method: 'PUT', body: { blocks: blocksRef.current } })
+        learnFromSave()
         setDirty(false)
         setSavedAt(new Date())
         if (!quiet) toast('Report saved', 'ok')
@@ -203,6 +204,66 @@ export function ReportEditor({ requestId, requestNo, data, initial, saved, statu
     } finally {
       setBusy(null)
     }
+  }
+
+  // ---- "Common here": lines learned from this service's finished reports (free); one tap adds a line to a block
+  const [phrases, setPhrases] = useState<Record<string, string[]>>({})
+  useEffect(() => {
+    if (final) return
+    api<{ phrases: Record<string, string[]> }>(`/requests/${requestId}/report/phrases`)
+      .then((r) => setPhrases(r.phrases ?? {}))
+      .catch(() => {})
+  }, [requestId, final])
+  const appendLine = (id: string, line: string) => {
+    const b = blocksRef.current.find((x) => x.id === id)
+    if (!b) return
+    const base = b.data?.html ?? (b.type === 'complaint' ? String(data.r.clinical?.complaint ?? '').replace(/\n/g, '<br>') : '')
+    const add = textToHtml(line)
+    patch(id, { data: { html: sanitizeHtml(base && htmlToText(base).trim() ? `${base}${add.startsWith('<ul>') ? '' : '<br>'}${add}` : add) } })
+    setRev((x) => x + 1)
+  }
+
+  // ---- "Write report with AI": every clinical part from the visit + earlier visits, the right blocks shown
+  const aiCfg = useAiCfg()
+  const [aiNote, setAiNote] = useState<null | { wrote: string[]; kept: string[]; hid: string[]; cost: number }>(null)
+  /** the AI's parts, until the report is saved — then what the person kept is learned (house style) */
+  const aiPending = useRef<{ callId: string; parts: AiParts } | null>(null)
+  async function writeWithAi() {
+    setBusy('ai')
+    try {
+      const r = await api<{ callId: string; text: string; costUsd: number }>('/ai/write', { body: { action: 'report_write', text: reportSoFar(blocksRef.current), context: 'report', requestId } })
+      let parts: AiParts | null = null
+      try {
+        parts = JSON.parse(r.text.match(/\{[\s\S]*\}/)?.[0] ?? 'null')
+      } catch {
+        parts = null
+      }
+      if (!parts || typeof parts !== 'object') throw new Error('The AI answer could not be read — try again')
+      const { next, wrote, kept, hid } = applyAiReport(blocksRef.current, parts, data)
+      change(next)
+      setRev((x) => x + 1)
+      setAiNote({ wrote, kept, hid, cost: r.costUsd ?? 0 })
+      aiPending.current = { callId: r.callId, parts }
+      window.dispatchEvent(new Event('ai:used'))
+      if (!wrote.length) toast(kept.length ? 'Your text is already in every part — nothing was overwritten' : 'The visit has too little data for the AI to write from', 'info')
+    } catch (e: any) {
+      toast(e?.message ?? 'The AI could not write the report', 'err')
+    } finally {
+      setBusy(null)
+    }
+  }
+  /** learning: after a save, what is in the AI-written parts now (edited or not) becomes a house-style example */
+  function learnFromSave() {
+    const p = aiPending.current
+    if (!p) return
+    aiPending.current = null
+    const now: AiParts = {}
+    for (const t of AI_PARTS) {
+      const b = blocksRef.current.find((x) => x.type === t && !x.hidden)
+      if (b?.data?.html) now[t] = htmlToText(b.data.html)
+    }
+    const edited = AI_PARTS.some((t) => (now[t] ?? '').replace(/\s+/g, ' ').trim() !== String(p.parts[t] ?? '').replace(/^\s*[•-]\s*/gm, '').replace(/\s+/g, ' ').trim())
+    api('/ai/feedback', { body: { callId: p.callId, outcome: edited ? 'edited' : 'accepted', output: JSON.stringify(now).slice(0, 4000) } }).catch(() => {})
   }
 
   function applyTemplate(id: string) {
@@ -254,6 +315,7 @@ export function ReportEditor({ requestId, requestNo, data, initial, saved, statu
 
   return (
     <ReportReq.Provider value={requestId}>
+    <PhraseCtx.Provider value={{ phrases, append: appendLine }}>
     <div className="hc-scroll min-h-0 min-w-0 flex-1 overflow-y-auto bg-slate-100 print:overflow-visible">
       <style>{`@page { size: A4; margin: 0 } @media print { html, body { background: #fff } .sheet { box-shadow: none !important; margin: 0 !important } .hc-edit-ui, .no-print { display: none !important } } .hc-exporting .hc-edit-ui, .hc-exporting [data-hidden="1"] { display: none !important } .hc-exporting [data-blk] { box-shadow: none !important; background: transparent !important; opacity: 1 !important } @media print { [data-hidden="1"] { display: none !important } [data-blk] { box-shadow: none !important; background: transparent !important } } @media print { body * { visibility: hidden !important } .sheet, .sheet * { visibility: visible !important } .sheet { position: absolute; left: 0; top: 0 } .hc-edit-ui { display: none !important } }`}</style>
       {/* top bar */}
@@ -278,6 +340,17 @@ export function ReportEditor({ requestId, requestNo, data, initial, saved, statu
               )}
             </div>
           </div>
+          {!final && aiCfg.enabled && (
+            <button
+              type="button"
+              disabled={!!busy}
+              onClick={writeWithAi}
+              title="Writes complaint, findings, assessment (compared with earlier visits), plan and follow-up from the visit's data; adds the parts that are needed and hides empty ones. Your own text is never overwritten. One Undo takes it all back."
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#7C3AED] to-[#6D28D9] px-3 text-[13px] font-semibold text-white shadow-sm hover:brightness-110 disabled:opacity-60"
+            >
+              {busy === 'ai' ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />} {busy === 'ai' ? 'Writing…' : 'Write report with AI'}
+            </button>
+          )}
           {!final && templates.length > 0 && (
             <label className="flex items-center gap-1.5 text-[13px] text-slate-600">
               <LayoutTemplate size={15} />
@@ -384,10 +457,28 @@ export function ReportEditor({ requestId, requestNo, data, initial, saved, statu
               <Lock size={15} /> This report is final. {canReopen ? 'Reopen it to make changes.' : 'Ask a coordinator to reopen it.'}
             </div>
           )}
+          {aiNote && !final && (
+            <div className="no-print mx-auto mb-3 flex w-[210mm] max-w-full flex-wrap items-center gap-2 rounded-lg bg-[#F5F3FF] px-3 py-2 text-[13px] text-[#5B21B6] ring-1 ring-[#DDD6FE]">
+              <Sparkles size={15} className="flex-none" />
+              <span className="min-w-0 flex-1">
+                {aiNote.wrote.length ? <>AI wrote <b>{aiNote.wrote.join(', ')}</b></> : 'AI added nothing new'}
+                {aiNote.hid.length > 0 && <> · hid {aiNote.hid.join(', ')} (empty — the eye icon shows them again)</>}
+                {aiNote.kept.length > 0 && <> · kept your text in {aiNote.kept.join(', ')}</>}
+                {aiNote.cost > 0 && <span className="text-[#7C3AED]/70"> · ≈ ৳{(aiNote.cost * aiCfg.bdtPerUsd).toFixed(2)}</span>}. Check it, then save — your edits teach the AI the hospital&rsquo;s style.
+              </span>
+              <button type="button" onClick={() => (undo(), setAiNote(null), (aiPending.current = null))} className="inline-flex h-7 items-center gap-1 rounded-md bg-white px-2.5 text-[12.5px] font-semibold ring-1 ring-[#DDD6FE] hover:bg-[#EDE9FE]">
+                <Undo2 size={13} /> Undo
+              </button>
+              <button type="button" onClick={() => setAiNote(null)} className="text-[#7C3AED]/60 hover:text-[#7C3AED]" aria-label="Close">
+                ✕
+              </button>
+            </div>
+          )}
           <ReportSheet key={rev} data={data} blocks={blocks} edit={edit} />
         </div>
       </div>
     </div>
+    </PhraseCtx.Provider>
     </ReportReq.Provider>
   )
 }
@@ -414,6 +505,7 @@ function BlockEditor({ b, d, view, onPatch }: { b: ReportBlock; d: ReportData; v
           onChange={(e) => onPatch({ title: e.target.value })}
         />
         <RichEditor html={initial} placeholder={def.hint} onChange={(html) => onPatch({ data: { html } })} />
+        <CommonLines b={b} />
       </div>
     )
   }
@@ -793,6 +885,110 @@ function VitalsEditor({ title, onTitle, rows, edited, recordedAt, onChange }: { 
 /** A small word processor: bold, italic, underline, heading, bullet and numbered lists. */
 /** the request this report belongs to (AI masks its patient's name and numbers) */
 const ReportReq = createContext('')
+/** "Common here" lines per writing block (learned from finished reports of this service) and how to add one */
+const PhraseCtx = createContext<{ phrases: Record<string, string[]>; append: (id: string, line: string) => void }>({ phrases: {}, append: () => {} })
+
+/** chips under a writing block: lines staff often wrote here in this service's reports — one tap adds the line */
+function CommonLines({ b }: { b: ReportBlock }) {
+  const { phrases, append } = useContext(PhraseCtx)
+  const now = htmlToText(b.data?.html ?? '').toLowerCase()
+  const list = (phrases[b.type] ?? []).filter((p) => !now.includes(p.toLowerCase()))
+  if (!list.length) return null
+  return (
+    <div className="hc-edit-ui mt-1.5 flex flex-wrap items-center gap-1.5">
+      <span className="text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">Common here</span>
+      {list.map((p) => (
+        <button key={p} type="button" onClick={() => append(b.id, p)} title={p} className="max-w-[260px] truncate rounded-full bg-slate-100 px-2.5 py-0.5 text-[11.5px] text-slate-700 hover:bg-primary-50 hover:text-primary-700">
+          + {p}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------- AI: write the whole report
+const AI_PARTS = ['complaint', 'findings', 'assessment', 'plan', 'followup'] as const
+type AiParts = Partial<Record<(typeof AI_PARTS)[number], string>>
+/** where a new writing block goes: after the last of these that is on the report */
+const AI_AFTER: Record<(typeof AI_PARTS)[number], BlockType[]> = {
+  complaint: ['patient', 'visit', 'stamps'],
+  findings: ['patient', 'visit', 'stamps', 'complaint', 'checklist', 'vitals'],
+  assessment: ['findings', 'labs', 'medications', 'vitals', 'checklist', 'complaint', 'stamps'],
+  plan: ['assessment', 'findings', 'labs', 'medications', 'complaint', 'stamps'],
+  followup: ['plan', 'assessment', 'findings', 'complaint', 'stamps'],
+}
+
+/**
+ * The AI's parts into the report: missing writing blocks are added in the usual order, empty ones filled, ones a
+ * person already wrote are kept; parts the AI had nothing for are hidden; data blocks with nothing in them (no vitals,
+ * no medicines, no notes…) are hidden — never removed, the eye icon shows them again.
+ */
+function applyAiReport(blocks: ReportBlock[], parts: AiParts, d: ReportData) {
+  let next = [...blocks]
+  const wrote: string[] = []
+  const kept: string[] = []
+  const hid: string[] = []
+  const hasText = (b?: ReportBlock) => !!b?.data?.html && htmlToText(b.data.html).trim().length > 0
+  for (const t of AI_PARTS) {
+    const text = String(parts[t] ?? '').trim()
+    const label = blockDef(t).label
+    const existing = next.find((b) => b.type === t)
+    if (existing) {
+      if (hasText(existing)) kept.push(label)
+      else if (text) {
+        next = next.map((b) => (b.id === existing.id ? { ...b, hidden: false, data: { ...b.data, html: sanitizeHtml(textToHtml(text)) } } : b))
+        wrote.push(label)
+      } else if (!existing.hidden) {
+        next = next.map((b) => (b.id === existing.id ? { ...b, hidden: true } : b))
+        hid.push(label)
+      }
+      continue
+    }
+    if (!text) continue
+    const nb: ReportBlock = { id: newBlockId(), type: t, data: { html: sanitizeHtml(textToHtml(text)) } }
+    const at = Math.max(-1, ...AI_AFTER[t].map((x) => next.map((b) => b.type).lastIndexOf(x)))
+    if (at >= 0) next.splice(at + 1, 0, nb)
+    else {
+      const end = next.findIndex((b) => ['notes', 'billing', 'signature'].includes(b.type))
+      next.splice(end >= 0 ? end : next.length, 0, nb)
+    }
+    wrote.push(label)
+  }
+  // data blocks with nothing to show
+  const v = d.r.visit ?? {}
+  const empty: Partial<Record<BlockType, boolean>> = {
+    vitals: autoRows('vitals', d).length === 0,
+    medications: autoRows('medications', d).length === 0,
+    notes: !v.notes?.clinical && !v.notes?.nursing,
+    checklist: !(v.checklist ?? []).length,
+    labs: !(d.labs ?? []).length && !(d.r.tests ?? []).length && !(d.r.testItems ?? []).length,
+  }
+  next = next.map((b) => {
+    const def = blockDef(b.type)
+    const edited = (def.kind === 'table' && (b.data?.rows ?? []).length > 0) || (def.kind === 'auto' && b.data?.html != null && htmlToText(b.data.html).trim() !== '')
+    if (!b.hidden && empty[b.type] && !edited) {
+      hid.push(def.label)
+      return { ...b, hidden: true }
+    }
+    return b
+  })
+  return { next, wrote, kept, hid }
+}
+
+/** the report written so far (person's text and edited tables) — the AI keeps to it and does not repeat it */
+function reportSoFar(blocks: ReportBlock[]) {
+  return blocks
+    .filter((b) => !b.hidden)
+    .map((b) => {
+      const def = blockDef(b.type)
+      if (def.kind === 'rich' && b.data?.html) return `${b.title || def.label}: ${htmlToText(b.data.html)}`
+      if (def.kind === 'table' && b.data?.rows?.length) return `${def.label}: ${b.data.rows.map((r) => r.filter(Boolean).join(' ')).join('; ')}`
+      return ''
+    })
+    .filter((x) => x.trim())
+    .join('\n')
+    .slice(0, 3500)
+}
 
 /** rich block HTML → plain text for the AI (paragraphs and bullets kept) */
 function htmlToText(html: string) {

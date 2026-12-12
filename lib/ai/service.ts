@@ -32,7 +32,7 @@ export const AiWriteInput = z.object({
   fresh: z.boolean().optional(),
 })
 
-const VISIT_TOOLS: AiActionId[] = ['summary', 'handover', 'followup', 'visit_write', 'team']
+const VISIT_TOOLS: AiActionId[] = ['summary', 'handover', 'followup', 'visit_write', 'team', 'report_write']
 
 /** "MIR SHAFIQUR RAHMAN" / "mrs. lolua begum" → "Mir Shafiqur Rahman" / "Mrs. Lolua Begum" (mixed-case names kept) */
 export function titleCase(name?: string | null) {
@@ -120,6 +120,80 @@ export async function visitDigest(r: any, p: any | null, forPatient = false): Pr
   return lines.filter(Boolean).join('\n').slice(0, 7000)
 }
 
+const VIT_FMT: [string, (v: any) => string | null][] = [
+  ['BP', (v) => (v.bpSys != null ? `${v.bpSys}/${v.bpDia ?? '?'} mmHg` : null)],
+  ['Pulse', (v) => (v.pulse != null ? `${v.pulse}/min` : null)],
+  ['Temperature', (v) => (v.tempC != null ? `${v.tempC} °C` : null)],
+  ['SpO2', (v) => (v.spo2 != null ? `${v.spo2}%` : null)],
+  ['Blood sugar', (v) => (v.rbs != null ? `${v.rbs} mmol/L` : null)],
+  ['Weight', (v) => (v.weightKg != null ? `${v.weightKg} kg` : null)],
+  ['Pain', (v) => (v.painScore != null ? `${v.painScore}/10` : null)],
+]
+const VIT_NUM: Record<string, (v: any) => number | null> = { BP: (v) => v.bpSys ?? null, Pulse: (v) => v.pulse ?? null, Temperature: (v) => v.tempC ?? null, SpO2: (v) => v.spo2 ?? null, 'Blood sugar': (v) => v.rbs ?? null, Weight: (v) => v.weightKg ?? null, Pain: (v) => v.painScore ?? null }
+
+/**
+ * The report writer's extra facts: this visit's lab results, the patient's last 3 finished visits (vitals, complaint,
+ * notes, advice, tests, results) and the trend of each vital worked out here — so the AI compares with numbers it was
+ * given instead of guessing.
+ */
+export async function historyDigest(r: any): Promise<string> {
+  const { LabResult } = await import('../models')
+  const prev = r.patientId
+    ? await HomecareRequest.find({ patientId: r.patientId, _id: { $ne: r._id }, status: { $in: ['COMPLETED', 'CLOSED'] }, scheduledAt: { $lt: r.scheduledAt ?? new Date() } })
+        .sort({ scheduledAt: -1 })
+        .limit(3)
+        .select('scheduledAt services visit.vitals visit.notes visit.remarks clinical.complaint tests testItems')
+        .lean<any[]>()
+    : []
+  const labs = await LabResult.find({ requestId: { $in: [r._id, ...prev.map((x) => x._id)] } }).select('requestId test value unit flag summary status').lean<any[]>()
+  const labLine = (id: unknown) =>
+    labs
+      .filter((l) => String(l.requestId) === String(id))
+      .map((l) => (l.status === 'PENDING' ? `${l.test}: result pending` : `${l.test}: ${[l.value, l.unit].filter(Boolean).join(' ') || l.summary || 'resulted'}${l.flag && l.flag !== 'NORMAL' ? ` (${l.flag.toLowerCase()})` : ''}`))
+      .join('; ')
+  const out: string[] = []
+  const now = labLine(r._id)
+  if (now) out.push(`Lab results of this visit: ${now}`)
+  if (!prev.length) {
+    out.push('Earlier visits: none — this is the first visit on record.')
+    return out.join('\n')
+  }
+  out.push('Earlier visits (newest first):')
+  for (const x of prev) {
+    const v = x.visit?.vitals ?? {}
+    const vit = VIT_FMT.map(([k, f]) => (f(v) ? `${k} ${f(v)}` : null)).filter(Boolean).join(', ')
+    out.push(
+      [
+        `- ${fmtDate(x.scheduledAt)} · ${(x.services ?? []).map((s: any) => s.name).join(', ')}`,
+        x.clinical?.complaint && `complaint: ${String(x.clinical.complaint).slice(0, 160)}`,
+        vit && `vitals: ${vit}`,
+        (x.tests ?? []).length && `tests: ${x.tests.slice(0, 8).join(', ')}`,
+        labLine(x._id) && `results: ${labLine(x._id)}`,
+        x.visit?.notes?.clinical && `clinical notes: ${String(x.visit.notes.clinical).slice(0, 200)}`,
+        x.visit?.notes?.nursing && `nursing notes: ${String(x.visit.notes.nursing).slice(0, 160)}`,
+        x.visit?.remarks && `advice: ${String(x.visit.remarks).slice(0, 160)}`,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    )
+  }
+  // trends: this visit's reading against the earlier ones, worked out here (the AI is told the direction)
+  const cur = r.visit?.vitals ?? {}
+  const trend: string[] = []
+  for (const [k, f] of VIT_FMT) {
+    const n = VIT_NUM[k](cur)
+    if (n == null) continue
+    const past = prev.map((x) => ({ d: x.scheduledAt, n: VIT_NUM[k](x.visit?.vitals ?? {}), t: f(x.visit?.vitals ?? {}) })).filter((p) => p.n != null)
+    if (!past.length) continue
+    const diff = n - (past[0].n as number)
+    const rel = Math.abs(diff) / Math.max(Math.abs(past[0].n as number), 1)
+    const dir = rel < 0.03 ? 'about the same' : diff > 0 ? 'higher' : 'lower'
+    trend.push(`${k} ${f(cur)} now — ${dir} than ${fmtDate(past[0].d)} (${past[0].t})${past.length > 1 ? `; before: ${past.slice(1).map((p) => `${fmtDate(p.d)} ${p.t}`).join(', ')}` : ''}`)
+  }
+  if (trend.length) out.push(`Trend of vitals:\n${trend.join('\n')}`)
+  return out.join('\n').slice(0, 3500)
+}
+
 /** the hospital's writing style for every answer (fixed text, changes only when Settings → AI changes) */
 export function styleBlock(s: any, patientFacing: boolean) {
   const style = {
@@ -183,7 +257,8 @@ export async function aiWrite(user: SessionUser, input: z.infer<typeof AiWriteIn
   const { known, r, p } = await knownFor(input.requestId, input.patientId)
   const doMask = s.maskPatientData !== false
   const patientFacing = PATIENT_FACING.includes(act.id) || (input.context === 'patient' && !['spelling', 'shorter', 'bullets', 'bangla_to_en', 'check'].includes(act.id))
-  const source = visitTool && r ? await visitDigest(r, p, patientFacing) : act.id === 'reply' ? (input.chat ?? []).map((m) => `${m.from === 'us' ? 'Hospital' : 'Patient'}: ${m.text}`).join('\n') : input.text
+  // the report writer also gets the earlier visits, trends, lab results and the report written so far (input.text)
+  const source = act.id === 'report_write' && r ? `${await visitDigest(r, p)}\n${await historyDigest(r)}${input.text.trim() ? `\nThe report so far (keep consistent, do not repeat):\n${input.text.trim().slice(0, 2500)}` : ''}` : visitTool && r ? await visitDigest(r, p, patientFacing) : act.id === 'reply' ? (input.chat ?? []).map((m) => `${m.from === 'us' ? 'Hospital' : 'Patient'}: ${m.text}`).join('\n') : input.text
   const { text: maskedIn, map } = doMask ? mask(source, known) : { text: source, map: [] as [string, string][] }
   const started = Date.now()
 
