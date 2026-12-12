@@ -263,6 +263,9 @@ export function RequestForm({
   useEffect(() => {
     document.querySelector('main')?.scrollTo({ top: 0 })
   }, [step])
+  const clearForm = () => {
+    if (window.confirm('Clear the whole form and start a new request?')) discardDraft()
+  }
   const discardDraft = () => {
     try {
       localStorage.removeItem(DRAFT_KEY)
@@ -537,7 +540,7 @@ export function RequestForm({
             </button>
           </div>
         )}
-        {step === 1 && <StepPatient f={f} set={set} setIn={setIn} zones={zones} errors={errors} initialQuery={initialQuery} hospital={hospital} />}
+        {step === 1 && <StepPatient f={f} set={set} setIn={setIn} zones={zones} errors={errors} initialQuery={initialQuery} hospital={hospital} onClear={clearForm} />}
         {step === 2 && <StepService f={f} set={set} services={services} slots={slots} booking={booking} today={today} errors={errors} autoDuration={autoDuration} canPast={canPast} setPast={setPast} drivers={drivers} vehicles={vehicles} />}
         {step === 3 && <StepClinical f={f} set={set} services={chosen} autoFee={autoFee} />}
         {step === 4 && (
@@ -588,8 +591,8 @@ export function RequestForm({
             {savedAt ? (
               <>
                 Draft autosaved {fmtTime(savedAt)} ·{' '}
-                <button type="button" onClick={discardDraft} className="font-semibold text-slate-600 hover:underline">
-                  Discard
+                <button type="button" onClick={clearForm} className="font-semibold text-[#B91C1C] hover:underline">
+                  Clear form
                 </button>
               </>
             ) : (
@@ -732,7 +735,7 @@ type SetF = <K extends keyof F>(k: K, v: F[K]) => void
 type SetIn = <K extends 'np' | 'addr' | 'requester' | 'xp'>(k: K, patch: Partial<F[K]>) => void
 
 // ==================================================================== step 1
-function StepPatient({ f, set, setIn, zones, errors, initialQuery, hospital }: { f: F; set: SetF; setIn: SetIn; zones: string[]; errors: Record<string, string>; initialQuery?: string; hospital?: { lat: number | null; lng: number | null } | null }) {
+function StepPatient({ f, set, setIn, zones, errors, initialQuery, hospital, onClear }: { f: F; set: SetF; setIn: SetIn; zones: string[]; errors: Record<string, string>; initialQuery?: string; hospital?: { lat: number | null; lng: number | null } | null; onClear?: () => void }) {
   const [q, setQ] = useState(initialQuery ?? '')
   const [results, setResults] = useState<FormPatient[] | null>(null)
   const [loading, setLoading] = useState(false)
@@ -817,7 +820,17 @@ function StepPatient({ f, set, setIn, zones, errors, initialQuery, hospital }: {
 
   return (
     <>
-      <SectionCard title="Find existing patient">
+      <SectionCard
+        title="Find existing patient"
+        right={
+          // anything filled (a draft from before, a patient picked): one tap starts clean
+          onClear && (f.patient || f.np.name || f.np.phone || f.addr.full || f.serviceCodes.length || f.complaint) ? (
+            <button type="button" onClick={onClear} className="inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[12.5px] font-semibold text-[#B91C1C] ring-1 ring-[#FECACA] hover:bg-[#FEF2F2]">
+              <X size={14} /> Clear form
+            </button>
+          ) : undefined
+        }
+      >
         <div className="flex flex-col gap-2.5 sm:flex-row">
           <div className={cx('flex h-11 flex-1 items-center gap-2 rounded-lg border-[1.5px] bg-white px-3 focus-within:border-primary', errors.patient && f.mode === 'existing' ? 'border-[#DC2626]' : 'border-slate-300')}>
             {loading ? <Loader2 size={18} className="animate-spin text-slate-400" /> : <Search size={18} className="text-slate-500" />}

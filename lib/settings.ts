@@ -87,6 +87,9 @@ export const DEFAULT_SETTINGS = {
     patientLang: 'bn_en' as 'bn_en' | 'bn' | 'en',
     /** visit tools (summary, handover, follow-up, team message) on DeepSeek's reasoning model — better, dearer */
     highQuality: false,
+    /** web search (Brave free plan: 2,000 a month) — the app stops at these; 0 = no daily limit */
+    webSearchMonthly: 1900,
+    webSearchDaily: 80,
   },
   maps: {
     useGoogle: true, // when false, everything runs on free OpenStreetMap even if a key exists

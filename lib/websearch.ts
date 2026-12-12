@@ -39,11 +39,24 @@ export async function saveWebKey(key: string | null, userId: string) {
   cached = null
 }
 
-const monthKey = () => `websearch:${new Date().toISOString().slice(0, 7)}`
+// counted per month (Brave's free plan is monthly) and per day (so one busy day cannot use up the month), Dhaka time
+const dhaka = () => new Date(Date.now() + 6 * 3600_000).toISOString()
+const monthKey = () => `websearch:${dhaka().slice(0, 7)}`
+const dayKey = () => `websearch:${dhaka().slice(0, 10)}`
 /** searches used this month (the free allowance is counted here) */
 export async function webSearchesThisMonth(): Promise<number> {
   const row = await Setting.findOne({ key: monthKey() }).lean<any>()
   return Number(row?.value?.n ?? 0)
+}
+export async function webSearchesToday(): Promise<number> {
+  const row = await Setting.findOne({ key: dayKey() }).lean<any>()
+  return Number(row?.value?.n ?? 0)
+}
+/** the limits set in Settings → AI (defaults: 1,900 a month, 80 a day) and what is used */
+export async function webSearchUsage() {
+  const { getSettings } = await import('./settings')
+  const ai: any = (await getSettings()).ai
+  return { month: await webSearchesThisMonth(), today: await webSearchesToday(), monthlyCap: Number(ai.webSearchMonthly ?? 1900), dailyCap: Number(ai.webSearchDaily ?? 80) }
 }
 
 export class WebSearchError extends Error {
@@ -61,8 +74,10 @@ export type WebResult = { title: string; url: string; snippet: string }
 export async function webSearch(q: string, opts: { count?: number; monthlyCap?: number } = {}): Promise<WebResult[]> {
   const key = await searchKey()
   if (!key) throw new WebSearchError('NOT_SET', 'Web search is not set up — add the Brave Search API key in Settings → AI writing help')
-  const cap = opts.monthlyCap ?? 1900
-  if ((await webSearchesThisMonth()) >= cap) throw new WebSearchError('LIMIT', `This month's web searches are used up (${cap}) — they start again next month`)
+  const u = await webSearchUsage()
+  const cap = opts.monthlyCap ?? u.monthlyCap
+  if (cap <= 0 || u.month >= cap) throw new WebSearchError('LIMIT', `This month's web searches are used up (${u.month} of ${cap}, Settings → AI) — they start again next month`)
+  if (u.dailyCap > 0 && u.today >= u.dailyCap) throw new WebSearchError('LIMIT', `Today's web searches are used up (${u.today} of ${u.dailyCap}, Settings → AI) — more tomorrow`)
   const url = `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(q.slice(0, 300))}&country=BD&count=${opts.count ?? 8}&safesearch=moderate&text_decorations=false`
   let res: Response
   try {
@@ -70,7 +85,7 @@ export async function webSearch(q: string, opts: { count?: number; monthlyCap?: 
   } catch {
     throw new WebSearchError('DOWN', 'The web search did not answer — try again')
   }
-  await Setting.updateOne({ key: monthKey() }, { $inc: { 'value.n': 1 } }, { upsert: true }).catch(() => {})
+  await Promise.all([Setting.updateOne({ key: monthKey() }, { $inc: { 'value.n': 1 } }, { upsert: true }), Setting.updateOne({ key: dayKey() }, { $inc: { 'value.n': 1 } }, { upsert: true })]).catch(() => {})
   if (res.status === 401 || res.status === 403) throw new WebSearchError('REFUSED', 'Brave refused the key — check it in Settings → AI writing help')
   if (res.status === 429) throw new WebSearchError('LIMIT', 'Brave says the free searches are used up for now')
   if (!res.ok) throw new WebSearchError('DOWN', `The web search answered ${res.status}`)

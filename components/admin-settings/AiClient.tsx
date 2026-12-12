@@ -146,17 +146,34 @@ export function AiKeyCard({ initial }: { initial: KeyInfo }) {
 }
 
 /** Settings → AI: the Brave Search API key (web search for the address finder) — encrypted, last 4 only */
-export function WebSearchKeyCard({ initial }: { initial: KeyInfo & { month: number } }) {
+type WebUsage = { month: number; today: number; monthlyCap: number; dailyCap: number }
+export function WebSearchKeyCard({ initial }: { initial: KeyInfo & WebUsage }) {
   const router = useRouter()
   const toast = useToast()
   const [info, setInfo] = useState(initial)
   const [key, setKey] = useState('')
   const [edit, setEdit] = useState(!initial.source)
   const [busy, setBusy] = useState(false)
+  // the free-plan limits (Settings → AI): a month and a day
+  const [caps, setCaps] = useState({ monthly: initial.monthlyCap, daily: initial.dailyCap })
+  const capsChanged = caps.monthly !== info.monthlyCap || caps.daily !== info.dailyCap
+  async function saveCaps() {
+    setBusy(true)
+    try {
+      await api('/settings', { method: 'PATCH', body: { key: 'ai', value: { webSearchMonthly: caps.monthly, webSearchDaily: caps.daily } } })
+      setInfo((x) => ({ ...x, monthlyCap: caps.monthly, dailyCap: caps.daily }))
+      toast('Web search limits saved', 'ok')
+      router.refresh()
+    } catch (e: any) {
+      toast(e.message, 'err')
+    } finally {
+      setBusy(false)
+    }
+  }
   async function save(value: string | null) {
     setBusy(true)
     try {
-      const r = await api<KeyInfo & { month: number }>('/ai/websearch-key', { method: 'PUT', body: { key: value } })
+      const r = await api<KeyInfo & WebUsage>('/ai/websearch-key', { method: 'PUT', body: { key: value } })
       setInfo(r)
       setKey('')
       setEdit(!r.source)
@@ -170,7 +187,7 @@ export function WebSearchKeyCard({ initial }: { initial: KeyInfo & { month: numb
   }
   return (
     <Card>
-      <CardHeader title="Web search (Brave Search API)" sub="Lets the address finder search the web like DeepSeek's website. 2,000 free searches a month — the app stops at 1,900." />
+      <CardHeader title="Web search (Brave Search API)" sub="Lets the address finder search the web like DeepSeek's website. Brave's free plan: 2,000 searches a month — the app stops at your limits below." />
       <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 px-3 py-2.5 text-[13px]">
         <span className={cx('size-2.5 flex-none rounded-full', info.source ? 'bg-[#16A34A]' : 'bg-[#DC2626]')} />
         {info.source === 'env' ? (
@@ -184,8 +201,44 @@ export function WebSearchKeyCard({ initial }: { initial: KeyInfo & { month: numb
         ) : (
           <span className="text-[#B91C1C]">No key — the address finder uses the maps only</span>
         )}
-        <span className="ml-auto text-slate-500">This month: <b className="text-slate-700">{info.month}</b> / 1,900 searches</span>
       </div>
+      {/* free-plan use: this month and today against the limits (the app refuses past them, never Brave's bill) */}
+      <div className="mb-3 grid gap-2.5 sm:grid-cols-2">
+        {(
+          [
+            ['This month', info.month, info.monthlyCap, 'monthly'],
+            ['Today', info.today, info.dailyCap, 'daily'],
+          ] as const
+        ).map(([label, used, cap, k]) => {
+          const pct = cap > 0 ? Math.min(100, (used / cap) * 100) : 0
+          return (
+            <div key={k} className="rounded-lg bg-slate-50 px-3 py-2">
+              <div className="flex items-baseline justify-between text-[12.5px]">
+                <span className="font-semibold text-slate-700">{label}</span>
+                <span className="text-slate-500">
+                  <b className="text-slate-800">{used}</b> / {cap > 0 ? cap.toLocaleString('en-IN') : 'no limit'}
+                </span>
+              </div>
+              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-200">
+                <div className={cx('h-full rounded-full', pct >= 100 ? 'bg-[#DC2626]' : pct >= 80 ? 'bg-[#F59E0B]' : 'bg-[#16A34A]')} style={{ width: `${Math.max(2, pct)}%` }} />
+              </div>
+              <label className="mt-1.5 flex items-center gap-1.5 text-[11.5px] text-slate-500">
+                Limit
+                <input type="number" min={0} className="hc-input h-7 w-24 py-0 text-[12.5px]" value={caps[k]} onChange={(e) => setCaps((c) => ({ ...c, [k]: Math.max(0, Number(e.target.value) || 0) }))} />
+                {k === 'monthly' ? 'a month (free plan: 2,000)' : 'a day (0 = no daily limit)'}
+              </label>
+            </div>
+          )
+        })}
+      </div>
+      {capsChanged && (
+        <div className="mb-3 flex items-center gap-2">
+          <button type="button" disabled={busy} onClick={saveCaps} className={btnClass('p', 'sm')}>
+            <Save size={14} /> Save limits
+          </button>
+          {caps.monthly > 2000 && <span className="text-[12px] font-semibold text-[#B45309]">Over Brave&rsquo;s free 2,000 — only if you are on a paid plan</span>}
+        </div>
+      )}
       {info.source === 'env' ? null : edit ? (
         <form
           className="flex flex-col gap-2"

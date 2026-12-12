@@ -119,6 +119,8 @@ export const PATCH = route(
           houseRules: z.string().trim().max(1500),
           patientLang: z.enum(['bn_en', 'bn', 'en']),
           highQuality: z.boolean(),
+          webSearchMonthly: z.coerce.number().int().min(0).max(100000),
+          webSearchDaily: z.coerce.number().int().min(0).max(10000),
         })
         .partial()
         .strict()

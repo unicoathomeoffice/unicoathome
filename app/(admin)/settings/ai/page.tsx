@@ -8,7 +8,7 @@ import { AI_ACTIONS } from '@/lib/ai/actions'
 import { AdminPage } from '@/components/admin/AdminPage'
 import { Bars, Card, CardHeader, Tag } from '@/components/ui'
 import { AiSettingsForm, AiKeyCard, AiLearned, WebSearchKeyCard } from '@/components/admin-settings/AiClient'
-import { webKeyInfo, webSearchesThisMonth } from '@/lib/websearch'
+import { webKeyInfo, webSearchUsage } from '@/lib/websearch'
 import { cx } from '@/lib/format'
 
 export const metadata = { title: 'AI writing help · Unico HomeCare' }
@@ -23,7 +23,7 @@ export default async function AiSettingsPage() {
   const user = await requireWebUser()
   if (!canOpenSettings(user)) redirect('/dashboard?denied=1')
   const s = await getSettings()
-  const [r, keySet, keyInfo, webInfo, webMonth] = await Promise.all([aiReport(30), aiKeySet(), aiKeyInfo(), webKeyInfo(), webSearchesThisMonth()])
+  const [r, keySet, keyInfo, webInfo, webUse] = await Promise.all([aiReport(30), aiKeySet(), aiKeyInfo(), webKeyInfo(), webSearchUsage()])
   const rate = s.ai.bdtPerUsd
   // taka first, dollars beside
   const tk = (n: number) => `৳${(n * rate).toFixed(n * rate < 10 ? 2 : 0)}`
@@ -186,7 +186,7 @@ export default async function AiSettingsPage() {
         </div>
         <div className="flex flex-col gap-5">
           <AiKeyCard initial={keyInfo} />
-          <WebSearchKeyCard initial={{ ...webInfo, month: webMonth }} />
+          <WebSearchKeyCard initial={{ ...webInfo, ...webUse }} />
           <AiSettingsForm initial={JSON.parse(JSON.stringify(s.ai))} actions={AI_ACTIONS.map((a) => ({ id: a.id, label: a.label, prompt: a.prompt }))} />
         </div>
       </div>
