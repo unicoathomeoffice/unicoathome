@@ -43,7 +43,7 @@ export function SmartFill({ value: v, zones, onFill, onPin, onHints }: { value: 
   const last = useRef<{ text: string; area: string; leftovers: string[]; sent: boolean } | null>(null)
   const dismissed = useRef(new Set<string>())
   /** the AI's clean "what to search on the map" line for a broken address */
-  const aiQuery = useRef('')
+  const aiQuery = useRef<string[]>([])
 
   /**
    * Find a broken or incomplete address on the map: try the AI's search line, then landmark + area, road + area,
@@ -57,7 +57,7 @@ export function SmartFill({ value: v, zones, onFill, onPin, onHints }: { value: 
     const road = v.road.split(',').slice(0, 2).join(',').trim()
     const lm = v.landmark.replace(/\([^)]*\)/g, '').trim()
     const outside = (q: string) => BD_DISTRICTS.some((d) => d !== 'Dhaka' && new RegExp(`\\b${d.replace(/[^a-z ]/gi, '')}\\b`, 'i').test(q))
-    const queries = [aiQuery.current, lm && `${lm}, ${area || 'Dhaka'}`, road && `${road}, ${area}`, area && v.house && road && `${v.house} ${road}, ${area}`, area && (outside(area) ? area : `${area}, Dhaka`)]
+    const queries = [...aiQuery.current, lm && `${lm}, ${area || 'Dhaka'}`, road && `${road}, ${area}`, area && v.house && road && `${v.house} ${road}, ${area}`, area && (outside(area) ? area : `${area}, Dhaka`)]
       .filter((q): q is string => !!q && q.replace(/[ ,]/g, '').length > 3)
       // outside Dhaka (a district named): search all Bangladesh, not "…, Dhaka"
       .map((q) => (/dhaka|bangladesh/i.test(q) || outside(q) ? q : `${q}, Dhaka`))
@@ -71,7 +71,7 @@ export function SmartFill({ value: v, zones, onFill, onPin, onHints }: { value: 
           if (found.some((f) => kmBetween(f, m) < 0.08)) continue
           found.push({ lat: m.lat, lng: m.lng, label: areaOnly ? `${area} (area centre — move the pin to the door)` : m.full, how: 'map' })
         }
-        if (found.length >= 3 || (found.length && i >= 1)) break
+        if (found.length >= 2 || (found.length && i >= 2)) break
       }
     } finally {
       setPinBusy(false)
@@ -110,7 +110,7 @@ export function SmartFill({ value: v, zones, onFill, onPin, onHints }: { value: 
     setUnsure(!r.sure)
     setCands([])
     setSearched(null)
-    aiQuery.current = ''
+    aiQuery.current = []
   }
 
   /** the address to read: what was pasted in the smart-fill box, else what is already in the form's boxes */
@@ -122,8 +122,9 @@ export function SmartFill({ value: v, zones, onFill, onPin, onHints }: { value: 
     try {
       const r = await api<{ callId: string; text: string; source: string }>('/ai/write', { body: { action: 'address_split', text: t, context: 'general' } })
       const json = r.text.match(/\{[\s\S]*\}/)?.[0]
-      const p = json ? (JSON.parse(json) as Partial<ParsedAddress> & { query?: string }) : null
-      aiQuery.current = String(p?.query ?? '').slice(0, 160)
+      const p = json ? (JSON.parse(json) as Partial<ParsedAddress> & { query?: string; alt?: string[] }) : null
+      // the AI's corrected search line and its other spellings ("Chhota Manika" / "Choto Manika"...), best first
+      aiQuery.current = [p?.query, ...(p?.alt ?? [])].map((x) => String(x ?? '').trim().slice(0, 160)).filter(Boolean).slice(0, 4)
       if (!p) throw new Error('The AI answer could not be read — fill the boxes by hand')
       // "Kalabagan, Dhanmondi" → the one area name the form knows
       const rawArea = String(p.area ?? '')
