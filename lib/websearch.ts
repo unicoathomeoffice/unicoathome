@@ -78,17 +78,30 @@ export async function webSearch(q: string, opts: { count?: number; monthlyCap?: 
   const cap = opts.monthlyCap ?? u.monthlyCap
   if (cap <= 0 || u.month >= cap) throw new WebSearchError('LIMIT', `This month's web searches are used up (${u.month} of ${cap}, Settings → AI) — they start again next month`)
   if (u.dailyCap > 0 && u.today >= u.dailyCap) throw new WebSearchError('LIMIT', `Today's web searches are used up (${u.today} of ${u.dailyCap}, Settings → AI) — more tomorrow`)
-  const url = `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(q.slice(0, 300))}&country=BD&count=${opts.count ?? 8}&safesearch=moderate&text_decorations=false`
+  // plain query only: Brave refuses (422) a country it does not list — Bangladesh is not on its list; the query says "Bangladesh"
+  const url = `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(q.slice(0, 300))}&count=${Math.min(opts.count ?? 8, 20)}`
   let res: Response
   try {
     res = await fetch(url, { headers: { accept: 'application/json', 'x-subscription-token': key }, signal: AbortSignal.timeout(9000) })
   } catch {
     throw new WebSearchError('DOWN', 'The web search did not answer — try again')
   }
-  await Promise.all([Setting.updateOne({ key: monthKey() }, { $inc: { 'value.n': 1 } }, { upsert: true }), Setting.updateOne({ key: dayKey() }, { $inc: { 'value.n': 1 } }, { upsert: true })]).catch(() => {})
   if (res.status === 401 || res.status === 403) throw new WebSearchError('REFUSED', 'Brave refused the key — check it in Settings → AI writing help')
   if (res.status === 429) throw new WebSearchError('LIMIT', 'Brave says the free searches are used up for now')
-  if (!res.ok) throw new WebSearchError('DOWN', `The web search answered ${res.status}`)
+  if (!res.ok) {
+    const detail = await res.text().catch(() => '')
+    const msg = (() => {
+      try {
+        const j = JSON.parse(detail)
+        return String(j?.error?.detail ?? j?.error?.code ?? '').slice(0, 160)
+      } catch {
+        return ''
+      }
+    })()
+    throw new WebSearchError('DOWN', `The web search answered ${res.status}${msg ? ` — ${msg}` : ''}`)
+  }
+  // counted only when Brave answered (a refused search is not one of the free ones)
+  await Promise.all([Setting.updateOne({ key: monthKey() }, { $inc: { 'value.n': 1 } }, { upsert: true }), Setting.updateOne({ key: dayKey() }, { $inc: { 'value.n': 1 } }, { upsert: true })]).catch(() => {})
   const j: any = await res.json().catch(() => ({}))
   const strip = (s: string) => String(s ?? '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()
   return ((j?.web?.results ?? []) as any[]).map((r) => ({ title: strip(r.title), url: String(r.url ?? ''), snippet: strip([r.description, ...(r.extra_snippets ?? [])].join(' ')).slice(0, 500) }))
