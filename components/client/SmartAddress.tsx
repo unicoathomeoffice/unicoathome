@@ -97,8 +97,9 @@ export function SmartFill({ value: v, zones, onFill, onPin, onHints }: { value: 
     setNote({ tone: 'ok', text: `${how === 'ai' ? 'AI filled' : 'Filled'} ${filled.length} box${filled.length === 1 ? '' : 'es'} — check them below${filled.includes('area') ? '' : ' and pick the area'}` })
   }
 
-  function fill() {
-    const t = text.trim()
+  function fill(from?: string) {
+    const t = (from ?? text).trim()
+    if (from) setText(from)
     if (t.length < 4) return setNote({ tone: 'warn', text: 'Paste or type the whole address first' })
     const r = parseAddress(t, zones, aliasCache ?? {})
     last.current = { text: t, area: r.area, leftovers: r.leftovers, sent: false }
@@ -226,7 +227,7 @@ export function SmartFill({ value: v, zones, onFill, onPin, onHints }: { value: 
         placeholder="e.g. H-68/A, Flat A4, Rd 11/A, Dhanmondi, near Abahani field"
       />
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <button type="button" onClick={fill} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#7C3AED] px-3.5 text-[13px] font-semibold text-white hover:bg-[#6D28D9]">
+        <button type="button" onClick={() => fill()} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#7C3AED] px-3.5 text-[13px] font-semibold text-white hover:bg-[#6D28D9]">
           <Sparkles size={14} /> Fill the boxes
         </button>
         <button type="button" onClick={paste} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-white px-3 text-[13px] font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50">
@@ -239,6 +240,18 @@ export function SmartFill({ value: v, zones, onFill, onPin, onHints }: { value: 
         )}
         <span className="text-[11.5px] text-slate-400">Free · learns from your corrections</span>
       </div>
+      {/* an address already in the form as one long line (e.g. from the patient's record or H360): sort it into the boxes */}
+      {!text.trim() && !v.house.trim() && !v.landmark.trim() && (v.road.split(',').length >= 3 || v.road.trim().length > 30) && (
+        <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-white px-3 py-2 text-[12.5px] ring-1 ring-[#DDD6FE]">
+          <Wand2 size={14} className="flex-none text-[#7C3AED]" />
+          <span className="min-w-0 flex-1 truncate text-slate-600" title={v.road}>
+            The whole address is in one box: <b className="font-semibold text-slate-800">{v.road}</b>
+          </span>
+          <button type="button" onClick={() => fill([v.road, v.area].filter((x) => x.trim()).join(', '))} className="inline-flex h-8 flex-none items-center gap-1 rounded-lg bg-[#7C3AED] px-3 text-[12.5px] font-semibold text-white hover:bg-[#6D28D9]">
+            <Sparkles size={13} /> Sort into the boxes
+          </button>
+        </div>
+      )}
       {note && <div className={cx('mt-2 rounded-lg px-2.5 py-1.5 text-[12.5px]', note.tone === 'ok' ? 'bg-[#DCFCE7] text-[#166534]' : note.tone === 'warn' ? 'bg-[#FEF3C7] text-[#92400E]' : 'bg-[#FEE2E2] text-[#B91C1C]')}>{note.text}</div>}
       {near && v.lat != null && (near.places.length > 0 || (near.area && near.area.toLowerCase() !== v.area.trim().toLowerCase())) && (
         <div className="mt-2 rounded-lg bg-white px-3 py-2 text-[12.5px] ring-1 ring-[#BFDBFE]">

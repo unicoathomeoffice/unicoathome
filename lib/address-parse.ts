@@ -2,7 +2,7 @@
 // the browser: keywords in English, Banglish and Bangla ("H-68/A", "basha 12", "বাড়ি ১২", "5th floor", "near …",
 // "…র পাশে"), the area matched against the zones + Dhaka areas + what the hospital has learned (aliases). Whatever
 // is left goes to the road line. `sure` tells the form whether to offer the AI instead.
-import { DHAKA_AREAS, DHAKA_PLACES } from './dhaka-areas'
+import { BD_DISTRICTS, BD_DIVISIONS, DHAKA_AREAS, DHAKA_PLACES } from './dhaka-areas'
 
 /** East / West / North / South as written in Banglish (and a few common typos) */
 const DIRECTIONS: [RegExp, string][] = [
@@ -177,11 +177,23 @@ export function parseAddress(input: string, zones: string[] = [], learned: Addre
     for (let i = pieces.length - 1; i >= 0; i--) if (norm(out.area).includes(norm(pieces[i]).trim())) pieces.splice(i, 1)
   }
   // leftovers (not "Dhaka" / "Bangladesh" / a post code) → the road line, after the road pieces
-  const leftovers = t
+  let leftovers = t
     .split(/[,;|\n]+/)
     .map(clean)
     .map((s) => clean(s.replace(/\b(?:model\s+)?thana\b|\bp\.?\s?s\.?$/gi, ' ')))
+    // "gram / village / vill / গ্রাম: Chor Neyamot" → "Village Chor Neyamot"; "post / PO / upazila / zila" labels dropped
+    .map((s) => clean(s.replace(/^(?:gram|gr|vill|village|গ্রাম)\.?\s*[:\-.]?\s*(.*)$/i, (_, rest: string) => `Village ${cap(rest.toLowerCase())}`).replace(/^(?:post|p\.?\s?o\.?|upazila|upojela|upozila|zila|jela|district|dist)\.?\s*[:\-.]?\s*/i, '')))
     .filter((s) => s && !/^(dhaka|bangladesh|bd|dhaka city|dhaka north|dhaka south|\d{4})$/i.test(s) && !/^(dhaka|bangladesh)[\s-]*\d{0,4}$/i.test(s))
+  // outside Dhaka: "…, Ramgati, Lakshmipur, Chattagram" — the district and the place before it are the area
+  if (!out.area) {
+    const isDiv = (s: string) => BD_DIVISIONS.some((d) => d.toLowerCase() === s.toLowerCase().replace(/\s*division$/i, ''))
+    const di = leftovers.findIndex((s) => BD_DISTRICTS.some((d) => d.toLowerCase() === s.toLowerCase().replace(/\s*(?:district|zila|sadar)$/i, '')) && !(isDiv(s) && leftovers.length > 1 && s === leftovers[leftovers.length - 1] && leftovers.slice(0, -1).some((x) => BD_DISTRICTS.some((d) => d.toLowerCase() === x.toLowerCase()))))
+    if (di >= 0) {
+      const before = di > 0 && !/^village\b/i.test(leftovers[di - 1]) ? leftovers[di - 1] : ''
+      out.area = [before, leftovers[di]].filter(Boolean).map(cap).join(', ')
+      leftovers = leftovers.filter((s, i) => i !== di && (i !== di - 1 || !before) && !(i > di && isDiv(s)))
+    }
+  }
   out.road = [...pieces, ...leftovers.map((s) => (/[a-z]/.test(s) && s === s.toLowerCase() ? cap(s) : s.replace(/\b(road|lane|avenue|street)\b/g, (w) => cap(w))))].join(', ')
   // no "near …": a well-known place named in the road line (a mosque, graveyard, school, bazar, mor…) is the landmark,
   // kept in the local name with the English word ("Koborstan Goli" → landmark "Koborstan (graveyard)")

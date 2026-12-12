@@ -34,7 +34,7 @@ export const DHAKA_AREAS = [
  * দক্ষিণ, "purbo / poschim / uttor / dokkhin"): known to the smart fill and the area suggestions, but not zones.
  */
 export const DHAKA_PLACES = [
-  'East Rajabazar', 'West Rajabazar', 'East Nakhalpara', 'West Nakhalpara', 'East Tejturi Bazar', 'West Tejturi Bazar', 'West Agargaon',
+  'Uttara', 'Mirpur', 'East Rajabazar', 'West Rajabazar', 'East Nakhalpara', 'West Nakhalpara', 'East Tejturi Bazar', 'West Tejturi Bazar', 'West Agargaon',
   'East Kafrul', 'West Kafrul', 'East Shewrapara', 'West Shewrapara', 'East Kazipara', 'West Kazipara', 'North Badda', 'South Badda',
   'East Badda', 'West Badda', 'North Jatrabari', 'South Jatrabari', 'East Jurain', 'West Jurain', 'North Shahjahanpur', 'South Shahjahanpur',
   'East Goran', 'West Goran', 'North Kamalapur', 'South Kamalapur', 'East Basabo', 'West Basabo', 'North Mugda', 'South Mugda',
@@ -48,6 +48,18 @@ export const DHAKA_PLACES = [
   'Tejgaon Industrial Area', 'Begunbari', 'Kawran Bazar', 'Panthapath', 'Sukrabad', 'Bashundhara Residential Area', 'Aftab Nagar',
   'Banasree', 'Meradia', 'Nandipara', 'Khilgaon Chowdhury Para', 'Sipahibagh', 'Goran', 'Taltola',
 ] as const
+
+/** Bangladesh's 64 districts (with common second spellings) — addresses outside Dhaka: "…, Ramgati, Lakshmipur" */
+export const BD_DISTRICTS = [
+  'Bagerhat', 'Bandarban', 'Barguna', 'Barishal', 'Barisal', 'Bhola', 'Bogura', 'Bogra', 'Brahmanbaria', 'Chandpur', 'Chapainawabganj', 'Chattogram', 'Chittagong', 'Chattagram',
+  'Chuadanga', "Cox's Bazar", 'Coxs Bazar', 'Cumilla', 'Comilla', 'Dhaka', 'Dinajpur', 'Faridpur', 'Feni', 'Gaibandha', 'Gazipur', 'Gopalganj', 'Habiganj', 'Jamalpur',
+  'Jashore', 'Jessore', 'Jhalokati', 'Jhenaidah', 'Joypurhat', 'Khagrachhari', 'Khulna', 'Kishoreganj', 'Kurigram', 'Kushtia', 'Lakshmipur', 'Laxmipur', 'Lalmonirhat',
+  'Madaripur', 'Magura', 'Manikganj', 'Meherpur', 'Moulvibazar', 'Munshiganj', 'Mymensingh', 'Naogaon', 'Narail', 'Narayanganj', 'Narsingdi', 'Natore', 'Netrokona',
+  'Nilphamari', 'Noakhali', 'Pabna', 'Panchagarh', 'Patuakhali', 'Pirojpur', 'Rajbari', 'Rajshahi', 'Rangamati', 'Rangpur', 'Satkhira', 'Shariatpur', 'Sherpur',
+  'Sirajganj', 'Sunamganj', 'Sylhet', 'Tangail', 'Thakurgaon',
+] as const
+/** division names people add at the end ("…, Chattagram") — dropped from the road line */
+export const BD_DIVISIONS = ['Dhaka', 'Chattogram', 'Chittagong', 'Chattagram', 'Khulna', 'Rajshahi', 'Barishal', 'Barisal', 'Sylhet', 'Rangpur', 'Mymensingh', 'Bangladesh'] as const
 
 /** The zones first (in their order), then every Dhaka area not already listed — case-insensitive, no repeats. */
 export function areaSuggestions(zones: string[]): string[] {
