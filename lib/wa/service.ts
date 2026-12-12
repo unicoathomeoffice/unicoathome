@@ -25,6 +25,8 @@ export { waStatus } from './status'
 /** Log a WhatsApp message and deliver it in the background. With attachmentId the file is sent (PDF as a document,
  *  photo as an image) and `text` becomes its caption. Delivery follows the sending-safety rules (lib/wa/guard.ts). */
 export async function queueWhatsApp(input: { to: string; toName?: string; text: string; templateKey?: string; requestId?: unknown; patientId?: unknown; initiatedBy?: string; attachmentId?: unknown; fileName?: string; priority?: number; approved?: boolean }) {
+  // a staff member's own WhatsApp number when the number given is their (different) phone — e.g. typed in Settings
+  if (!isSpecialKey(input.to ?? '')) input = { ...input, to: await (await import('../wa-redirect')).preferWhatsApp(input.to) }
   input = { ...input, text: stripRequestNo(input.text ?? ''), fileName: input.fileName ? stripRequestNo(input.fileName).replace(/-+(?=\.)/, '') : undefined }
   // "Respected Sir/Madam" → Sir or Madam, from the recipient's gender (lib/salutation.ts)
   input.text = await saluteFor(input.text, { phone: input.to, patientId: input.patientId })

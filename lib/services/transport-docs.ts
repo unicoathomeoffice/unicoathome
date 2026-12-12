@@ -6,7 +6,7 @@ import { canQueue } from '../wa/status'
 import { readFile, storeFile } from '../files'
 import { fillRequisition } from '../forms/requisition'
 import { makeGatePass } from '../forms/gatepass'
-import { date as fmtDate, dateTime, isoDay, phone as fmtPhone, time as fmtTime } from '../format'
+import { date as fmtDate, dateTime, isoDay, phone as fmtPhone, time as fmtTime, waOf } from '../format'
 import { withPeople } from './requests'
 
 // Unico car paperwork. Once the care team is assigned (so Section A names who travels) the hospital's Vehicle
@@ -203,8 +203,10 @@ export async function sendTransportDocs(requestId: unknown, stage: 'requested' |
       }
     }
     // the driver never gets the gate pass: only the trip details (patient, phone, address) to reach the house
-    if (stage === 'allotted' && r.driver?.phone && picked(only, waNumber(r.driver.phone))) {
-      await queueWhatsApp({ to: r.driver.phone, toName: `${r.driver.name} (driver)`, text: await driverTripText(r, { when, plate: [vehicle?.name, /^unknown$/i.test(vehicle?.plate ?? '') ? '' : vehicle?.plate].filter(Boolean).join(' · '), address, patient, team }), templateKey: 'driver_trip', requestId: r._id, initiatedBy })
+    // the driver's WhatsApp number when it differs (the Notify list keys the driver the same way, lib/services/notify.ts)
+    const driverWa = waOf(r.driver)
+    if (stage === 'allotted' && driverWa && picked(only, waNumber(driverWa))) {
+      await queueWhatsApp({ to: driverWa, toName: `${r.driver.name} (driver)`, text: await driverTripText(r, { when, plate: [vehicle?.name, /^unknown$/i.test(vehicle?.plate ?? '') ? '' : vehicle?.plate].filter(Boolean).join(' · '), address, patient, team }), templateKey: 'driver_trip', requestId: r._id, initiatedBy })
       sent++
     }
   }

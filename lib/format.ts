@@ -88,6 +88,11 @@ export function mmss(sec: number) {
 export const taka = (n: number | null | undefined) => (n == null ? '—' : `৳ ${Math.round(n).toLocaleString('en-IN')}`)
 
 /** +880 1711-234567 */
+/** The number to WhatsApp: the person's own WhatsApp number when they gave a different one, else their phone. */
+export function waOf(x?: { whatsapp?: string | null; phone?: string | null } | null): string | undefined {
+  return (x?.whatsapp ?? '').trim() || (x?.phone ?? '').trim() || undefined
+}
+
 export function phone(p?: string | null) {
   if (!p) return '—'
   const digits = p.replace(/\D/g, '')

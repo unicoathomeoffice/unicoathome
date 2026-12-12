@@ -339,6 +339,8 @@ export const CreateRequestInput = z.object({
     .object({
       name: z.string().min(2),
       phone: z.string().min(6),
+      /** WhatsApp number when it differs from the phone */
+      whatsapp: z.string().trim().max(20).optional(),
       altPhone: z.string().optional(),
       ageYears: z.coerce.number().int().min(0).max(120).optional(),
       gender: z.enum(['M', 'F', 'O']).optional(),
@@ -461,6 +463,7 @@ export async function createRequest(input: CreateRequestInput, user: SessionUser
       patient = await Patient.create({
         name: p.name,
         phone: p.phone,
+        whatsapp: p.whatsapp || undefined,
         altPhone: p.altPhone,
         ageYears: p.ageYears,
         gender: p.gender,
@@ -514,6 +517,7 @@ export async function createRequest(input: CreateRequestInput, user: SessionUser
     patientSnapshot: {
       name: patient.name,
       phone: patient.phone,
+      whatsapp: patient.whatsapp && patient.whatsapp !== patient.phone ? patient.whatsapp : undefined,
       ageYears: patient.ageYears,
       gender: patient.gender,
       uhid: patient.uhid,
@@ -1706,7 +1710,7 @@ export async function withPeople<T extends any[]>(rows: T): Promise<T> {
   }
   const vehicleIds = [...new Set(rows.map((r) => r.transport?.vehicleId).filter(Boolean).map(String))]
   const [users, vehicles] = await Promise.all([
-    ids.size ? User.find({ _id: { $in: [...ids] } }).select('name role employeeId phone designationId photoUrl hisDesignation').lean<any[]>() : [],
+    ids.size ? User.find({ _id: { $in: [...ids] } }).select('name role employeeId phone whatsapp designationId photoUrl hisDesignation').lean<any[]>() : [],
     vehicleIds.length ? Vehicle.find({ _id: { $in: vehicleIds } }).lean<any[]>() : [],
   ])
   const designationIds = [...new Set(users.map((u) => u.designationId).filter(Boolean).map(String))]
@@ -1714,7 +1718,7 @@ export async function withPeople<T extends any[]>(rows: T): Promise<T> {
   const person = (id: unknown) => {
     const u = users.find((x) => String(x._id) === String(id))
     if (!u) return null
-    return { id: String(u._id), name: u.name, role: u.role, employeeId: u.employeeId, phone: u.phone, photoUrl: u.photoUrl as string | undefined, designation: desigs.find((d) => String(d._id) === String(u.designationId))?.title ?? (u.hisDesignation as string | undefined) }
+    return { id: String(u._id), name: u.name, role: u.role, employeeId: u.employeeId, phone: u.phone, whatsapp: (u.whatsapp as string | undefined) || undefined, photoUrl: u.photoUrl as string | undefined, designation: desigs.find((d) => String(d._id) === String(u.designationId))?.title ?? (u.hisDesignation as string | undefined) }
   }
   for (const r of rows) {
     r.primaryStaff = person(r.assignment?.primaryStaffId)

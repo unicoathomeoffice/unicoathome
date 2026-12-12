@@ -390,7 +390,8 @@ const RequestSchema = new Schema<any>(
   {
     requestNo: { type: String, required: true, unique: true },
     patientId: { type: ObjectId, ref: 'Patient', required: true, index: true },
-    patientSnapshot: { name: String, phone: String, ageYears: Number, gender: String, uhid: String, area: String, address: String, photoUrl: String },
+    // whatsapp: the patient's own WhatsApp number when it differs from the phone (send with waOf in lib/format.ts)
+    patientSnapshot: { name: String, phone: String, whatsapp: String, ageYears: Number, gender: String, uhid: String, area: String, address: String, photoUrl: String },
     requester: { type: { type: String, enum: ['SELF', 'RELATIVE', 'STAFF'], default: 'SELF' }, name: String, relation: String, phone: String, place: String }, // place: where the person asking is
     services: [{ _id: false, serviceTypeId: { type: ObjectId, ref: 'ServiceType' }, code: String, name: String }],
     tests: [String], // Test / procedure details (Google Form)

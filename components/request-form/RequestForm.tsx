@@ -24,6 +24,8 @@ export type FormPatient = {
   name: string
   phone: string
   altPhone?: string
+  /** WhatsApp number when it differs from the phone */
+  whatsapp?: string
   ageYears?: number
   gender?: string
   uhid?: string
@@ -52,7 +54,8 @@ const SOURCE_LABEL: Record<string, string> = { PHONE: 'Phone call', WALK_IN: 'Wa
 const DRAFT_KEY = 'hc:new-request-draft'
 
 type Primary = 'phone' | 'alt'
-type PhoneSet = { phone: string; altPhone: string; primary?: Primary }
+/** whatsapp: only when the patient's WhatsApp is a different number ('' = same as the primary phone) */
+type PhoneSet = { phone: string; altPhone: string; primary?: Primary; whatsapp?: string }
 /** The two numbers as stored: the one marked primary becomes the patient's phone, the other the alternate. */
 const phonePair = (p: PhoneSet) => {
   const a = p.phone.trim()
@@ -64,9 +67,9 @@ const digitsOk = (p: string) => p.replace(/\D/g, '').length >= 6
 const blank = (today: string) => ({
   mode: 'existing' as 'existing' | 'new',
   patient: null as FormPatient | null,
-  np: { name: '', phone: '', altPhone: '', primary: 'phone' as Primary, ageYears: '', gender: '' as '' | 'M' | 'F' | 'O', uhid: '', email: '' },
+  np: { name: '', phone: '', altPhone: '', whatsapp: '', primary: 'phone' as Primary, ageYears: '', gender: '' as '' | 'M' | 'F' | 'O', uhid: '', email: '' },
   /** an existing patient's two numbers, editable here (saved to the patient on submit) */
-  xp: { phone: '', altPhone: '', primary: 'phone' as Primary },
+  xp: { phone: '', altPhone: '', whatsapp: '', primary: 'phone' as Primary },
   addr: { area: '', full: '', house: '', flat: '', landmark: '', lat: null as number | null, lng: null as number | null },
   requester: { type: 'SELF' as 'SELF' | 'RELATIVE', name: '', relation: '', phone: '' },
   serviceCodes: [] as string[],
@@ -190,7 +193,7 @@ export function RequestForm({
         const date = d.f.date && d.f.date >= today ? d.f.date : startDate
         // an old fixed-list slot ("09–11") is not on the live grid: drop it so the coordinator picks again
         const slot = booking.enabled && d.f.slot && !/^\d{2}:\d{2}/.test(d.f.slot) ? '' : (d.f.slot ?? '')
-        const xp = d.f.patient && !d.f.xp?.phone && !d.f.xp?.altPhone ? { phone: d.f.patient.phone ?? '', altPhone: d.f.patient.altPhone ?? '', primary: 'phone' as const } : d.f.xp
+        const xp = d.f.patient && !d.f.xp?.phone && !d.f.xp?.altPhone ? { phone: d.f.patient.phone ?? '', altPhone: d.f.patient.altPhone ?? '', whatsapp: d.f.patient.whatsapp ?? '', primary: 'phone' as const } : d.f.xp
         setF({ ...blank(startDate), ...d.f, ...(xp && { xp }), date, slot })
         setSavedAt(new Date(d.at))
         toast('Restored your unsaved draft', 'info')
@@ -231,7 +234,8 @@ export function RequestForm({
   const chosen = services.filter((s) => f.serviceCodes.includes(s.code))
   const autoFee = chosen.reduce((a, s) => a + s.fee, 0) + testsTotal(f.testItems) // services + H360 test prices
   const autoDuration = chosen.length ? Math.max(30, ...chosen.map((s) => s.duration)) : 45
-  const wa = { paired: waPaired, phone: f.mode === 'existing' ? (f.xp?.phone || f.xp?.altPhone ? phonePair(f.xp).phone : f.patient?.phone ?? '') : phonePair(f.np).phone, optOut: false }
+  // the patient's confirmation goes to their WhatsApp number when it differs from the phone
+  const wa = { paired: waPaired, phone: f.mode === 'existing' ? f.xp?.whatsapp?.trim() || (f.xp?.phone || f.xp?.altPhone ? phonePair(f.xp).phone : f.patient?.whatsapp || f.patient?.phone || '') : f.np.whatsapp?.trim() || phonePair(f.np).phone, optOut: false }
   const notifyParams: NotifyParams = {
     events: step === 4 && team.length ? ['NEW_REQUEST', 'ASSIGNED'] : canConfirm ? ['NEW_REQUEST', 'CONFIRMED'] : ['NEW_REQUEST'],
     serviceCodes: f.serviceCodes,
@@ -309,7 +313,8 @@ export function RequestForm({
       // Existing patient with changed numbers (added alternate / swapped primary): update the patient first
       if (f.mode === 'existing' && f.patient && f.xp && (f.xp.phone || f.xp.altPhone)) {
         const pp = phonePair(f.xp)
-        if (pp.phone !== (f.patient.phone ?? '') || pp.altPhone !== (f.patient.altPhone ?? '')) await api(`/patients/${f.patient._id}`, { method: 'PATCH', body: { phone: pp.phone, altPhone: pp.altPhone } })
+        const waNew = (f.xp.whatsapp ?? '').trim()
+        if (pp.phone !== (f.patient.phone ?? '') || pp.altPhone !== (f.patient.altPhone ?? '') || waNew !== (f.patient.whatsapp && f.patient.whatsapp !== f.patient.phone ? f.patient.whatsapp : '')) await api(`/patients/${f.patient._id}`, { method: 'PATCH', body: { phone: pp.phone, altPhone: pp.altPhone, whatsapp: waNew } })
       }
       // Existing patient with a changed address: update the patient record first (keeps address history)
       if (f.mode === 'existing' && f.patient) {
@@ -328,6 +333,7 @@ export function RequestForm({
                 name: f.np.name.trim(),
                 phone: phonePair(f.np).phone,
                 altPhone: phonePair(f.np).altPhone || undefined,
+                whatsapp: f.np.whatsapp?.trim() || undefined,
                 ageYears: f.np.ageYears === '' ? undefined : Number(f.np.ageYears),
                 gender: f.np.gender || undefined,
                 uhid: f.np.uhid.trim() || undefined,
@@ -539,7 +545,7 @@ function pickPatient(f: F, p: FormPatient): F {
     ...f,
     mode: 'existing',
     patient: p,
-    xp: { phone: p.phone ?? '', altPhone: p.altPhone ?? '', primary: 'phone' },
+    xp: { phone: p.phone ?? '', altPhone: p.altPhone ?? '', whatsapp: p.whatsapp && p.whatsapp !== p.phone ? p.whatsapp : '', primary: 'phone' },
     addr: { area: p.address?.area ?? '', full: roadOf(p.address?.full, p.address?.house, p.address?.flat), house: p.address?.house ?? '', flat: p.address?.flat ?? '', landmark: p.address?.landmark ?? '', lat: p.address?.lat ?? null, lng: p.address?.lng ?? null },
     allergies: f.allergies || (p.allergies ?? []).join(', '),
   }
@@ -603,6 +609,11 @@ function PhonePair({ value, onChange, errors }: { value: PhoneSet; onChange: (v:
     <>
       {one('phone', 'phone', 'Phone')}
       {one('altPhone', 'alt', 'Alternate phone')}
+      {/* only when the patient's WhatsApp is another number — every WhatsApp then goes there */}
+      <div className="min-w-0">
+        <span className="hc-label">WhatsApp number (if different)</span>
+        <input className="hc-input" value={value.whatsapp ?? ''} onChange={(e) => onChange({ whatsapp: e.target.value })} inputMode="tel" placeholder="Same as the phone" aria-label="WhatsApp number" />
+      </div>
     </>
   )
 }
@@ -686,7 +697,7 @@ function StepPatient({ f, set, setIn, zones, errors, initialQuery }: { f: F; set
   const choose = (p: FormPatient) => {
     set('mode', 'existing')
     set('patient', p)
-    set('xp', { phone: p.phone ?? '', altPhone: p.altPhone ?? '', primary: 'phone' })
+    set('xp', { phone: p.phone ?? '', altPhone: p.altPhone ?? '', whatsapp: p.whatsapp && p.whatsapp !== p.phone ? p.whatsapp : '', primary: 'phone' })
     set('addr', { area: p.address?.area ?? '', full: roadOf(p.address?.full, p.address?.house, p.address?.flat), house: p.address?.house ?? '', flat: p.address?.flat ?? '', landmark: p.address?.landmark ?? '', lat: p.address?.lat ?? null, lng: p.address?.lng ?? null })
     if (!f.allergies && p.allergies?.length) set('allergies', p.allergies.join(', '))
     // a HomeCare patient with no address yet: take it from H360 when we know the UHID

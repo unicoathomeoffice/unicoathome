@@ -9,6 +9,7 @@ import { PasswordForm, Prefs, Sessions, type SessionRow } from './AccountForms'
 import { SignatureCard } from '@/components/client/SignatureCard'
 import { PhotoPicker } from '@/components/client/PhotoPicker'
 import { getSettings } from '@/lib/settings'
+import { MyWhatsApp } from '@/components/people/MyWhatsApp'
 
 export const metadata = { title: 'My account' }
 
@@ -73,7 +74,7 @@ export default async function AccountPage() {
             <div className="mt-4 border-t border-slate-100 pt-2">
               <KV k="Employee ID" v={u?.employeeId} />
               <KV k="Phone" v={phone(u?.phone)} />
-              <KV k="WhatsApp" v={u?.whatsapp ? phone(u.whatsapp) : 'Same as phone'} />
+              <MyWhatsApp phone={u?.phone} whatsapp={u?.whatsapp} />
               <KV k="Email" v={u?.email ?? '—'} />
               <KV k="Department" v={dept?.name ?? '—'} />
               <KV k="Designation" v={desig?.title ?? '—'} />
@@ -81,7 +82,7 @@ export default async function AccountPage() {
               <KV k="Last sign-in" v={u?.lastLoginAt ? dateTime(u.lastLoginAt) : '—'} />
               <KV k="Account created" v={u?.createdAt ? dateTime(u.createdAt) : '—'} />
             </div>
-            <div className="mt-2 text-[12px] text-slate-500">To change your name, phone or role, ask a super admin.</div>
+            <div className="mt-2 text-[12px] text-slate-500">To change your name, phone or role, ask a super admin. Your WhatsApp number you can change yourself.</div>
           </Card>
           <SignatureCard signatureId={u?.signatureId ? String(u.signatureId) : null} autoSignApprover={!!u?.autoSignApprover} isApprover={(await getSettings()).transportDocs.approverId === me.id} />
           <Card>

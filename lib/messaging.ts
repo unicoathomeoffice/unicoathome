@@ -155,6 +155,8 @@ export function stripRequestNo(text: string) {
 
 /** Render and log a WhatsApp message; the user's device opens the link and taps Send. */
 export async function prepareWhatsApp(input: { to: string; toName?: string; text: string; templateKey?: string; requestId?: unknown; patientId?: unknown; initiatedBy?: string }) {
+  // a staff member's own WhatsApp number when the number given is their (different) phone
+  input = { ...input, to: await (await import('./wa-redirect')).preferWhatsApp(input.to) }
   input = { ...input, text: await saluteFor(stripRequestNo(input.text), { phone: input.to, patientId: input.patientId }) }
   const log = await MessageLog.create({
     channel: 'WHATSAPP',

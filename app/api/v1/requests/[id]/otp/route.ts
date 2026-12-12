@@ -1,5 +1,6 @@
 import { createHash, randomInt, timingSafeEqual } from 'crypto'
 import { z } from 'zod'
+import { waOf } from '@/lib/format'
 import { route, body, bad, forbidden, clientMeta } from '@/lib/api'
 import { Patient, Setting } from '@/lib/models'
 import { loadRequest, isTeamMember, patientConfirmation } from '@/lib/services/requests'
@@ -26,8 +27,8 @@ export const POST = route<{ id: string }>(async ({ req, user, params }) => {
   if (!isTeamMember(user, r)) throw forbidden('Only the assigned care team can confirm the visit')
   const s = await getSettings()
   if (!s.features.otpConfirmation) throw bad('OTP confirmation is turned off · use signature or verbal')
-  const p = await Patient.findById(r.patientId).select('name phone consent').lean<any>()
-  const phone = p?.phone ?? r.patientSnapshot?.phone
+  const p = await Patient.findById(r.patientId).select('name phone whatsapp consent').lean<any>()
+  const phone = waOf(p) ?? waOf(r.patientSnapshot)
   if (!phone) throw bad('The patient has no phone number · use signature or verbal')
   await Setting.deleteMany({ key: /^otp:/, 'value.expiresAt': { $lt: new Date() } })
   const code = String(randomInt(0, 10000)).padStart(4, '0')

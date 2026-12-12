@@ -28,7 +28,7 @@ export function PatientSummaryCard({ r, patient, contact = true, extra }: { r: a
       {extra}
       {contact && (
         <div className="mt-3">
-          <ContactBar soft phone={p.phone} address={p.address} lat={patient?.address?.lat} lng={patient?.address?.lng} />
+          <ContactBar soft phone={p.phone} whatsapp={p.whatsapp || patient?.whatsapp} address={p.address} lat={patient?.address?.lat} lng={patient?.address?.lng} />
         </div>
       )}
     </MCard>

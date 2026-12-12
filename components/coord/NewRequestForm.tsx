@@ -83,6 +83,8 @@ export function NewRequestForm({ me, services, initialPatient, from, backHref }:
   const [age, setAge] = useState('')
   const [gender, setGender] = useState<'' | 'M' | 'F' | 'O'>('')
   const [phone, setPhone] = useState('')
+  /** the patient's WhatsApp number when it differs from the phone */
+  const [wa, setWa] = useState('')
   const [address, setAddress] = useState('')
   const [area, setArea] = useState('')
   const [landmark, setLandmark] = useState('')
@@ -169,6 +171,7 @@ export function NewRequestForm({ me, services, initialPatient, from, backHref }:
     setAge('')
     setGender('')
     setPhone('')
+    setWa('')
     setAddress('')
     setArea('')
     setLandmark('')
@@ -217,6 +220,7 @@ export function NewRequestForm({ me, services, initialPatient, from, backHref }:
           : {
               name: name.trim(),
               phone: phone.trim(),
+              whatsapp: wa.trim() || undefined,
               ageYears: age ? Number(age) : undefined,
               gender: gender || undefined,
               address: { full: composeFull({ road: address, house, flat }), house: house.trim() || undefined, flat: flat.trim() || undefined, area: area || guessArea(address) || undefined, landmark: landmark.trim() || undefined, lat: latLng.lat ?? undefined, lng: latLng.lng ?? undefined },
@@ -514,6 +518,10 @@ export function NewRequestForm({ me, services, initialPatient, from, backHref }:
                 <FLabel req>Contact</FLabel>
                 <input className="hc-input hc-input-lg" type="tel" inputMode="tel" placeholder="+880" value={phone} onChange={(e) => setPhone(e.target.value)} />
               </div>
+              <div className="col-span-full">
+                <FLabel>WhatsApp (if different)</FLabel>
+                <input className="hc-input hc-input-lg" type="tel" inputMode="tel" placeholder="Same as the phone" value={wa} onChange={(e) => setWa(e.target.value)} />
+              </div>
             </div>
             <div>
               <FLabel req>Address</FLabel>
@@ -641,6 +649,10 @@ export function NewRequestForm({ me, services, initialPatient, from, backHref }:
                 <div>
                   <FLabel req>Phone</FLabel>
                   <input className="hc-input hc-input-lg" type="tel" placeholder="+880" value={phone} onChange={(e) => setPhone(e.target.value)} />
+                </div>
+                <div className="col-span-full">
+                  <FLabel>WhatsApp (if different)</FLabel>
+                  <input className="hc-input hc-input-lg" type="tel" inputMode="tel" placeholder="Same as the phone" value={wa} onChange={(e) => setWa(e.target.value)} />
                 </div>
               </div>
               <SLabel>Address</SLabel>

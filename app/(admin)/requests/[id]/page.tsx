@@ -587,7 +587,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
             chat={plain(chat)}
             people={people}
             canResend={canResendMessages(user)}
-            compose={{ requestId: id, contact: { name: contactP?.name ?? r.patientSnapshot?.name, email: contactP?.email, phone: contactP?.whatsapp ?? contactP?.phone ?? r.patientSnapshot?.phone }, whatsappLive: waPaired }}
+            compose={{ requestId: id, contact: { name: contactP?.name ?? r.patientSnapshot?.name, email: contactP?.email, phone: contactP?.whatsapp || contactP?.phone || r.patientSnapshot?.whatsapp || r.patientSnapshot?.phone }, whatsappLive: waPaired }}
           />
         )}
         {tab === 'invoice' && (
@@ -604,7 +604,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
           <InvoiceTab
             requestId={id}
             billing={plain({ status: r.billing?.status ?? null, override: r.billing?.statusOverride ?? null, payable: r.billing?.invoiceAmount ?? 0, paid: r.billing?.paidAmount ?? 0, due: r.billing?.dueAmount ?? 0, invoices: r.billing?.invoices ?? [], estimatedFee: r.billing?.estimatedFee ?? null })}
-            team={[r.primaryStaff, ...(r.secondaryStaff ?? []), r.driver].filter(Boolean).map((p: any) => ({ id: p.id, name: p.name, role: p.role, phone: p.phone }))}
+            team={[r.primaryStaff, ...(r.secondaryStaff ?? []), r.driver].filter(Boolean).map((p: any) => ({ id: p.id, name: p.name, role: p.role, phone: p.whatsapp || p.phone }))}
             patient={{ name: r.patientSnapshot?.name ?? '', phone: lite.wa.phone, optOut: lite.wa.optOut }}
             sent={plain(billSent)}
             canEdit={can(user, 'billing.invoice')}

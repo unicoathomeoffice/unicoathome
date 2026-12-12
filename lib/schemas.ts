@@ -11,6 +11,8 @@ export const testsTotal = (items: { price?: number }[] = []) => items.reduce((a,
 export const PatientInput = z.object({
   name: z.string().min(2),
   phone: z.string().min(6),
+  /** WhatsApp number when it differs from the phone ('' = same as the phone) */
+  whatsapp: z.string().trim().max(20).optional(),
   altPhone: z.string().optional(),
   email: z.string().email().optional().or(z.literal('')),
   uhid: z.string().optional(),

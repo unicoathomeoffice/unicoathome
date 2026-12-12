@@ -4,7 +4,7 @@ import { Patient, User } from '@/lib/models'
 import { loadRequest, templateVars } from '@/lib/services/requests'
 import { prepareWhatsApp, renderTemplate, stripRequestNo, waNumber } from '@/lib/messaging'
 import { isPaired } from '@/lib/wa/status'
-import { date as fmtDate, dhakaDate } from '@/lib/format'
+import { date as fmtDate, dhakaDate, waOf } from '@/lib/format'
 import { audit } from '@/lib/audit'
 
 const Input = z.object({
@@ -40,12 +40,12 @@ export const POST = route(
     if (input.to === 'patient') {
       if (!patient) throw bad('Patient not found')
       if (patient.consent?.whatsapp === false) throw forbidden('Patient has not consented to WhatsApp messages')
-      phone = patient.phone
+      phone = waOf(patient) // their WhatsApp number when it differs from the phone
       toName = patient.name
     } else if (input.to === 'staff') {
       const s = await User.findById(input.staffId ?? r?.assignment?.primaryStaffId).select('name whatsapp phone').lean<any>()
       if (!s) throw bad('Staff member not found')
-      phone = s.whatsapp || s.phone
+      phone = waOf(s)
       toName = s.name
     }
     if (!phone) throw bad('No phone number')

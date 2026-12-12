@@ -7,7 +7,7 @@ import { getSettings } from '../settings'
 import { getTemplate, renderTemplate, stripRequestNo, waNumber } from '../messaging'
 import { renderText } from '../templates'
 import { canQueue } from '../wa/status'
-import { addressLine, ageGender, clock, date as fmtDate, phone as fmtPhone, taka, time as fmtTime } from '../format'
+import { addressLine, ageGender, clock, waOf, date as fmtDate, phone as fmtPhone, taka, time as fmtTime } from '../format'
 import { bad } from '../api'
 import { withPeople } from './requests'
 
@@ -217,7 +217,7 @@ export async function sendVisitUpdate(requestId: unknown, mode: 'auto' | 'manual
       : [
           ...(pick?.hods ? all.filter((x) => x.kind === 'hod') : []),
           ...(pick?.extra ? all.filter((x) => x.kind === 'extra') : []),
-          ...(pick?.staff ? [r.primaryStaff, ...(r.secondaryStaff ?? [])].filter((p: any) => p?.phone).map((p: any) => ({ name: p.name, phone: p.phone, kind: 'staff' as const })) : []),
+          ...(pick?.staff ? [r.primaryStaff, ...(r.secondaryStaff ?? [])].filter((p: any) => waOf(p)).map((p: any) => ({ name: p.name, phone: waOf(p)!, kind: 'staff' as const })) : []),
         ]
   const { queueWhatsApp } = await import('../wa/service')
   const seen = new Set<string>()

@@ -5,6 +5,7 @@ import { audit, diff } from '@/lib/audit'
 import { withPeople } from '@/lib/services/requests'
 import { plain } from '@/lib/db'
 import { PatientInput } from '@/lib/schemas'
+import { syncOpenVisitContact } from '@/lib/services/patient-contact'
 
 export const GET = route<{ id: string }>(async ({ user, params }) => {
   if (!isOid(params.id)) throw notFound('Patient')
@@ -47,16 +48,15 @@ export const PATCH = route<{ id: string }>(
     if (consent) p.set('consent', { ...consent, at: new Date(), by: user.id })
     await p.save()
     // a new address: the patient's visits not yet done carry it too (cards, messages, the team's map)
-    // a new main number: the open visits call / message the new one too
-    if (p.phone && p.phone !== before.phone)
-      await HomecareRequest.updateMany({ patientId: p._id, deletedAt: null, status: { $nin: ['COMPLETED', 'CLOSED', 'CANCELLED'] } }, { $set: { 'patientSnapshot.phone': p.phone } })
+    // a new main number or a different WhatsApp number: the open visits call / message the new one too
+    await syncOpenVisitContact(p, before)
     if (address && (address.full !== before.address?.full || address.area !== before.address?.area)) {
       await HomecareRequest.updateMany(
         { patientId: p._id, deletedAt: null, status: { $nin: ['COMPLETED', 'CLOSED', 'CANCELLED'] } },
         { $set: { 'patientSnapshot.address': p.address?.full, 'patientSnapshot.area': p.address?.area } },
       )
     }
-    const pick = (o: any) => ({ name: o.name, phone: o.phone, altPhone: o.altPhone, uhid: o.uhid, address: o.address?.full, area: o.address?.area, consent: o.consent && { whatsapp: o.consent.whatsapp, email: o.consent.email }, allergies: o.allergies })
+    const pick = (o: any) => ({ name: o.name, phone: o.phone, whatsapp: o.whatsapp, altPhone: o.altPhone, uhid: o.uhid, address: o.address?.full, area: o.address?.area, consent: o.consent && { whatsapp: o.consent.whatsapp, email: o.consent.email }, allergies: o.allergies })
     await audit(user, 'patient.update', 'patient', p._id, { ...diff(pick(before), pick(p.toObject())), label: p.name }, clientMeta(req, user))
     return { ok: true }
   },

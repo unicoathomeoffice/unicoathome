@@ -125,7 +125,7 @@ export default async function Home() {
                 <Phone size={18} /> Call
               </a>
               <a
-                href={`https://wa.me/${(hero.patientSnapshot?.phone ?? '').replace(/\D/g, '').replace(/^0/, '880')}`}
+                href={`https://wa.me/${(hero.patientSnapshot?.whatsapp || hero.patientSnapshot?.phone || '').replace(/\D/g, '').replace(/^0/, '880')}`}
                 target="_blank"
                 rel="noreferrer"
                 className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-white/15 text-[14px] font-semibold"

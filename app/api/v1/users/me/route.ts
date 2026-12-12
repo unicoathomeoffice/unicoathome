@@ -13,6 +13,8 @@ export const GET = route(async ({ user }) => {
 
 const Patch = z.object({
   availability: z.enum(['ON_DUTY', 'OFF_DUTY', 'ON_LEAVE']).optional(),
+  /** my WhatsApp number when it differs from my phone ('' = same as the phone) */
+  whatsapp: z.string().trim().max(20).refine((v) => v === '' || v.replace(/\D/g, '').length >= 10, 'Enter a full mobile number').optional(),
   notificationPrefs: z.object({ push: z.boolean().optional(), email: z.boolean().optional(), whatsapp: z.boolean().optional(), quietHours: z.object({ from: z.string(), to: z.string() }).optional() }).optional(),
   currentPassword: z.string().optional(),
   newPassword: z.string().min(8).optional(),
@@ -20,7 +22,7 @@ const Patch = z.object({
   signOutOthers: z.boolean().optional(),
 })
 
-/** Self-service: availability toggle, notification prefs, password, device sessions. */
+/** Self-service: availability toggle, my WhatsApp number, notification prefs, password, device sessions. */
 export const PATCH = route(async ({ req, user }) => {
   const input = await body(req, Patch)
   const u = await User.findById(user.id).select('+passwordHash')
@@ -29,6 +31,10 @@ export const PATCH = route(async ({ req, user }) => {
   if (input.availability && input.availability !== u.availability) {
     await audit(user, 'user.availability', 'user', u._id, { before: { availability: u.availability }, after: { availability: input.availability }, label: u.name }, meta)
     u.availability = input.availability
+  }
+  if (input.whatsapp != null && input.whatsapp !== (u.whatsapp ?? '')) {
+    await audit(user, 'user.update', 'user', u._id, { before: { whatsapp: u.whatsapp ?? null }, after: { whatsapp: input.whatsapp || null }, label: u.name }, meta)
+    u.whatsapp = input.whatsapp || undefined
   }
   if (input.notificationPrefs) {
     const prefs = { ...(u.toObject() as any).notificationPrefs, ...input.notificationPrefs }

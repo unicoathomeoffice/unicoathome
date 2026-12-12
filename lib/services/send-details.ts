@@ -4,7 +4,7 @@ import { Attachment, HomecareRequest, Patient } from '../models'
 import { can, TRANSPORT_MODE_LABEL } from '../constants'
 import { audit } from '../audit'
 import { bad, forbidden } from '../api'
-import { addressLine, ageGender, clock, date as fmtDate, phone as fmtPhone, taka, time as fmtTime } from '../format'
+import { addressLine, ageGender, clock, waOf, date as fmtDate, phone as fmtPhone, taka, time as fmtTime } from '../format'
 import { requestTests } from '../visit-details'
 import { withPeople } from './requests'
 import type { SessionUser } from '../auth'
@@ -104,7 +104,7 @@ export async function detailsFor(r0: any, userId: string, user: SessionUser) {
     link: `*Your bag & checklist (no login):* ${LINK_TOKEN}`,
   }
   return {
-    to: to ? { id: to.id, name: to.name, designation: to.designation ?? '', phone: to.phone ? fmtPhone(to.phone) : '' } : null,
+    to: to ? { id: to.id, name: to.name, designation: to.designation ?? '', phone: waOf(to) ? fmtPhone(waOf(to)) : '' } : null,
     blocks,
     list: DETAIL_BLOCKS.map((x) => ({ ...x })),
     files: files.map((f) => ({ id: String(f._id), kind: f.kind ?? 'OTHER', name: f.caption || f.filename || 'File', filename: f.filename ?? '', mime: f.mime ?? '', size: f.size ?? 0, at: f.createdAt })),
@@ -124,7 +124,8 @@ export async function sendDetails(r: any, input: z.infer<typeof SendDetailsInput
   const rr: any = typeof r.toObject === 'function' ? r.toObject() : { ...r }
   await withPeople([rr])
   const p = [rr.primaryStaff, ...(rr.secondaryStaff ?? [])].find((m: any) => m?.id === input.userId)
-  if (!p?.phone) throw bad(`${p?.name ?? 'This person'} has no mobile number — add it on their staff profile`)
+  const waTo = waOf(p) // their WhatsApp number when it differs from the phone
+  if (!waTo) throw bad(`${p?.name ?? 'This person'} has no mobile number — add it on their staff profile`)
   const files = input.attachmentIds.length
     ? await Attachment.find({ _id: { $in: input.attachmentIds }, requestId: r._id, deletedAt: null }).select('filename caption kind').lean<any[]>()
     : []
@@ -139,10 +140,10 @@ export async function sendDetails(r: any, input: z.infer<typeof SendDetailsInput
   }
   const { queueWhatsApp } = await import('../wa/service')
   const toName = `${p.name}${p.designation ? ` (${p.designation})` : ''}`
-  const logs = [await queueWhatsApp({ to: p.phone, toName, text, templateKey: 'staff_details', requestId: r._id, initiatedBy: user.id })]
+  const logs = [await queueWhatsApp({ to: waTo, toName, text, templateKey: 'staff_details', requestId: r._id, initiatedBy: user.id })]
   // each file as its own WhatsApp, after the text
   for (const f of files)
-    logs.push(await queueWhatsApp({ to: p.phone, toName, text: f.caption || f.filename || 'File', templateKey: 'staff_details_file', requestId: r._id, initiatedBy: user.id, attachmentId: f._id, fileName: f.filename }))
+    logs.push(await queueWhatsApp({ to: waTo, toName, text: f.caption || f.filename || 'File', templateKey: 'staff_details_file', requestId: r._id, initiatedBy: user.id, attachmentId: f._id, fileName: f.filename }))
   await audit(user, 'request.send_details', 'request', r._id, { after: { to: toName, files: files.map((f) => f.filename || f.kind), chars: text.length }, label: r.requestNo }, meta)
   const pending = logs.filter((l: any) => l.status === 'PENDING').length
   const skipped = logs.find((l: any) => l.status === 'SKIPPED')

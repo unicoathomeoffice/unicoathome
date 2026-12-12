@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { waOf } from '@/lib/format'
 import { route, body, bad, conflict, forbidden, clientMeta } from '@/lib/api'
 import { Patient, Prescription, User, Designation } from '@/lib/models'
 import { loadRequest, isTeamMember } from '@/lib/services/requests'
@@ -71,12 +72,13 @@ export const POST = route<{ id: string }>(async ({ req, user, params }) => {
   rx.status = 'SIGNED'
   rx.signedAt = new Date()
   rx.doctorId = user.id
-  const p = await Patient.findById(r.patientId).select('name phone consent').lean<any>()
+  const p = await Patient.findById(r.patientId).select('name phone whatsapp consent').lean<any>()
+  const waTo = waOf(p) // their WhatsApp number when it differs from the phone
   let wa: { url: string; logId: string } | null = null
-  if (p?.phone && p.consent?.whatsapp !== false) {
+  if (waTo && p.consent?.whatsapp !== false) {
     const link = await shortLink(`/print/report/${r._id}`, { kind: 'REPORT', requestId: r._id })
     const text = `Respected Sir/Madam, your prescription from Unico Hospitals Home Care is ready. Open it here: ${link}\n— ${user.name}, Family Medicine`
-    wa = await prepareWhatsApp({ to: p.phone, toName: p.name, text, templateKey: 'prescription_ready', requestId: r._id, patientId: r.patientId, initiatedBy: user.id })
+    wa = await prepareWhatsApp({ to: waTo, toName: p.name, text, templateKey: 'prescription_ready', requestId: r._id, patientId: r.patientId, initiatedBy: user.id })
     rx.sentAt = new Date()
   }
   await rx.save()

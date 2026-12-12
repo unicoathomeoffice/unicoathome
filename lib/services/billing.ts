@@ -242,6 +242,7 @@ export async function sendBkashQr(r: any, input: z.infer<typeof SendBkashInput>,
   for (const t of to) await queueWhatsApp({ to: t.phone, toName: t.name, text, templateKey: 'patient_bkash', requestId: r._id, patientId: r.patientId, initiatedBy: user.id, attachmentId: card._id, fileName: 'Unico-bKash-QR.jpg' })
   if (other && input.saveAsWhatsApp && patient && other.phone !== patient.whatsapp) {
     await Patient.updateOne({ _id: patient._id }, { $set: { whatsapp: other.phone } })
+    await (await import('./patient-contact')).syncOpenVisitContact({ _id: patient._id, phone: patient.phone, whatsapp: other.phone }, patient)
     await audit(user, 'patient.update', 'patient', patient._id, { before: { whatsapp: patient.whatsapp ?? null }, after: { whatsapp: other.phone }, label: patient.name }, meta)
   }
   await audit(user, 'message.whatsapp_send', 'request', r._id, { after: { bkashQr: true, amount: due, invoices: list.map((x: any) => x.invoiceNo), to: to.map((t) => t.phone) }, label: r.requestNo }, meta)

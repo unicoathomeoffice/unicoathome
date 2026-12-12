@@ -13,6 +13,7 @@ import { Department, HomecareRequest, Session, User } from '@/lib/models'
 import { getSettings } from '@/lib/settings'
 import { ROLE_LABEL, hasAnyRole, FIELD_ROLES } from '@/lib/constants'
 import { dayRange, isoDay, phone } from '@/lib/format'
+import { MyWhatsApp } from '@/components/people/MyWhatsApp'
 
 export const metadata = { title: 'Profile' }
 
@@ -96,6 +97,9 @@ export default async function Profile() {
       )}
 
       <div className="divide-y divide-slate-100 overflow-hidden rounded-card bg-white shadow-card">
+        <div className="px-4">
+          <MyWhatsApp phone={u?.phone} whatsapp={u?.whatsapp} big />
+        </div>
         <PrefsRow initial={{ push: true, email: u?.notificationPrefs?.email !== false, whatsapp: u?.notificationPrefs?.whatsapp !== false, quietHours: u?.notificationPrefs?.quietHours }} />
         <DevicesRow sessions={sess} />
         <PasswordRow />

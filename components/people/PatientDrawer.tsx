@@ -12,6 +12,8 @@ export type PatientFormValue = {
   name?: string
   phone?: string
   altPhone?: string
+  /** WhatsApp number when it differs from the phone */
+  whatsapp?: string
   email?: string
   uhid?: string
   gender?: string
@@ -43,6 +45,7 @@ function initial(p?: PatientFormValue) {
     name: p?.name ?? '',
     phone: p?.phone ?? '',
     altPhone: p?.altPhone ?? '',
+    whatsapp: p?.whatsapp && p.whatsapp !== p.phone ? p.whatsapp : '',
     email: p?.email ?? '',
     uhid: p?.uhid ?? '',
     gender: p?.gender ?? '',
@@ -108,6 +111,7 @@ function PatientDrawer({ patient, zones, onClose, redirectOnCreate }: { patient?
       name: v.name.trim(),
       phone: v.phone.trim(),
       altPhone: v.altPhone.trim() || undefined,
+      whatsapp: v.whatsapp.trim(), // '' = same as the phone
       email: v.email.trim(),
       uhid: v.uhid.trim() || undefined,
       gender: v.gender || undefined,
@@ -176,11 +180,14 @@ function PatientDrawer({ patient, zones, onClose, redirectOnCreate }: { patient?
         <Field label="Full name" error={err('name')} className="col-span-2">
           <input className="hc-input" value={v.name} onChange={set('name')} placeholder="Abdul Karim" autoFocus />
         </Field>
-        <Field label="Phone (= WhatsApp)" error={err('phone')}>
+        <Field label="Phone" error={err('phone')}>
           <input className="hc-input" value={v.phone} onChange={set('phone')} placeholder="01711-234567" inputMode="tel" />
         </Field>
         <Field label="Alt phone" error={err('altPhone')}>
           <input className="hc-input" value={v.altPhone} onChange={set('altPhone')} inputMode="tel" />
+        </Field>
+        <Field label="WhatsApp number (if different)" error={err('whatsapp')} className="col-span-2">
+          <input className="hc-input" value={v.whatsapp} onChange={set('whatsapp')} placeholder="Same as the phone — every WhatsApp goes here when filled" inputMode="tel" />
         </Field>
         <Field label="UHID / MRN" error={err('uhid')}>
           <input className="hc-input" value={v.uhid} onChange={set('uhid')} placeholder="104582" />

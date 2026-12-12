@@ -5,7 +5,7 @@ import { loadRequest, isTeamMember } from '@/lib/services/requests'
 import { getSettings } from '@/lib/settings'
 import { waNumber } from '@/lib/messaging'
 import { audit } from '@/lib/audit'
-import { taka } from '@/lib/format'
+import { taka, waOf } from '@/lib/format'
 
 const PayInput = z.object({
   /** the patient's number by default; any other number when the patient has no WhatsApp */
@@ -27,7 +27,7 @@ export const GET = route<{ id: string }>(async ({ user, params }) => {
   const r = await loadRequest(params.id, user)
   const b = (await getSettings()).payments.bkash
   const o = owed(r)
-  return { enabled: !!b.enabled && !!b.qrAttachmentId, merchantNumber: b.merchantNumber || null, ...o, patientPhone: r.patientSnapshot?.phone ?? null, patientName: r.patientSnapshot?.name ?? null, requesterPhone: r.requester?.phone ?? null, requesterName: r.requester?.name ?? null }
+  return { enabled: !!b.enabled && !!b.qrAttachmentId, merchantNumber: b.merchantNumber || null, ...o, patientPhone: waOf(r.patientSnapshot) ?? null, patientName: r.patientSnapshot?.name ?? null, requesterPhone: r.requester?.phone ?? null, requesterName: r.requester?.name ?? null }
 })
 
 /**

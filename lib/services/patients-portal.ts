@@ -177,6 +177,8 @@ export async function updatePatientProfile(session: PatientSession, input: z.inf
     signOutOthers = true
   }
   await p.save()
+  // a new phone / WhatsApp number reaches the patient's open visits (team buttons and messages)
+  await (await import('./patient-contact')).syncOpenVisitContact(p, before)
   await audit({ id: session.id, name: session.name, role: 'PATIENT' } as any, input.newPassword ? 'patient.password_change' : 'patient.profile_update', 'patient', p._id, { before: { phone: before.phone, whatsapp: before.whatsapp, email: before.email }, after: { phone: p.phone, whatsapp: p.whatsapp, email: p.email }, label: p.name }, meta)
   return { patient: p, signOutOthers, passwordVersion: Number(p.passwordVersion ?? 0) }
 }
