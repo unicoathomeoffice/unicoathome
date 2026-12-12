@@ -2,6 +2,7 @@
 // H360 item code / department). Built-in tubes and rules live here; an admin's edits are saved in Settings (key
 // `testTubes`, Settings → Sample tubes) and laid over them. Client-safe (used by the editor, the cards and the print).
 import { z } from 'zod'
+import { H360_LAB_BY_CODE, H360_LAB_BY_NAME } from './tubes-h360'
 
 export type TubeKey = string
 export type Tube = {
@@ -16,7 +17,7 @@ export type Tube = {
   volume?: string
   /** order of draw: lower first; containers (urine, stool…) after the blood tubes */
   order: number
-  shape: 'tube' | 'bottle' | 'container' | 'swab'
+  shape: 'tube' | 'bottle' | 'container' | 'swab' | 'slide' | 'syringe'
   /** how to handle it, printed under the tube */
   note?: string
   /** WhatsApp colour dot */
@@ -38,26 +39,50 @@ export const BUILTIN_TUBES: Tube[] = [
   { key: 'stool', name: 'Stool container', cap: '#92400E', additive: 'With spoon', volume: 'Pea-size', order: 22, shape: 'container', note: 'Fresh sample; reach the lab within 2 h.', emoji: '🟫', active: true },
   { key: 'sputum', name: 'Sputum container', cap: '#0EA5E9', additive: 'Sterile, wide mouth', volume: '5 ml', order: 23, shape: 'container', note: 'Early morning, deep cough (not saliva).', emoji: '🟦', active: true },
   { key: 'swab', name: 'Swab in transport tube', cap: '#F97316', additive: 'Transport medium', order: 24, shape: 'swab', note: 'Label the site. Keep cool.', emoji: '🟧', active: true },
+  { key: 'urine24', name: '24-hour urine bottle', cap: '#CA8A04', additive: 'Clean bottle (preservative if the lab gives one)', volume: '2–3 L', order: 25, shape: 'container', note: 'Discard the first morning urine, then collect every drop for 24 h. Keep cool.', emoji: '🟨', active: true },
+  { key: 'sterile', name: 'Sterile container (fluid / pus / tissue)', cap: '#DC2626', additive: 'Sterile, screw cap', volume: '5–20 ml', order: 26, shape: 'container', note: 'Collected by the doctor. Label the site. To the lab within 1 h.', emoji: '🟥', active: true },
+  { key: 'formalin', name: 'Formalin jar (biopsy / tissue)', cap: '#0D9488', additive: '10% formalin', volume: '10× the tissue', order: 27, shape: 'container', note: 'Tissue fully covered by formalin. Never freeze.', emoji: '🟩', active: true },
+  { key: 'slide', name: 'Glass slides (fixed)', cap: '#64748B', additive: 'Fixative / air-dried', volume: '2–4 slides', order: 28, shape: 'slide', note: 'Write the name on the frosted end in pencil.', emoji: '⬜', active: true },
+  { key: 'abg', name: 'Heparin syringe (blood gas)', cap: '#16A34A', additive: 'Heparinised syringe', volume: '1 ml', order: 29, shape: 'syringe', note: 'No air bubbles. Cap at once; to the lab on ice within 15 min.', emoji: '💉', active: true },
 ]
 
 /**
  * a rule: a test whose name contains one of `words` (or whose H360 code is in `codes`) goes into `tube`; 'none' = not a
  * sample. A word matches whole words (a plural 's' is fine); a word ending in * matches any word starting with it
- * ("physio*" → physiotherapy).
+ * ("physio*" → physiotherapy). `first`: a SPECIMEN rule (urine, CSF, tissue, swab…) — checked before the analyte rules,
+ * so "Urinary Sodium" is a urine test, not a blood one. `custom`: an admin's own rule (set by mergeTubes).
  */
-export type TubeRule = { id: string; label: string; words: string[]; codes: string[]; tube: TubeKey | 'none'; active: boolean }
+export type TubeRule = { id: string; label: string; words: string[]; codes: string[]; tube: TubeKey | 'none'; active: boolean; first?: boolean; custom?: boolean; rank?: number }
 
-const rule = (id: string, tube: TubeKey | 'none', label: string, words: string[]): TubeRule => ({ id, label, words, codes: [], tube, active: true })
+const rule = (id: string, tube: TubeKey | 'none', label: string, words: string[], first = false, rank = 0): TubeRule => ({ id, label, words, codes: [], tube, active: true, ...(first ? { first } : {}), ...(rank ? { rank } : {}) })
 
 export const BUILTIN_TUBE_RULES: TubeRule[] = [
-  rule('blood_culture', 'culture', 'Blood culture', ['blood culture', 'blood c/s', 'blood c s', 'b/c']),
-  rule('urine_culture', 'urine_culture', 'Urine culture', ['urine culture', 'urine c/s', 'urine c s', 'urine for c/s']),
+  // ---- specimens first: what is collected decides the container
+  rule('blood_culture', 'culture', 'Blood culture', ['blood culture', 'blood c/s', 'blood for c/s', 'blood c s', 'b/c', 'bone marrow for c/s', 'sepsis panel'], true),
+  rule('urine_culture', 'urine_culture', 'Urine culture', ['urine culture', 'urine c/s', 'urine c s', 'urine for c/s'], true),
+  rule('urine24', 'urine24', '24-hour urine', ['24 hours urine', '24 hrs urine', '24 hour urine', '24 hours urinary', 'urinary 24 hour', '24 hrs', '24 hours', '24 hour', 'creatinine clearance', 'ccr'], true, 2),
+  rule('urine', 'urine', 'Urine', ['urine', 'urinary*', 'urinalysis', 'spot urine', 'acr', 'albumin creatinine ratio', 'protein creatinine ratio', 'microalbumin', 'bence jones', 'pregnancy test', 'urine pregnancy', 'urine combo', 'amphetamine*', 'benzodiazepine*', 'cannabinoid*', 'cocaine', 'opiate*', 'barbiturate*', 'ict for alcohol'], true),
+  rule('stool', 'stool', 'Stool', ['stool', 'faeces', 'fecal', 'faecal', 'occult blood', 'obt', 'calprotectin', 'clostridium difficile', 'vibrio cholerae', 'gastrointestinal panel', 'gi panel'], true),
+  rule('sputum', 'sputum', 'Sputum', ['sputum', 'cough for c/s', 'afb/tb culture', 'tb culture', 'genexpert mtb', 'mtb/rif', 'mtb/mdr'], true),
+  rule('blood_pcr', 'edta', 'Blood PCR named like a swab test', ['zika', 'dengue/zika', 'chikungunya/ dengue', 'chikungunya/dengue'], true, 2),
+  rule('swab', 'swab', 'Swab / PCR', ['swab', 'covid*', 'adeno virus', 'adenovirus', 'hsv-1', 'hsv-2', 'vzv pcr', 'discharge', 'urethral smear', 'prostatic smear', 'valval smear', 'vaginal smear', 'endometrial sample', 'rt-pcr', 'rt pcr', 'covid', 'respiratory panel', 'eye infection panel', 'hpv', 'human papiloma*', 'human papilloma*'], true),
+  rule('sterile', 'sterile', 'Body fluid / pus / tissue (sterile)', ['csf', 'ascitic', 'pleural', 'synovial', 'pericardial', 'peritoneal', 'joint fluid', 'body fluid', 'cystic fluid', 'hemorrhagic fluid', 'bile for', 'pus', 'tissue for', '- tissue', 'bal', 'bronchoalveolar', 'tracheal aspirate', 'tracheal tube', 'tip', 'tip for c/s', 'femoral catheter', 'semen', 'cervical node', 'lymph node', 'pneumocystis*', 'pneumocystistis*', 'skin scraping*', 'hair plucking', 'nail clipping', 'nipple fluid', 'meningitis', 'neuro 9'], true),
+  rule('histo', 'formalin', 'Biopsy / histopathology (formalin)', ['histopath*', 'biopsy', 'block and slide', 'frozen section', 'specimen uterus', 'immunohistochemistry*', 'per block', 'core biopsy'], true),
+  rule('cyto', 'slide', 'Cytology (slides)', ['fnac', 'nipple discharge cytology', 'ct guided fnac', 'usg guided fnac', 'paps', 'pap smear', 'cytology', 'cytopathology*', 'per slide'], true),
+  rule('abg', 'abg', 'Blood gas (heparin syringe)', ['abg', 'arterial blood gas*', 'blood gas*', 'cg4+', 'cg8+', 'chem8+', 'eg7', 'g3+'], true),
+  rule('blood_product', 'none', 'Blood products & procedures (not a sample)', ['prbc', 'packed cell', 'ffp', 'fresh frozen plasma', 'cryo precipitate', 'whole blood', 'platelet apheresis', 'aphaeretic platelet', 'aphaeretic*', 'platelet concentrate', 'platelet rich plasma', 'irradiation*', 'blood letting', 'plasma exchange', 'screening panel (donor)'], true),
+  rule('ipc', 'none', 'Infection control & skin tests (not a sample)', ['mantoux*', 'efficacy testing', 'autoclaved*', 'bacteriological surveillance', 'sterility testing', 'bt', 'ct', 'bleeding time', 'clotting time'], true),
+  rule('serum_first', 'sst', 'Serum tests named like a specimen', ['tissue transglutaminase', 'transglutaminase', 'serum bile acid', 'serum nmo', 'anti mog (serum)'], true),
+  // ---- analytes (blood)
   rule('esr', 'esr', 'ESR', ['esr']),
-  rule('cbc', 'edta', 'CBC / haematology', ['cbc', 'cbc with esr', 'cbc with mp', 'complete blood count', 'hb%', 'haemoglobin', 'hemoglobin', 'platelet', 'wbc', 'tc dc', 'total count', 'pbf', 'peripheral blood film', 'reticulocyte', 'malaria', 'mp', 'hematocrit', 'pcv']),
+  rule('cbc', 'edta', 'CBC / haematology', ['cbc', 'cbc esr', 'cbc & esr', 'cbc, esr', 'cbc with esr', 'cbc with mp', 'complete blood count', 'hb%', 'haemoglobin', 'hemoglobin', 'hb & hct', 'platelet', 'platelet count', 'wbc', 'tc dc', 'tc,dc', 'total count', 'pbf', 'blood film', 'peripheral blood film', 'reticulocyte*', 'malaria*', 'mp', 'hematocrit', 'pcv', 'eosinophil count', 'immature platelet', 'hb electrophoresis', 'bone marrow*', 'flow cytometry*', 'immunophenotyping*']),
   rule('hba1c', 'edta', 'HbA1c', ['hba1c', 'glycated', 'glycosylated']),
-  rule('blood_group', 'edta', 'Blood group', ['blood group', 'rh typing', 'abo']),
-  rule('glucose', 'fluoride', 'Blood sugar', ['fbs', 'rbs', '2habf', '2 hours after breakfast', '2 hrs abf', 'blood sugar', 'glucose', 'ogtt', 'lactate', 'cbg']),
-  rule('coag', 'citrate', 'Coagulation', ['pt', 'prothrombin', 'inr', 'aptt', 'd-dimer', 'd dimer', 'fibrinogen', 'coagulation']),
+  rule('blood_group', 'edta', 'Blood group / cross match / Coombs', ['blood group*', 'rh typing', 'rh factor', 'abo', 'cross matching', 'coomb*', 'coom*', 'rh antibody']),
+  rule('edta_special', 'edta', 'Plasma tests on EDTA (G6PD, ammonia, hormones, drug levels)', ['g6pd', 'glucose 6 phosphate*', 'ammonia', 'acth', 'plasma metanephrine*', 'plasma renin*', 'renin*', 'tacrolimus', 'cyclosporin*', 'factor v leiden', 'vitamin b1', 'thiamine', 'vitamin b6', 'homocysteine']),
+  rule('molecular', 'edta', 'PCR / DNA / genetic tests (blood)', ['dna', 'rna', 'pcr', 'genotyp*', 'bcr', 'abl', 'jak2', 'jak-2', 'calr', 'mpn*', 'pml', 'kras', 'nras', 'braf', 'egfr (del', 't790m', 'ret', 'ros 1', 'met', 'brca', 'hla-b27', 'hla b27', 'mody', 'genexpert for hiv', 'viral load', 'hiv-1', 'zika', 'leptospira dna']),
+  rule('heparin', 'heparin', 'Heparin (karyotype, QuantiFERON, POCT)', ['karyotype', 'chromosome analysis', 'cytogenetics', 'quantiferon*', 'ctnl', 'ctni', '(poct)']),
+  rule('glucose', 'fluoride', 'Blood sugar', ['fbs', 'rbs', '2habf', '2 hours after breakfast', '2 hrs abf', 'blood sugar', 'glucose', 'plasma glucose', 'ogtt*', 'lactate', 'cbg', 'alcohol']),
+  rule('coag', 'citrate', 'Coagulation', ['pt', 'prothrombin', 'prothrombin time', 'inr', 'aptt', 'd-dimer', 'd dimer', 'fibrinogen', 'coagulation', 'protein c', 'protein s', 'factor*', 'lupus anticoagulant', 'lupas anticoagulant', 'thrombin time', 'anti thrombin', 'antithrombin', 'fdp', 'von willebrand*', 'vwf']),
   rule('kidney', 'sst', 'Kidney function', ['creatinine', 'urea', 'bun', 'rft', 'renal function', 'kidney function', 'uric acid', 'electrolyte', 'sodium', 'potassium', 'chloride', 'calcium', 'phosphate', 'magnesium', 'egfr']),
   rule('liver', 'sst', 'Liver function', ['lft', 'liver function', 'sgpt', 'alt', 'sgot', 'ast', 'bilirubin', 'albumin', 'total protein', 'alkaline phosphatase', 'alp', 'ggt', 'amylase', 'lipase']),
   rule('lipid', 'sst', 'Lipid profile', ['lipid', 'cholesterol', 'triglyceride', 'hdl', 'ldl']),
@@ -66,19 +91,19 @@ export const BUILTIN_TUBE_RULES: TubeRule[] = [
   rule('inflam', 'sst', 'CRP / inflammation', ['crp', 'procalcitonin', 'aso', 'ra factor', 'rheumatoid', 'ana', 'anti ccp']),
   rule('vitamins', 'sst', 'Vitamins & iron', ['vitamin d', 'vitamin b12', 'b12', 'folate', 'ferritin', 'iron', 'tibc']),
   rule('hormones', 'sst', 'Hormones', ['beta hcg', 'b-hcg', 'prolactin', 'testosterone', 'cortisol', 'insulin', 'fsh', 'lh', 'estradiol', 'progesterone', 'psa', 'pth']),
-  rule('serology', 'sst', 'Serology / viral markers', ['hbsag', 'anti hcv', 'hcv', 'hiv', 'vdrl', 'tpha', 'widal', 'dengue', 'ns1', 'typhidot', 'febrile antigen']),
-  rule('urine', 'urine', 'Urine routine', ['urine r/e', 'urine re', 'urine routine', 'urinalysis', 'urine sugar', 'urine albumin', 'acr', 'urine pregnancy', 'urine for', 'urine']),
-  rule('stool', 'stool', 'Stool', ['stool', 'faeces', 'fecal', 'occult blood', 'obt']),
-  rule('sputum', 'sputum', 'Sputum', ['sputum', 'afb']),
-  rule('swab', 'swab', 'Swab / PCR', ['swab', 'rt-pcr', 'rt pcr', 'covid']),
+  rule('serology', 'sst', 'Serology / viral markers', ['hbsag', 'anti hcv', 'hcv', 'hiv', 'vdrl', 'tpha', 'widal', 'dengue', 'ns1', 'typhidot', 'febrile antigen', 'kala azar', 'kala-azar', 'pivka*', 'des-gamma*', 'des gamma*', 'protein electrophoresis', 'anti ds dna', 'ds dna']),
   // not a sample: services, imaging, procedures — never "ask the lab"
   rule('not_sample', 'none', 'Not a sample (imaging, procedures, services)', ['ecg', 'x-ray', 'xray', 'usg', 'ultrasound*', 'echo*', 'ct scan', 'mri', 'dressing*', 'injection*', 'nebuli*', 'physio*', 'rehab*', 'consult*', 'visit*', 'nursing*', 'catheter*', 'cannula*', 'vaccin*', 'home care', 'home healthcare', 'service charge', 'oxygen', 'ng tube', 'suction', 'bp check', 'sample collection', 'collection charge', 'procedure*']),
 ]
 
 /** an H360 department → tube, when no rule matched the name */
 const DEPT_FALLBACK: [RegExp, TubeKey][] = [
-  [/haemat|hemat/i, 'edta'],
+  [/immunohisto|histopath/i, 'formalin'],
+  [/cyto/i, 'slide'],
+  [/haemat|hemat|molecular|flowcyto|transfusion/i, 'edta'],
   [/coag/i, 'citrate'],
+  [/emergency/i, 'heparin'],
+  [/microbio/i, 'sterile'],
   [/biochem|immuno|hormone|serolog|endocrin/i, 'sst'],
 ]
 
@@ -92,7 +117,7 @@ export function mergeTubes(saved?: Partial<TubeConfig> | null): TubeConfig {
   const br = new Set(BUILTIN_TUBE_RULES.map((r) => r.id))
   const tubes = [...BUILTIN_TUBES.map((t) => st.find((x) => x.key === t.key) ?? t), ...st.filter((x) => !bt.has(x.key))].sort((a, b) => a.order - b.order)
   // admin rules first (they win over the built-in words), then the built-ins (edited ones in place)
-  const custom = sr.filter((x) => !br.has(x.id))
+  const custom = sr.filter((x) => !br.has(x.id)).map((x) => ({ ...x, custom: true }))
   const rules = [...custom, ...BUILTIN_TUBE_RULES.map((r) => sr.find((x) => x.id === r.id) ?? r)]
   return { tubes, rules }
 }
@@ -100,30 +125,53 @@ export function mergeTubes(saved?: Partial<TubeConfig> | null): TubeConfig {
 export const isBuiltinTube = (k: string) => BUILTIN_TUBES.some((t) => t.key === k)
 export const isBuiltinRule = (id: string) => BUILTIN_TUBE_RULES.some((r) => r.id === id)
 
-const norm = (s: string) => ` ${s.toLowerCase().replace(/[^a-z0-9%/+-]+/g, ' ').replace(/\s+/g, ' ').trim()} `
+// "MTB DNA -Pericardial Fluid" → "mtb dna pericardial fluid" (a loose dash is a separator; "d-dimer" keeps its dash)
+const norm = (s: string) => ` ${s.toLowerCase().replace(/&amp;/g, '&').replace(/[^a-z0-9%/+-]+/g, ' ').replace(/(^|\s)-+|-+(\s|$)/g, ' ').replace(/\s+/g, ' ').trim()} `
 
-/** the rule for one test: an exact H360 code first, then the longest matching word, then the department */
-export function ruleFor(test: { name: string; code?: string | null; dept?: string | null }, rules: TubeRule[]): { tube: TubeKey | 'none' | null; rule?: TubeRule; how: 'code' | 'word' | 'dept' | 'none' } {
-  const active = rules.filter((r) => r.active !== false)
-  if (test.code) {
-    const byCode = active.find((r) => r.codes?.includes(String(test.code)))
-    if (byCode) return { tube: byCode.tube, rule: byCode, how: 'code' }
-  }
-  const n = norm(test.name)
-  let best: { r: TubeRule; len: number } | null = null
-  for (const r of active)
+/** the longest matching word among these rules */
+function bestWord(n: string, rules: TubeRule[]): TubeRule | null {
+  let best: { r: TubeRule; len: number; rank: number } | null = null
+  for (const r of rules)
     for (const w of r.words ?? []) {
       const stem = String(w).trim().endsWith('*')
       const k = norm(String(w).replace(/\*+$/, '')).trim()
       if (!k) continue
       // whole words (a plural "s" too) · "stem*" = any word starting with the stem
       const hit = stem ? n.includes(` ${k}`) : n.includes(` ${k} `) || n.includes(` ${k}s `) || n.includes(` ${k}es `)
-      if (hit && (!best || k.length > best.len)) best = { r, len: k.length }
+      // a higher rank wins (24-hour urine over urine); then the longest word
+      const rank = r.rank ?? 0
+      if (hit && (!best || rank > best.rank || (rank === best.rank && k.length > best.len))) best = { r, len: k.length, rank }
     }
-  if (best) return { tube: best.r.tube, rule: best.r, how: 'word' }
+  return best?.r ?? null
+}
+
+/**
+ * The tube for one test. Order: an admin's rule (H360 code, then words) → the H360 lab catalog (every lab item by code
+ * and name, lib/tubes-h360.ts) → specimen words (urine, CSF, tissue, swab…) → analyte words (CBC, creatinine…) → the
+ * H360 department.
+ */
+export function ruleFor(test: { name: string; code?: string | null; dept?: string | null }, rules: TubeRule[], opts: { noCatalog?: boolean } = {}): { tube: TubeKey | 'none' | null; rule?: TubeRule; how: 'code' | 'word' | 'catalog' | 'dept' | 'none' } {
+  const active = rules.filter((r) => r.active !== false)
+  const code = String(test.code ?? '').trim()
+  if (code) {
+    const byCode = active.find((r) => r.codes?.includes(code))
+    if (byCode) return { tube: byCode.tube, rule: byCode, how: 'code' }
+  }
+  const n = norm(test.name)
+  const own = bestWord(n, active.filter((r) => r.custom))
+  if (own) return { tube: own.tube, rule: own, how: 'word' }
+  const cat = opts.noCatalog ? null : (code && H360_LAB_BY_CODE[code]) || H360_LAB_BY_NAME[n.trim()]
+  if (cat) return { tube: cat, how: 'catalog' }
+  const spec = bestWord(n, active.filter((r) => r.first && !r.custom))
+  if (spec) return { tube: spec.tube, rule: spec, how: 'word' }
+  const an = bestWord(n, active.filter((r) => !r.first && !r.custom))
+  if (an) return { tube: an.tube, rule: an, how: 'word' }
   if (test.dept) for (const [re, t] of DEPT_FALLBACK) if (re.test(test.dept)) return { tube: t, how: 'dept' }
   return { tube: null, how: 'none' }
 }
+
+/** the same name normalisation the catalog table uses */
+export const tubeNameKey = (s: string) => norm(s).trim()
 
 export type TubeNeed = { tube: Tube; tests: string[]; count: number }
 
@@ -176,7 +224,7 @@ export const TubeInput = z.object({
   additive: z.string().trim().max(60).optional(),
   volume: z.string().trim().max(30).optional(),
   order: z.number().int().min(0).max(99),
-  shape: z.enum(['tube', 'bottle', 'container', 'swab']),
+  shape: z.enum(['tube', 'bottle', 'container', 'swab', 'slide', 'syringe']),
   note: z.string().trim().max(160).optional(),
   emoji: z.string().trim().min(1).max(4),
   active: z.boolean(),
