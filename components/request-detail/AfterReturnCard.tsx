@@ -11,7 +11,7 @@ export type AfterRow = { key: string; label: string; mandatory: boolean; withNot
 
 const hm = (iso?: string | null) => (iso ? new Date(iso).toLocaleTimeString('en-US', { timeZone: 'Asia/Dhaka', hour: 'numeric', minute: '2-digit' }) : '')
 
-export function AfterReturnCard({ requestId, items, canTick, canReopen, big = false, hint, bare = false }: { requestId: string; items: AfterRow[]; canTick: boolean; canReopen: boolean; big?: boolean; hint?: string; bare?: boolean }) {
+export function AfterReturnCard({ requestId, items, canTick, canReopen, big = false, hint, bare = false, onChange }: { requestId: string; items: AfterRow[]; canTick: boolean; canReopen: boolean; big?: boolean; hint?: string; bare?: boolean; /** after a tick (e.g. the Close dialog reloads its list) */ onChange?: () => void }) {
   const router = useRouter()
   const toast = useToast()
   const [busy, setBusy] = useState<string | null>(null)
@@ -30,6 +30,7 @@ export function AfterReturnCard({ requestId, items, canTick, canReopen, big = fa
     try {
       await api(`/requests/${requestId}/after-checklist/${i.key}`, { method: 'PATCH', body: { done, note: notes[i.key]?.trim() || undefined, reason } })
       toast(done ? `${i.label} ✓` : `${i.label} re-opened`, 'ok')
+      onChange?.()
       router.refresh()
     } catch (e: any) {
       toast(e.message, 'err')

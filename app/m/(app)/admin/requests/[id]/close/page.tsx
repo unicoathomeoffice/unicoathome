@@ -5,6 +5,8 @@ import { SLabel, shortName } from '@/components/coord/ui'
 import { Line } from '@/components/coord/blocks'
 import { PostButton } from '@/components/coord/actions'
 import { CloseForm } from '@/components/coord/CloseForm'
+import { AfterReturnCard } from '@/components/request-detail/AfterReturnCard'
+import { afterRows } from '@/lib/services/after-checklist'
 import { requireDesk, loadCoordRequest } from '@/components/coord/data'
 import { User } from '@/lib/models'
 import { can, PAYMENT_METHOD_LABEL, TRANSPORT_MODE_LABEL } from '@/lib/constants'
@@ -28,6 +30,9 @@ export default async function ClosePage({ params }: { params: Promise<{ id: stri
   const decide = can(user, 'approvals.decide')
   const transport = r.vehicle ? `${r.vehicle.name}${r.driver ? ` · ${r.driver.name}` : ''}` : r.transport?.mode ? TRANSPORT_MODE_LABEL[r.transport.mode as keyof typeof TRANSPORT_MODE_LABEL] : 'Not recorded'
   const closed = r.status === 'CLOSED'
+  // required after-return items (e.g. samples handed to the lab) block closing — ticked here first
+  const after = closed ? [] : await afterRows(r)
+  const canTickAfter = can(user, 'requests.manage') || can(user, 'requests.override')
   return (
     <MScreen title="Close visit" sub={`${r.requestNo} · ${r.patientSnapshot?.name}`} back={`/m/admin/requests/${id}`} right={<StatusChip status={r.status} sm />}>
       <MCard>
@@ -39,6 +44,12 @@ export default async function ClosePage({ params }: { params: Promise<{ id: stri
         <Line k="Checklist" v={`${(v.checklist ?? []).filter((c: any) => c.done).length}/${(v.checklist ?? []).length} done`} />
         <Line k="Report" v={v.reportAt ? `Submitted ${time(v.reportAt)}` : 'Not submitted'} />
       </MCard>
+
+      {after.length > 0 && (
+        <MCard>
+          <AfterReturnCard bare big requestId={id} items={after} canTick={canTickAfter} canReopen={canTickAfter} hint={after.some((i) => i.mandatory && !i.done) ? 'After return to hospital · required before closing' : 'After return to hospital'} />
+        </MCard>
+      )}
 
       <SLabel>Billing reconciliation</SLabel>
       <MCard>

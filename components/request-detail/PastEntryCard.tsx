@@ -11,6 +11,8 @@ export function PastEntryCard({ r, base, focus = false }: { r: any; base: string
   const ticked = must.filter((c: any) => c.done).length
   const forms = Object.keys(r.checklistAnswers?.answers ?? {}).length
   const billed = (r.billing?.invoices ?? []).length > 0 || r.billing?.billAmount != null
+  const afterReq = (v.afterChecklist ?? []).filter((c: any) => c.mandatory)
+  const afterDone = afterReq.filter((c: any) => c.done).length
   const items: { label: string; done: boolean; note: string; href: string }[] = [
     { label: 'Vitals', done: !!v.vitals?.recordedAt, note: v.vitals?.recordedAt ? 'Recorded' : 'Not recorded', href: `${base}?tab=visit` },
     { label: 'Notes', done: !!(v.notes?.clinical || v.notes?.nursing || v.remarks), note: v.notes?.clinical || v.notes?.nursing || v.remarks ? 'Written' : 'Clinical / nursing notes', href: `${base}?tab=visit` },
@@ -18,6 +20,8 @@ export function PastEntryCard({ r, base, focus = false }: { r: any; base: string
     { label: 'Checklist forms', done: forms > 0, note: forms ? `${forms} answered` : 'The printed forms, filled on screen', href: `${base}?tab=checklist` },
     { label: 'Visit report', done: r.report?.status === 'FINAL' || !!r.report?.savedAt, note: r.report?.status === 'FINAL' ? 'Final' : r.report?.savedAt ? 'Draft saved' : 'Not written', href: `/requests/${String(r._id ?? r.id)}/report` },
     { label: 'Bill / payment', done: billed, note: billed ? 'Entered' : 'From H360 or typed in', href: `${base}?tab=invoice` },
+    // required before closing (e.g. samples handed to the lab) — in Visit wrap-up, and in the Close visit dialog
+    ...(afterReq.length ? [{ label: 'After return to hospital', done: afterDone === afterReq.length, note: afterReq.map((c: any) => c.label).join(', '), href: base }] : []),
   ]
   const left = items.filter((i) => !i.done).length
   return (

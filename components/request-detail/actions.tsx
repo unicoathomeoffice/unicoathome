@@ -18,6 +18,7 @@ import { RepeatPicker, REPEAT_DEFAULT, repeatToInput, type Repeat } from '@/comp
 import { useConfirmSend } from '@/components/client/ConfirmSend'
 import { DeleteRequestsDialog } from '@/components/board/DeleteRequests'
 import { HouseholdDialog, type HouseholdMember } from './Household'
+import { AfterReturnCard, type AfterRow } from './AfterReturnCard'
 
 export type ReqLite = {
   id: string
@@ -611,6 +612,18 @@ function CloseDialog({ r, perms, onClose }: { r: ReqLite; perms: Perms; onClose:
   const match = b.billAmount == null || amt == null ? null : Math.round(b.billAmount) === Math.round(amt)
   const valid = f.invoiceNo.trim() && amt != null && !isNaN(amt)
   const payload = { invoiceNo: f.invoiceNo.trim(), invoiceAmount: amt, invoicePrinted: f.printed }
+  // "After return to hospital" items (e.g. samples handed to the lab): required ones block closing, so they are
+  // shown and ticked right here instead of failing on Close
+  const [after, setAfter] = useState<AfterRow[] | null>(null)
+  const loadAfter = () =>
+    api<{ after?: AfterRow[] }>(`/requests/${r.id}/extras?parts=after`)
+      .then((x) => setAfter(x.after ?? []))
+      .catch(() => setAfter([]))
+  useEffect(() => {
+    if (perms.manage) loadAfter()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const afterOpen = (after ?? []).filter((i) => i.mandatory && !i.done).length
   return (
     <Drawer
       open
@@ -620,6 +633,7 @@ function CloseDialog({ r, perms, onClose }: { r: ReqLite; perms: Perms; onClose:
       footer={
         <>
           {pending.length > 0 && perms.manage && <span className="mr-auto text-[12px] font-semibold text-[#B45309]">Decide petty cash first</span>}
+          {!pending.length && afterOpen > 0 && perms.manage && <span className="mr-auto text-[12px] font-semibold text-[#B45309]">Tick the after-return item{afterOpen === 1 ? '' : 's'} first</span>}
           {perms.invoice && (
             <button
               className={btnClass('o', 'md', pending.length && perms.manage ? '' : 'ml-auto')}
@@ -635,7 +649,7 @@ function CloseDialog({ r, perms, onClose }: { r: ReqLite; perms: Perms; onClose:
           {perms.manage && (
             <button
               className={btnClass('g')}
-              disabled={busy || !valid || pending.length > 0}
+              disabled={busy || !valid || pending.length > 0 || afterOpen > 0}
               onClick={async () => {
                 const ok = await run(() => api(`/requests/${r.id}/close`, { body: payload }), 'Visit closed')
                 if (ok) onClose()
@@ -648,6 +662,20 @@ function CloseDialog({ r, perms, onClose }: { r: ReqLite; perms: Perms; onClose:
       }
     >
       <div className="flex flex-col gap-4">
+        {perms.manage && !!after?.length && (
+          <div className={cx('rounded-card p-4 ring-1', afterOpen ? 'bg-[#FFFBEB] ring-[#FDE68A]' : 'border border-slate-200 ring-transparent')}>
+            <div className="mb-1 text-[12px] font-semibold uppercase tracking-[.06em] text-slate-500">After return to hospital</div>
+            <AfterReturnCard
+              bare
+              requestId={r.id}
+              items={after}
+              canTick
+              canReopen
+              onChange={loadAfter}
+              hint={afterOpen ? 'Required before closing — tick when done (e.g. the samples were handed to the lab).' : undefined}
+            />
+          </div>
+        )}
         <div className="rounded-card border border-slate-200 p-4">
           <div className="mb-2 text-[12px] font-semibold uppercase tracking-[.06em] text-slate-500">Visit summary</div>
           {(
