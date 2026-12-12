@@ -21,7 +21,7 @@ const TO: { k: To; label: string }[] = [
   { k: 'PATIENT', label: 'Patient' },
 ]
 /** what a message about a visit can fill in */
-const FIELDS = ['patientName', 'uhidTag', 'patientPhone', 'ageSex', 'area', 'address', 'serviceType', 'tests', 'billItems', 'date', 'slot', 'team', 'notes', 'senderName', 'hospitalPhone']
+const FIELDS = ['patientName', 'uhidTag', 'patientPhone', 'ageSex', 'area', 'address', 'serviceType', 'tests', 'tubes', 'billItems', 'date', 'slot', 'team', 'notes', 'senderName', 'hospitalPhone']
 const fullPhone = (p: string) => p.replace(/\D/g, '').length >= 10
 
 function Chip({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) {

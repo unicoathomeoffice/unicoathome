@@ -16,7 +16,7 @@ type Data = {
   files: { id: string; kind: string; name: string; filename: string; mime: string; size: number; at: string }[]
 }
 
-const DEFAULT_ON = ['visit', 'notes', 'team', 'transport', 'link']
+const DEFAULT_ON = ['visit', 'notes', 'team', 'transport', 'tubes', 'link']
 const KIND: Record<string, string> = {
   INVOICE: 'Bill / invoice',
   RECEIPT: 'Receipt',

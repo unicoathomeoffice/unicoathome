@@ -6,6 +6,8 @@ import { ActionButton } from '@/components/client'
 import { Avatar, Empty, MapEmbed, StatusChip, Tag, mapsUrl, type Tone } from '@/components/ui'
 import { PAYMENT_METHOD_LABEL, ROLE_LABEL, TRANSPORT_MODE_LABEL, type Role } from '@/lib/constants'
 import { ServiceBadges } from '@/components/ui/ServiceBadge'
+import { TubeRack } from '@/components/tubes/TubeRack'
+import type { TubeNeed } from '@/lib/tubes'
 import { addressLine, ago, cx, date, dateTime, dayNum, dur, minutesBetween, phone, taka, time, clock } from '@/lib/format'
 import { directionsUrl } from '@/lib/maps'
 import { Field, MetricsTable, Panel, Stepper, SubTitle, VitalTiles } from './ui'
@@ -32,6 +34,7 @@ export function OverviewTab({
   photoCount,
   staffWhatsAppAt,
   historyCount,
+  tubes,
 }: {
   r: any
   patient: any
@@ -41,6 +44,8 @@ export function OverviewTab({
   photoCount: number
   staffWhatsAppAt: string | null
   historyCount: number
+  /** sample visits: the tubes the tests need (lib/services/tubes.ts) */
+  tubes?: { needs: TubeNeed[]; unknown: string[]; done: Record<string, boolean> } | null
 }) {
   const t = r.timeline ?? {}
   const p = patient ?? {}
@@ -309,6 +314,20 @@ export function OverviewTab({
           )}
         </Panel>
       </div>
+      {tubes && (tubes.needs.length > 0 || tubes.unknown.length > 0) && (
+        <Panel
+          title={`Tubes to collect · ${tubes.needs.reduce((a, n) => a + n.count, 0)}${Object.keys(tubes.done).length ? ` · ${tubes.needs.filter((n) => tubes.done[n.tube.key]).length} collected` : ''}`}
+          right={
+            <Link href={`/print/tubes/${r._id}`} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-primary-700 hover:underline">
+              <FileText size={14} /> Print tube slip &amp; labels
+            </Link>
+          }
+        >
+          <div className="mt-3">
+            <TubeRack needs={tubes.needs} unknown={tubes.unknown} done={tubes.done} />
+          </div>
+        </Panel>
+      )}
     </div>
   )
 }

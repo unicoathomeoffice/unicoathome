@@ -24,6 +24,7 @@ export const DETAIL_BLOCKS = [
   { key: 'notes', label: 'Clinical notes', sub: 'Instructions, complaint, allergies' },
   { key: 'team', label: 'Staff information', sub: 'Everyone on the team with designation, employee ID and phone' },
   { key: 'transport', label: 'Transport', sub: 'Unico car, pick-up time, vehicle and driver' },
+  { key: 'tubes', label: 'Tubes to bring', sub: 'Coloured sample tubes for the tests, in the order of draw' },
   { key: 'bill', label: 'Bill', sub: 'Fee, paid and due, H360 bill number' },
   { key: 'link', label: 'Bag & checklist link', sub: 'Their no-login link for this visit' },
 ] as const
@@ -66,6 +67,8 @@ export async function detailsFor(r0: any, userId: string, user: SessionUser) {
   const fee = bills.length ? sum('payable') : b.billAmount ?? b.estimatedFee
   const status = b.status === 'PAID' ? 'paid' : b.status === 'PARTIAL' ? 'partly paid' : b.status === 'WAIVED' ? 'waived' : b.status === 'DUE' ? 'due' : ''
 
+  const tubeInfo = await (await import('./tubes')).tubesForRequest(r).catch(() => null)
+  const tubeText = tubeInfo && (tubeInfo.needs.length || tubeInfo.unknown.length) ? `*Tubes to bring:*\n${(await import('../tubes')).tubeLines(tubeInfo.needs, tubeInfo.unknown).join('\n')}` : ''
   const blocks: Record<BlockKey, string> = {
     visit: join([
       '*Home visit details*',
@@ -101,6 +104,7 @@ export async function detailsFor(r0: any, userId: string, user: SessionUser) {
       bills.length > 0 && `*Paid:* ${taka(sum('paid'))} · *Due:* ${taka(sum('due'))}`,
       bills.length > 0 && `*H360 bill no.:* ${bills.map((x: any) => x.invoiceNo).filter(Boolean).join(', ')}`,
     ]) || '*Bill:* not made yet',
+    tubes: tubeText,
     link: `*Your bag & checklist (no login):* ${LINK_TOKEN}`,
   }
   return {

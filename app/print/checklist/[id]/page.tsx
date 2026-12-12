@@ -8,6 +8,7 @@ import { getUser } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { HomecareRequest, isOid, Patient, ServiceType } from '@/lib/models'
 import { loadRequest, withPeople } from '@/lib/services/requests'
+import { tubesForRequest } from '@/lib/services/tubes'
 import { getSettings } from '@/lib/settings'
 import { COMMON_ID, formsFor, mergeForms } from '@/lib/checklist-forms'
 import { ChecklistSheet, CHECKLIST_PRINT_CSS, RxSheet, type SheetVisit } from '@/components/checklist/ChecklistSheet'
@@ -71,6 +72,9 @@ export default async function VisitChecklistPage({ params }: { params: Promise<{
   }
   // blank prescription page (forms with rx on): the team's doctor on the letterhead
   const rx = forms.some((f) => f.rx)
+  // the sample form's "Tubes / containers" table, filled from the visit's tests (lib/tubes.ts)
+  const tubeInfo = forms.some((f) => f.sections.some((s) => s.items.some((i) => i.id === 'tubes_containers'))) ? await tubesForRequest(r) : null
+  const tubeRows = (tubeInfo?.needs ?? []).map((n) => [n.tube.name, n.tests.join(', '), String(n.count), ''])
   const doc_ = [r.primaryStaff, ...(r.secondaryStaff ?? [])].find((p: any) => p && (p.role === 'DOCTOR' || /^dr\b|doctor|consultant|medical officer|physician|\bmo\b/i.test(`${p.name} ${p.designation ?? ''}`)))
   const doctor = doc_ ? { name: /^dr\b/i.test(doc_.name) ? doc_.name : `Dr. ${doc_.name}`, designation: doc_.designation } : null
   const org = `${settings.general.department.replace(' · Home Care', '')} Department · ${settings.general.hospitalName}`
@@ -90,7 +94,7 @@ export default async function VisitChecklistPage({ params }: { params: Promise<{
         <PrintPdfButton />
       </div>
       <div className="flex flex-col gap-6 print:gap-0">
-        <ChecklistSheet forms={forms} common={common} visit={visit} org={org} />
+        <ChecklistSheet forms={forms} common={common} visit={visit} org={org} fills={tubeRows.length ? { tubes_containers: tubeRows } : undefined} />
         {rx && <RxSheet visit={visit} doctor={doctor} org={org} contact={settings.general.hospitalPhone} />}
       </div>
     </div>

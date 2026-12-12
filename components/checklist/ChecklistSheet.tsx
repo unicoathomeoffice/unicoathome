@@ -20,7 +20,8 @@ export type SheetVisit = {
   team: string
   transport: string
 }
-export function ChecklistSheet({ forms, common, visit, org }: { forms: CkForm[]; common: CkForm | null; visit?: SheetVisit | null; org: string }) {
+/** `fills`: table rows filled in before printing, by item id (the sample form's tubes from the visit's tests) */
+export function ChecklistSheet({ forms, common, visit, org, fills }: { forms: CkForm[]; common: CkForm | null; visit?: SheetVisit | null; org: string; fills?: Record<string, string[][]> }) {
   const shared = common?.active !== false && forms.some((f) => f.common) ? (common?.sections ?? []) : []
   const before = shared.filter((s) => !AFTER.has(s.id))
   const after = shared.filter((s) => AFTER.has(s.id))
@@ -41,18 +42,18 @@ export function ChecklistSheet({ forms, common, visit, org }: { forms: CkForm[];
 
       <div className="mt-3 flex flex-col gap-2.5">
         {before.map((s) => (
-          <Section key={`c-${s.id}`} s={s} />
+          <Section key={`c-${s.id}`} s={s} fills={fills} />
         ))}
         {forms.map((f) => (
           <div key={f.id} className="flex flex-col gap-2.5">
             <div className="ck-keep mt-1 rounded-md bg-navy px-3 py-1.5 text-[13px] font-bold uppercase tracking-wide text-white print:bg-navy">{f.name}</div>
             {f.sections.map((s) => (
-              <Section key={`${f.id}-${s.id}`} s={s} />
+              <Section key={`${f.id}-${s.id}`} s={s} fills={fills} />
             ))}
           </div>
         ))}
         {after.map((s) => (
-          <Section key={`c-${s.id}`} s={s} />
+          <Section key={`c-${s.id}`} s={s} fills={fills} />
         ))}
         <div className="ck-keep rounded-md border border-slate-300 p-2.5">
           <div className="mb-1 text-[11px] font-bold uppercase tracking-wide text-slate-600">Remarks</div>
@@ -105,7 +106,7 @@ function VisitBox({ visit, forms }: { visit?: SheetVisit | null; forms: CkForm[]
   )
 }
 
-function Section({ s, extra }: { s: CkSection; extra?: ReactNode }) {
+function Section({ s, extra, fills }: { s: CkSection; extra?: ReactNode; fills?: Record<string, string[][]> }) {
   if (!s.items.length && !extra) return null
   // a long section may break across pages (between items); short ones stay whole
   const long = s.items.some((i) => i.kind === 'table') && s.items.length > 4
@@ -114,7 +115,7 @@ function Section({ s, extra }: { s: CkSection; extra?: ReactNode }) {
       <div className="border-b border-slate-300 bg-slate-100 px-2.5 py-1 text-[11.5px] font-bold uppercase tracking-wide text-slate-700 print:bg-slate-100">{s.title}</div>
       <div className="grid grid-cols-2 gap-x-4 gap-y-1 px-2.5 py-1.5">
         {s.items.map((i) => (
-          <Item key={i.id} i={i} />
+          <Item key={i.id} i={i} fill={fills?.[i.id]} />
         ))}
       </div>
       {extra}
@@ -124,7 +125,7 @@ function Section({ s, extra }: { s: CkSection; extra?: ReactNode }) {
 
 const Box = () => <span className="mt-[1px] inline-block size-[12px] flex-none rounded-[2px] border-[1.5px] border-slate-700" />
 
-function Item({ i }: { i: CkItem }) {
+function Item({ i, fill }: { i: CkItem; fill?: string[][] }) {
   const label = (
     <span className={cx(i.critical && 'font-bold')}>
       {i.critical && <span className="mr-0.5 text-[#B91C1C]">★</span>}
@@ -154,10 +155,12 @@ function Item({ i }: { i: CkItem }) {
             </tr>
           </thead>
           <tbody>
-            {Array.from({ length: i.rows ?? 3 }, (_, r) => (
+            {Array.from({ length: Math.max(i.rows ?? 3, (fill?.length ?? 0) + 1) }, (_, r) => (
               <tr key={r}>
                 {cols.map((_, k) => (
-                  <td key={k} className="h-[22px] border border-slate-400" />
+                  <td key={k} className="h-[22px] border border-slate-400 px-1 text-[10.5px] font-medium">
+                    {fill?.[r]?.[k] ?? ''}
+                  </td>
                 ))}
               </tr>
             ))}

@@ -13,6 +13,7 @@ export const PLACEHOLDERS = [
   'uhid', // the patient's hospital UHID — a line with an empty {uhid} is left out
   'uhidTag', // " · UHID 1234567" after a name, or nothing
   'tests', // the tests on the request (H360 picks + typed) — a line with empty {tests} is left out
+  'tubes', // sample visits: the coloured tubes to bring, one line each (lib/tubes.ts) — empty for other visits
   'visitLink', // staff: their no-login bag & checklist link (lib/services/staff-links.ts) — line left out when empty
   'requestNo',
   'serviceType',

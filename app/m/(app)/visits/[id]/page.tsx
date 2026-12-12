@@ -9,6 +9,8 @@ import { loadVisit, coordinatorOnDuty } from '@/components/field/data'
 import { VisitActionBar, OverflowMenu, TimerWidget, PettyCash } from '@/components/field/visit'
 import { isPaired } from '@/lib/wa/status'
 import { TestsCard } from '@/components/field/tests'
+import { TubesCard } from '@/components/field/tubes'
+import { tubesForRequest } from '@/lib/services/tubes'
 import { RidesCard } from '@/components/request-detail/RidesCard'
 import { LabResult, User } from '@/lib/models'
 import { can, TRANSPORT_MODE_LABEL, PAYMENT_METHOD_LABEL, STATUS_LABEL } from '@/lib/constants'
@@ -40,12 +42,13 @@ export default async function VisitDetail({ params, searchParams }: { params: Pr
   const { id } = await params
   const sp = await searchParams
   const { user, r, patient, team, primary, attachments } = await loadVisit(id, { attachments: true })
-  const [settings, coord, labs, assignedBy, waPaired] = await Promise.all([
+  const [settings, coord, labs, assignedBy, waPaired, tubes] = await Promise.all([
     getSettings(),
     coordinatorOnDuty(),
     LabResult.find({ requestId: r._id }).select('test status flag value unit summary').lean<any[]>(),
     r.assignment?.assignedBy ? User.findById(r.assignment.assignedBy).select('name').lean<any>() : null,
     isPaired(),
+    tubesForRequest(r),
   ])
   const ck = checklistStats(r)
   const t = r.timeline ?? {}
@@ -233,6 +236,8 @@ export default async function VisitDetail({ params, searchParams }: { params: Pr
           </div>
         )}
       </div>
+
+      <TubesCard id={id} needs={plain(tubes.needs)} unknown={tubes.unknown} done={tubes.done} canTick={team && !['CLOSED', 'CANCELLED'].includes(r.status)} />
 
       <TestsCard id={id} tests={r.tests ?? []} labs={labMap} canEdit={team && !['COMPLETED', 'CLOSED', 'CANCELLED'].includes(r.status)} />
 

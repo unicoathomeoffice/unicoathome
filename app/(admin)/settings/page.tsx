@@ -134,6 +134,7 @@ export default async function SettingsPage() {
             { href: '/settings/notifications', icon: SlidersHorizontal, label: 'Notification rules', sub: 'Event × recipient × channel, quiet hours' },
             { href: '/settings/message-types', icon: FileText, label: 'Message types', sub: 'Send a message: staff request to HOD, bill request · group message lines' },
             { href: '/settings/checklists', icon: FileText, label: 'Visit checklists', sub: 'Printable checklist per service · blank forms for offline visits' },
+            { href: '/settings/tubes', icon: FileText, label: 'Sample tubes', sub: 'Which coloured tube each test needs · labels for the collector' },
             { href: '/messages', icon: BellRing, label: 'Messages log', sub: 'Every email, WhatsApp and push with status' },
             { href: '/audit', icon: FileText, label: 'Audit log', sub: 'Append-only record of every change' },
           ].map((l) => (

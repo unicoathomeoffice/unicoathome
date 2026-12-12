@@ -472,6 +472,8 @@ const RequestSchema = new Schema<any>(
         },
       ],
       afterSet: Boolean,
+      // sample collection: each tube / container ticked as collected (lib/tubes.ts, PATCH /requests/:id/tubes)
+      tubes: [{ _id: false, key: String, name: String, count: Number, done: Boolean, doneAt: Date, doneBy: { type: ObjectId, ref: 'User' }, doneByName: String }],
       afterChecklist: [
         {
           _id: false,

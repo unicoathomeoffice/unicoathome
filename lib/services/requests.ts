@@ -165,6 +165,9 @@ export async function templateVars(r: any, staffId?: unknown) {
     : ['', '', '']
   // the hospital UHID, when the patient has one (older requests: from the patient record)
   const pat = r.patientId ? await Patient.findById(r.patientId).select('uhid address').lean<any>() : null
+  // sample visits: the coloured tubes the tests need, one line each ("🟣 Purple · EDTA — CBC")
+  const tubeInfo = await (await import('./tubes')).tubesForRequest(r).catch(() => null)
+  const tubes = tubeInfo ? (await import('../tubes')).tubeLines(tubeInfo.needs, tubeInfo.unknown).join('\n') : ''
   const uhid = String(r.patientSnapshot?.uhid || pat?.uhid || '').trim()
   return {
     patientName: r.patientSnapshot?.name,
@@ -179,6 +182,7 @@ export async function templateVars(r: any, staffId?: unknown) {
     staffName: staff?.name ?? '',
     designation: desig?.title ?? '',
     address: addressLine(r.patientSnapshot?.address, pat?.address),
+    tubes,
     patientPhone: r.patientSnapshot?.phone,
     age: r.patientSnapshot?.ageYears,
     gender: r.patientSnapshot?.gender,
@@ -284,7 +288,10 @@ async function staffWa(r: any, staffIds: unknown[], templateKey: string, user: S
     if (!waNumber(phone) || !only.has(waNumber(phone))) continue
     // assignment: each person gets their own no-login bag & checklist link
     const visitLink = templateKey === 'staff_assigned' ? await (await import('./staff-links')).staffLinkFor(r, u._id, user.id).catch(() => '') : ''
-    const { text } = await renderTemplate(templateKey, { ...(await templateVars(r, u._id)), ...(visitLink ? { visitLink } : {}), ...extra })
+    const vars = await templateVars(r, u._id)
+    let { text } = await renderTemplate(templateKey, { ...vars, ...(visitLink ? { visitLink } : {}), ...extra })
+    // a sample visit: the tubes to bring, unless the template already places {tubes}
+    if (templateKey === 'staff_assigned' && vars.tubes && !text.includes(vars.tubes)) text = `${text}\n\nTubes to bring:\n${vars.tubes}`
     await queueWhatsApp({ to: phone, toName: `${u.name} (care team)`, text, templateKey, requestId: r._id, initiatedBy: user.id })
   }
 }

@@ -44,6 +44,7 @@ import { VisitDesk, type DeskRow } from '@/components/request-detail/VisitDesk'
 import { CarNeededButton, type CarNeededProps } from '@/components/request-detail/CarNeeded'
 import { H360BillingSheet } from '@/components/request-detail/H360BillingSheet'
 import { TimeoutBanner } from '@/components/request-detail/TimeoutBanner'
+import { tubesForRequest } from '@/lib/services/tubes'
 
 export const metadata = { title: 'Request detail' }
 
@@ -576,6 +577,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
             photoCount={(r.visit?.photoIds ?? []).length}
             staffWhatsAppAt={staffWa?.at ? new Date(staffWa.at).toISOString() : null}
             historyCount={logCount}
+            tubes={plain(await tubesForRequest(r))}
           />
         )}
         {tab === 'timeline' && <TimelineTab r={R} people={people} sla={sla} />}

@@ -182,6 +182,8 @@ export const DEFAULT_SETTINGS = {
   /** printable visit checklists per service (Settings → Visit checklists; lib/checklist-forms.ts) — only forms that differ
    *  from the built-ins, plus forms an admin added */
   checklistForms: [] as import('./checklist-forms').CkForm[],
+  /** Settings → Sample tubes: edited / added tubes and test → tube rules over the built-ins (lib/tubes.ts) */
+  testTubes: { tubes: [] as import('./tubes').Tube[], rules: [] as import('./tubes').TubeRule[] },
   /** E4 notification matrix: event → recipients → channels */
   notificationRules: {
     REQUEST_CREATED: { HC_ADMIN: ['inapp', 'push'] },

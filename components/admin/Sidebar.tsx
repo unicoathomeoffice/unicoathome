@@ -44,6 +44,7 @@ const SETTINGS_SUB: { href: string; label: string; perm: Perm }[] = [
   { href: '/settings/templates', label: 'Templates', perm: 'templates.manage' },
   { href: '/settings/report-templates', label: 'Report templates', perm: 'requests.manage' },
   { href: '/settings/checklists', label: 'Visit checklists', perm: 'requests.manage' },
+  { href: '/settings/tubes', label: 'Sample tubes', perm: 'requests.manage' },
   { href: '/settings/notifications', label: 'Notification rules', perm: SETTINGS_HUB },
   { href: '/settings/message-types', label: 'Message types', perm: SETTINGS_HUB },
   { href: '/settings/maps', label: 'Maps & API usage', perm: SETTINGS_HUB },
