@@ -93,12 +93,16 @@ export default async function AiSettingsPage() {
                     <th className="pb-1.5 text-right font-semibold">Presses</th>
                     <th className="pb-1.5 text-right font-semibold">Free</th>
                     <th className="pb-1.5 text-right font-semibold">Accepted</th>
+                    <th className="pb-1.5 text-right font-semibold" title="The AI found nothing to change (NO_CHANGE) — shown as already fine">No change</th>
                     <th className="pb-1.5 text-right font-semibold">Cost</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {r.byAction.map((a: any) => {
-                    const rate2 = a.judged ? Math.round((a.accepted / a.judged) * 100) : null
+                    // "no change" answers are not judged by the person: left out of the acceptance rate
+                    const judged = a.judged - (a.unchanged ?? 0)
+                    const rate2 = judged > 0 ? Math.round((a.accepted / judged) * 100) : null
+                    const same = a.calls >= 5 && (a.unchanged ?? 0) / a.calls >= 0.4
                     return (
                       <tr key={a._id}>
                         <td className="py-1.5">{label(a._id)}</td>
@@ -107,13 +111,16 @@ export default async function AiSettingsPage() {
                         <td className={cx('py-1.5 text-right', rate2 != null && rate2 < 60 && 'font-bold text-[#B45309]')} title={rate2 != null && rate2 < 60 ? 'Needs tuning — edit its instruction below' : undefined}>
                           {rate2 == null ? '—' : `${rate2}%`}
                         </td>
+                        <td className={cx('py-1.5 text-right', same && 'font-bold text-[#B45309]')} title={same ? 'Often nothing to change — check where this action is used, or its instruction below' : undefined}>
+                          {a.unchanged ?? 0}
+                        </td>
                         <td className="py-1.5 text-right">{tk(a.usd)}</td>
                       </tr>
                     )
                   })}
                   {!r.byAction.length && (
                     <tr>
-                      <td colSpan={5} className="py-3 text-center text-slate-500">
+                      <td colSpan={6} className="py-3 text-center text-slate-500">
                         No AI use yet this month
                       </td>
                     </tr>

@@ -48,6 +48,8 @@ export type AiAction = {
   heavy?: boolean
   /** contexts where it is suggested first */
   for: AiContext[]
+  /** rewrites the box text: may answer NO_CHANGE; an answer equal to the text is shown as "already fine" */
+  rewrite?: boolean
 }
 
 export const AI_RULES =
@@ -63,7 +65,7 @@ const a = (id: AiActionId, label: string, sub: string, group: AiAction['group'],
 const ALL: AiContext[] = ['complaint', 'notes', 'remarks', 'reason', 'message', 'template', 'instructions', 'report', 'general']
 
 export const AI_ACTIONS: AiAction[] = [
-  a('improve', 'Improve writing', 'Clear and professional, same meaning', 'fix', 'Improve this text: fix grammar and spelling, make it clear and professional. Keep the meaning and about the same length.', { x: 1.3, min: 120, max: 700 }, true, ALL),
+  a('improve', 'Improve writing', 'Clear and professional, same meaning', 'fix', 'Improve this text: fix grammar and spelling, make it clearer, better ordered and professional. Keep the meaning; the length may change where that helps.', { x: 1.3, min: 120, max: 1200 }, true, ALL),
   a('spelling', 'Fix spelling only', 'Corrects spelling and grammar, keeps the wording', 'fix', 'Correct only spelling, grammar and punctuation. Keep the wording, order and length as close as possible.', { x: 1.1, min: 80, max: 600 }, true, ALL),
   a('shorter', 'Make shorter', 'Same facts, fewer words', 'shape', 'Make this shorter and tighter. Keep every fact.', { x: 0.8, min: 60, max: 400 }, true, ALL),
   a('longer', 'More detail', 'Fuller sentences (no new facts)', 'shape', 'Write this out in fuller, clearer sentences. Do not add any fact that is not in the text.', { x: 1.8, min: 150, max: 800 }, true, ['notes', 'remarks', 'report', 'message', 'instructions']),
@@ -150,6 +152,13 @@ export const AI_ACTIONS: AiAction[] = [
   ),
 ]
 
+/** the box rewrites: they get REWRITE_TAIL (real improvements, tidy labelled messages, NO_CHANGE when nothing to fix) */
+export const REWRITE: AiActionId[] = ['improve', 'spelling', 'shorter', 'longer', 'polite', 'friendly', 'urgent', 'apology', 'whatsapp', 'bullets', 'complaint', 'remarks', 'clinical', 'simple', 'bangla_to_en']
+export const REWRITE_TAIL =
+  ' Make real improvements, not a copy. If the text is a message of labelled lines (like *Patient:* value), keep that layout but tidy it: consistent labels in a sensible order, no repeated words or duplicate facts (e.g. "Unico car · Unico @ Home Car · driver Driver On Call" → "Unico car · driver on call"), normal capitalisation, no empty labels; add a one-line greeting or closing only when it is a message to people. ' +
+  'If the text truly needs no change for this task, answer exactly NO_CHANGE and nothing else.'
+for (const x of AI_ACTIONS) if (REWRITE.includes(x.id)) Object.assign(x, { rewrite: true, prompt: x.prompt + REWRITE_TAIL })
+
 /** tools / actions whose answer goes to a patient or family — the patient language rule applies */
 export const PATIENT_FACING: AiActionId[] = ['followup', 'for_patient', 'en_to_bn']
 
@@ -164,9 +173,17 @@ export function actionsFor(context: AiContext, off: string[] = []): AiAction[] {
 /** answer length setting → cap multiplier; Bangla script takes about twice the tokens */
 export const LENGTH_X = { short: 0.7, standard: 1, detailed: 1.45 } as const
 
-/** answer cap in tokens for an input of `chars` characters (about 4 characters per token) */
-export function capTokens(act: AiAction, chars: number, economy = false, opts: { length?: keyof typeof LENGTH_X; bangla?: number } = {}) {
-  const t = Math.ceil(chars / 4)
+/** tokens in a text: about 4 Latin characters per token, but about one per Bangla / other script character */
+export function tokEst(text: string) {
+  let ascii = 0
+  let other = 0
+  for (const ch of text) ch.charCodeAt(0) < 128 ? ascii++ : other++
+  return Math.ceil(ascii / 4 + other)
+}
+
+/** answer cap in tokens for an input (its text, or its length in characters) */
+export function capTokens(act: AiAction, chars: number | string, economy = false, opts: { length?: keyof typeof LENGTH_X; bangla?: number } = {}) {
+  const t = typeof chars === 'string' ? tokEst(chars) : Math.ceil(chars / 4)
   const v = Math.max(act.cap.min, Math.min(act.cap.max, Math.ceil(t * act.cap.x))) * LENGTH_X[opts.length ?? 'standard'] * (opts.bangla ?? 1)
   return Math.round(economy ? Math.max(60, v * 0.67) : v)
 }

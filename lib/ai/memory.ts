@@ -26,6 +26,13 @@ const similarity = (a: string[], b: string[]) => {
   return (2 * n) / (a.length + b.length)
 }
 
+/** the answer is the text itself: only spaces, line breaks and WhatsApp *bold* differ (a real edit — even one
+ *  comma — is not "the same") */
+export const sameText = (a: string, b: string) => {
+  const n = (s: string) => s.replace(/[*_]/g, '').replace(/\s+/g, ' ').trim()
+  return n(a) === n(b)
+}
+
 /** a remembered answer for this text: exact first, then a near-identical one (similarity ≥ 0.92) */
 export async function recall(context: string, action: string, masked: string, instruction = '') {
   const h = hash(context, action, masked, instruction)

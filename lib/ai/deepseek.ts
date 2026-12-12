@@ -6,7 +6,7 @@ import { decryptIntegration, encryptIntegration } from '../integration-secrets'
 // AI button (POST /api/v1/ai/write, or the Settings → AI "Test" button). Key: env DEEPSEEK_API_KEY.
 
 export type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string }
-export type ChatResult = { text: string; usage: { prompt: number; completion: number; cacheHit: number } }
+export type ChatResult = { text: string; finish?: string; usage: { prompt: number; completion: number; cacheHit: number } }
 
 // The key: env DEEPSEEK_API_KEY (Vercel), or the one an admin saved in Settings → AI — kept encrypted in
 // integration_secrets and never sent back to anyone (only its last 4 characters are shown).
@@ -69,7 +69,9 @@ export async function chat(messages: ChatMessage[], opts: { model?: string; maxT
     }
     const text = String(j?.choices?.[0]?.message?.content ?? '').trim()
     const u = j?.usage ?? {}
-    return { text, usage: { prompt: Number(u.prompt_tokens) || 0, completion: Number(u.completion_tokens) || 0, cacheHit: Number(u.prompt_cache_hit_tokens) || 0 } }
+    // finish 'length' = the answer hit max_tokens and is cut short
+    const finish = String(j?.choices?.[0]?.finish_reason ?? '')
+    return { text, finish, usage: { prompt: Number(u.prompt_tokens) || 0, completion: Number(u.completion_tokens) || 0, cacheHit: Number(u.prompt_cache_hit_tokens) || 0 } }
   } catch (e: any) {
     if (e?.name === 'AbortError') throw new Error('The AI took too long — try again')
     throw e

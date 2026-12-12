@@ -17,7 +17,8 @@ export function AiProvider({ value, children }: { value: AiCfg; children: ReactN
 }
 export const useAiCfg = () => useContext(AiCtx)
 
-type Result = { callId?: string; text: string; source: 'ai' | 'memory' | 'dictionary' | 'session'; costUsd: number; action: AiAction; input: string; instruction?: string }
+/** unchanged: nothing to change (shown as "already well written", no Replace) · cut: the answer hit its length cap */
+type Result = { callId?: string; text: string; source: 'ai' | 'memory' | 'dictionary' | 'session'; costUsd: number; action: AiAction; input: string; instruction?: string; unchanged?: boolean; cut?: boolean }
 
 const SESSION_KEY = 'hc:ai:recent'
 const hashOf = (s: string) => {
@@ -78,7 +79,7 @@ export function useAiAssist({ get, put, context = 'general', requestId, patientI
     if (!opts.fresh) {
       const hit = readRecent().find((x) => x.k === k)
       if (hit) {
-        setRes({ text: hit.text, source: 'session', costUsd: 0, action: act, input: text, instruction: instr })
+        setRes({ text: hit.text, source: 'session', costUsd: 0, action: act, input: text, instruction: instr, unchanged: !!act.rewrite && hit.text === text })
         setOpen(false)
         return
       }
@@ -92,7 +93,7 @@ export function useAiAssist({ get, put, context = 'general', requestId, patientI
     setBusy(act.id)
     setErr(null)
     try {
-      const r = await api<{ callId: string; text: string; source: 'ai' | 'memory' | 'dictionary'; costUsd: number }>('/ai/write', {
+      const r = await api<{ callId: string; text: string; source: 'ai' | 'memory' | 'dictionary'; costUsd: number; unchanged?: boolean; cut?: boolean }>('/ai/write', {
         body: { action: act.id, text, instruction: instr || undefined, context, requestId, patientId, fresh: opts.fresh },
       })
       setRes({ ...r, action: act, input: text, instruction: instr })
@@ -257,7 +258,30 @@ export function useAiAssist({ get, put, context = 'general', requestId, patientI
               <X size={14} />
             </button>
           </div>
-          <div className="max-h-[260px] overflow-y-auto whitespace-pre-wrap rounded-lg bg-white px-3 py-2 text-[13px] leading-[19px] text-slate-800 ring-1 ring-[#E9D5FF]">{res.text}</div>
+          {res.unchanged ? (
+            // nothing to change: no copy of the same text, no Replace — offer a different action instead
+            <div className="rounded-lg bg-[#F0FDF4] px-3 py-2.5 text-[13px] text-[#166534] ring-1 ring-[#BBF7D0]">
+              <div className="flex items-center gap-1.5 font-semibold">
+                <Check size={14} /> {res.action.id === 'spelling' ? 'No spelling mistakes found' : 'Already well written — nothing to change'}
+              </div>
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12px]">
+                <span className="text-[#166534]/80">Try instead:</span>
+                {(['shorter', 'whatsapp', 'polite', 'bullets'] as const)
+                  .filter((id) => id !== res.action.id)
+                  .slice(0, 3)
+                  .map((id) => aiAction(id)!)
+                  .map((a) => (
+                    <button key={a.id} type="button" disabled={!!busy} onClick={() => run(a)} className="rounded-full bg-white px-2.5 py-1 font-semibold text-[#6D28D9] ring-1 ring-[#DDD6FE] hover:bg-[#F5F3FF] disabled:opacity-50">
+                      {busy === a.id ? <Loader2 size={12} className="inline animate-spin" /> : null} {a.label}
+                    </button>
+                  ))}
+              </div>
+            </div>
+          ) : (
+            <div className="max-h-[260px] overflow-y-auto whitespace-pre-wrap rounded-lg bg-white px-3 py-2 text-[13px] leading-[19px] text-slate-800 ring-1 ring-[#E9D5FF]">{res.text}</div>
+          )}
+          {res.cut && !res.unchanged && <div className="mt-1.5 rounded-lg bg-[#FFFBEB] px-2.5 py-1.5 text-[12px] font-semibold text-[#92400E] ring-1 ring-[#FDE68A]">The answer was cut short — check the end, or Try again.</div>}
+          {!res.unchanged && (
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <button type="button" onClick={() => apply('replace')} className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#7C3AED] px-3 text-[12.5px] font-semibold text-white">
               <Check size={14} /> Replace
@@ -277,6 +301,7 @@ export function useAiAssist({ get, put, context = 'general', requestId, patientI
               </button>
             </span>
           </div>
+          )}
         </div>
       )}
       {undo != null && !res && (

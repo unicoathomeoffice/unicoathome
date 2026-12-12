@@ -1202,7 +1202,7 @@ const AiCallSchema = new Schema<any>(
     ok: { type: Boolean, default: true },
     error: String,
     /** what the person did with the answer: accepted (Replace / Insert) · edited · retried · cancelled */
-    outcome: { type: String, enum: ['accepted', 'edited', 'retried', 'cancelled', 'liked', 'disliked'] },
+    outcome: { type: String, enum: ['accepted', 'edited', 'retried', 'cancelled', 'liked', 'disliked', 'unchanged'] },
     memoryId: { type: ObjectId, ref: 'AiMemory' },
   },
   opts,

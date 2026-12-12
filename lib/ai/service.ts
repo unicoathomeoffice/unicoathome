@@ -11,7 +11,7 @@ import { AI_RULES, aiAction, capTokens, PATIENT_FACING, type AiActionId } from '
 import { chat, type ChatMessage } from './deepseek'
 import { mask, unmask, type Known } from './privacy'
 import { checkLimits, costOf, recordCall, AiLimit } from './usage'
-import { commonFor, dictionaryFix, learn, learnExample, learnWords, memoryRejected, memoryUsed, recall } from './memory'
+import { commonFor, dictionaryFix, learn, learnExample, learnWords, memoryRejected, memoryUsed, recall, sameText } from './memory'
 import type { SessionUser } from '../auth'
 
 type Meta = Parameters<typeof audit>[5]
@@ -194,7 +194,9 @@ export async function aiWrite(user: SessionUser, input: z.infer<typeof AiWriteIn
       const est = costOf({ prompt: Math.ceil(maskedIn.length / 4) + 180, completion: Math.ceil(hit.outMasked.length / 4), cacheHit: 0 }, s.prices)
       const call = await recordCall({ userId: user.id, userName: user.name, action: act.id, context: input.context, requestId: input.requestId, source: 'memory', savedUsd: est, ms: Date.now() - started, memoryId: hit._id })
       await memoryUsed(hit._id)
-      return { callId: String(call._id), text: unmask(hit.outMasked, map), source: 'memory' as const, costUsd: 0, savedUsd: est }
+      // a remembered "nothing to change" verdict: answered free, shown as already fine
+      const same = !!act.rewrite && sameText(hit.outMasked, maskedIn)
+      return { callId: String(call._id), text: same ? input.text : unmask(hit.outMasked, map), source: 'memory' as const, costUsd: 0, savedUsd: est, ...(same ? { unchanged: true } : {}) }
     }
   }
   if (!input.fresh && act.id === 'spelling' && s.dictionary !== false) {
@@ -235,16 +237,34 @@ export async function aiWrite(user: SessionUser, input: z.infer<typeof AiWriteIn
   const bilingual = patientFacing && s.patientLang === 'bn_en' ? 2.4 : patientFacing && s.patientLang === 'bn' ? 1.8 : 1
   // "higher quality" for the visit tools: DeepSeek's reasoning model (thinks first — needs room for that)
   const reason = !!s.highQuality && visitTool && !usage.economy
-  const maxTokens = capTokens(act, maskedIn.length, usage.economy, { length: s.length, bangla: bilingual }) + (reason ? 2500 : 0)
+  const maxTokens = capTokens(act, maskedIn, usage.economy, { length: s.length, bangla: bilingual }) + (reason ? 2500 : 0)
+  const opts = { model: reason ? 'deepseek-reasoner' : s.model, maxTokens, temperature: act.id === 'reply' || act.id === 'followup' || act.id === 'for_patient' ? 0.5 : 0.3, timeoutMs: reason ? 60_000 : 25_000 }
   try {
-    const res = await chat(messages, { model: reason ? 'deepseek-reasoner' : s.model, maxTokens, temperature: act.id === 'reply' || act.id === 'followup' || act.id === 'for_patient' ? 0.5 : 0.3, timeoutMs: reason ? 60_000 : 25_000 })
-    const cost = costOf(res.usage, s.prices)
-    const call = await recordCall({ userId: user.id, userName: user.name, action: act.id, context: input.context, requestId: input.requestId, source: 'ai', promptTokens: res.usage.prompt, completionTokens: res.usage.completion, cacheHitTokens: res.usage.cacheHit, costUsd: cost, ms: Date.now() - started })
-    await audit(user, 'ai.write', 'ai', String(call._id), { after: { action: act.id, box: input.context, tokens: res.usage.prompt + res.usage.completion, costUsd: Number(cost.toFixed(6)) }, label: act.label }, meta)
+    let res = await chat(messages, opts)
+    let used = res.usage
+    // cut short at the cap: one more try with twice the room (both calls are counted) — not in economy mode
+    if (res.finish === 'length' && !usage.economy) {
+      const again = await chat(messages, { ...opts, maxTokens: Math.min(maxTokens * 2, reason ? 6000 : 2500) })
+      used = { prompt: used.prompt + again.usage.prompt, completion: used.completion + again.usage.completion, cacheHit: used.cacheHit + again.usage.cacheHit }
+      res = again
+    }
+    const cut = res.finish === 'length'
+    const raw = res.text.trim()
+    // "nothing to change": the model said NO_CHANGE, or gave the text back as it was
+    const same = !!act.rewrite && !!raw && (/^\W*NO[_ ]CHANGE/i.test(raw) || sameText(raw, maskedIn))
+    const cost = costOf(used, s.prices)
+    const call = await recordCall({ userId: user.id, userName: user.name, action: act.id, context: input.context, requestId: input.requestId, source: 'ai', promptTokens: used.prompt, completionTokens: used.completion, cacheHitTokens: used.cacheHit, costUsd: cost, ms: Date.now() - started, ...(raw ? {} : { ok: false, error: 'empty answer' }), ...(same ? { outcome: 'unchanged' } : {}) })
+    await audit(user, 'ai.write', 'ai', String(call._id), { after: { action: act.id, box: input.context, tokens: used.prompt + used.completion, costUsd: Number(cost.toFixed(6)), ...(same ? { result: 'no change needed' } : cut ? { result: 'cut short' } : {}) }, label: act.label }, meta)
+    if (!raw) throw new ApiError(502, 'AI_EMPTY', 'The AI gave no answer — try again')
     const left = { todayUsd: Math.max(0, usage.limits.dailyUsd - usage.today.usd - cost), monthUsd: Math.max(0, usage.limits.monthlyUsd - usage.month.usd - cost), mine: Math.max(0, usage.limits.perUserDaily - usage.mine.calls - 1) }
     const g = (await getSettings()).general
     const facts = { hospitalphone: g.hospitalPhone, hotline: g.hospitalPhone, hospitalname: g.hospitalName, patientname: known.patient ?? undefined, date: r?.scheduledAt ? fmtDate(r.scheduledAt) : undefined, slot: r?.scheduledAt ? fmtTime(r.scheduledAt) : undefined, servicetype: (r?.services ?? []).map((x: any) => x.name).join(', ') || undefined, staffname: user.name }
-    return { callId: String(call._id), text: polish(unmask(res.text, map), facts), source: 'ai' as const, costUsd: cost, left }
+    if (same) {
+      // remembered: the same text again is answered "already fine" free, without asking DeepSeek
+      if (act.memo && s.memory !== false) await learn(input.context, act.id, maskedIn, maskedIn, input.instruction ?? '').catch(() => null)
+      return { callId: String(call._id), text: input.text, source: 'ai' as const, costUsd: cost, left, unchanged: true }
+    }
+    return { callId: String(call._id), text: polish(unmask(res.text, map), facts), source: 'ai' as const, costUsd: cost, left, ...(cut ? { cut: true } : {}) }
   } catch (e: any) {
     await recordCall({ userId: user.id, userName: user.name, action: act.id, context: input.context, requestId: input.requestId, source: 'ai', ok: false, error: String(e?.message ?? e).slice(0, 200), ms: Date.now() - started })
     throw new ApiError(502, 'AI_FAILED', e?.message ?? 'The AI did not answer')
