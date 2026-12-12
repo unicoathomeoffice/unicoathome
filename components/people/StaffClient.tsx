@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
+import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
 import { EllipsisVertical, FileUp, Link2, KeyRound, Loader2, LogOut, Pencil, Ban, UserCheck, UserPlus, Download, CircleCheck, TriangleAlert, Clock } from 'lucide-react'
 import { api, Drawer, useToast } from '@/components/client'
@@ -44,9 +45,10 @@ export function UserRowMenu({ user, options }: { user: StaffUser & { sessions?: 
   const [busy, setBusy] = useState(false)
   const [temp, setTemp] = useState<string | null>(null)
   const ref = useRef<HTMLDivElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!menu) return
-    const h = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setMenu(null)
+    const h = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && !menuRef.current?.contains(e.target as Node) && setMenu(null)
     const close = () => setMenu(null)
     document.addEventListener('mousedown', h)
     window.addEventListener('scroll', close, true)
@@ -82,14 +84,16 @@ export function UserRowMenu({ user, options }: { user: StaffUser & { sessions?: 
         onClick={(e) => {
           if (menu) return setMenu(null)
           const r = e.currentTarget.getBoundingClientRect()
-          const h = 200
-          setMenu({ top: r.bottom + h + 8 > window.innerHeight ? r.top - h - 4 : r.bottom + 4, left: Math.max(8, r.right - 224) })
+          const h = 230
+          // opens to the left of the button and above it near the bottom — always fully on screen
+          setMenu({ top: Math.max(8, r.bottom + h + 8 > window.innerHeight ? r.top - h - 4 : r.bottom + 4), left: Math.max(8, Math.min(r.right - 224, window.innerWidth - 232)) })
         }}
         className="inline-flex size-8 items-center justify-center rounded-md border border-slate-200 text-slate-700 hover:bg-slate-50" aria-label={`Actions for ${user.name}`}>
         {busy ? <Loader2 size={15} className="animate-spin" /> : <EllipsisVertical size={16} />}
       </button>
-      {menu && (
-        <div className="fixed z-40 w-56 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-xl" style={{ top: menu.top, left: menu.left }}>
+      {/* in a portal: the table scroller (and any transformed parent) would otherwise clip the fixed menu */}
+      {menu && createPortal(
+        <div ref={menuRef} className="fixed z-[70] w-56 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-xl" style={{ top: menu.top, left: menu.left }}>
           <button className={item} onClick={() => (setMenu(null), setEdit(true))}>
             <Pencil size={15} /> Edit
           </button>
@@ -112,7 +116,8 @@ export function UserRowMenu({ user, options }: { user: StaffUser & { sessions?: 
           <button className={item} onClick={() => patch({ forceSignOut: true }, `${user.name} signed out everywhere`, `Sign ${user.name} out of all devices?`)}>
             <LogOut size={15} /> Force sign-out{user.sessions ? ` · ${user.sessions}` : ''}
           </button>
-        </div>
+        </div>,
+        document.body,
       )}
       {edit && <UserDrawer user={user} options={options} canManage onClose={() => setEdit(false)} />}
       {temp && (

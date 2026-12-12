@@ -43,6 +43,8 @@ export type StaffUser = {
   supervisorId?: string
   licenceNo?: string
   licenceExpiry?: string
+  /** the designation in the hospital HIS (staff brought in from H360) — offered when the list doesn't have it */
+  hisDesignation?: string
 }
 
 const SHIFT_LABEL: Record<string, string> = { MORNING: 'Morning', EVENING: 'Evening', NIGHT: 'Night', FLEX: 'Flexible' }
@@ -168,10 +170,36 @@ export function UserDrawer({ user, options, canManage, onClose, presetRole }: { 
   const err = (k: string) => fe.errors[k]
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV((s) => ({ ...s, [k]: e.target.value }))
 
+  // designations added here ("+ New designation" / the HIS one) — the list from Settings plus these
+  const [added, setAdded] = useState<{ _id: string; title: string; departmentId?: string }[]>([])
+  const [adding, setAdding] = useState(false)
+  const allDesigs = useMemo(() => [...options.designations, ...added], [options.designations, added])
   const desigs = useMemo(() => {
-    const inDept = options.designations.filter((d) => !v.departmentId || d.departmentId === v.departmentId)
-    return inDept.length ? inDept : options.designations
-  }, [options.designations, v.departmentId])
+    const inDept = allDesigs.filter((d) => !v.departmentId || d.departmentId === v.departmentId || added.includes(d))
+    return inDept.length ? inDept : allDesigs
+  }, [allDesigs, added, v.departmentId])
+  const his = (user?.hisDesignation ?? '').trim()
+  const hisMatch = his ? allDesigs.find((d) => d.title.trim().toLowerCase() === his.toLowerCase()) : undefined
+  /** a designation that is not in the list yet: added to Settings → Designations (audited) and chosen */
+  async function addDesignation(title: string) {
+    const t = title.trim()
+    if (t.length < 2) return
+    const have = allDesigs.find((d) => d.title.trim().toLowerCase() === t.toLowerCase())
+    if (have) return setV((s) => ({ ...s, designationId: have._id }))
+    setAdding(true)
+    try {
+      const r = await api<{ id: string }>('/master/designations', { body: { title: t, departmentId: v.departmentId || undefined } })
+      setAdded((a) => [...a, { _id: r.id, title: t, departmentId: v.departmentId || undefined }])
+      setV((s) => ({ ...s, designationId: r.id }))
+      suggestFrom(v.departmentId, r.id)
+      toast(`Designation “${t}” added`)
+      router.refresh()
+    } catch (e: any) {
+      toast(e?.message ?? 'Could not add the designation', 'err')
+    } finally {
+      setAdding(false)
+    }
+  }
   const isDriver = v.role === 'DRIVER'
   // driver details are optional: folded until opened, unless something is already filled in
   const [driverOpen, setDriverOpen] = useState(() => !!(v.vehicleId || v.supervisorId || v.licenceNo || v.licenceExpiry))
@@ -187,7 +215,7 @@ export function UserDrawer({ user, options, canManage, onClose, presetRole }: { 
   /** Department / designation changed: suggest the role until someone picks one by hand. */
   function suggestFrom(departmentId: string, designationId: string) {
     if (roleTouched) return
-    const title = options.designations.find((d) => d._id === designationId)?.title
+    const title = allDesigs.find((d) => d._id === designationId)?.title
     const dept = options.departments.find((d) => d._id === departmentId)?.name
     const r = suggestRole(title, dept)
     if (r) setRole(r, 'suggest')
@@ -374,6 +402,27 @@ export function UserDrawer({ user, options, canManage, onClose, presetRole }: { 
               </option>
             ))}
           </select>
+          {!readOnly && (
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]">
+              {/* the HIS designation (e.g. Patient Care Attendant) in one tap — added to the list if it isn't there */}
+              {his && v.designationId !== hisMatch?._id && (
+                <button type="button" disabled={adding} onClick={() => (hisMatch ? setV((s) => ({ ...s, designationId: hisMatch._id })) : addDesignation(his))} className="font-semibold text-primary-700 hover:underline disabled:opacity-50">
+                  {adding ? <Loader2 size={12} className="inline animate-spin" /> : null} Use “{his}” (from HIS){hisMatch ? '' : ' — add to the list'}
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={adding}
+                onClick={() => {
+                  const t = window.prompt('New designation (e.g. Patient Care Attendant)')
+                  if (t) addDesignation(t)
+                }}
+                className="font-semibold text-slate-600 hover:underline disabled:opacity-50"
+              >
+                + New designation
+              </button>
+            </div>
+          )}
         </Field>
         <div className="col-span-2">
           <span className="hc-label">Role</span>
