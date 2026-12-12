@@ -48,6 +48,7 @@ import { tubesForRequest } from '@/lib/services/tubes'
 import { getChecklist } from '@/lib/services/checklist-answers'
 import { ChecklistFill } from '@/components/checklist/ChecklistFill'
 import { AiVisitTools } from '@/components/request-detail/AiVisitTools'
+import { PastEntryCard } from '@/components/request-detail/PastEntryCard'
 
 export const metadata = { title: 'Request detail' }
 
@@ -495,6 +496,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
               <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-gradient-to-r from-primary-50 to-white px-4 py-3">
                 <StatusChip status={status} />
                 <PriorityBadge priority={r.priority} />
+                {r.entry?.kind === 'PAST' && <span className="rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[11.5px] font-bold text-[#B45309]" title={`Entered after the visit${r.entry.reason ? ` · ${r.entry.reason}` : ''}`}>Past entry</span>}
                 {status === 'IN_PROGRESS' && t.checkInAt ? <LivePill from={new Date(t.checkInAt).toISOString()} planned={r.expectedDurationMin ?? 45} /> : sla0 && <SlaPill tone={sla0.tone} label={sla0.label} />}
                 {status === 'CANCELLED' && r.cancellation?.reason && <span className="text-[13px] font-semibold text-[#B91C1C]">{r.cancellation.reason}</span>}
               </div>
@@ -570,6 +572,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
             noHospitalPin={settings.general.hospitalLocation?.lat == null}
           />
         )}
+        {r.entry?.kind === 'PAST' && status === 'COMPLETED' && <PastEntryCard r={plain(r)} base={base} focus={sp.past === '1'} />}
         <Tabs items={tabItems} active={tab} />
         {tab === 'overview' && (
           <AiVisitTools

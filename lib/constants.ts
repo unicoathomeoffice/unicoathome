@@ -55,7 +55,9 @@ export const PERMISSIONS = {
   'patients.edit': ['SUPER_ADMIN', 'HC_ADMIN', 'FRONT_DESK'],
   'requests.manage': ['SUPER_ADMIN', 'HC_ADMIN'], // verify / confirm / reschedule / cancel / close
   'requests.assign': ['SUPER_ADMIN', 'HC_ADMIN'],
-  'requests.delete': ['SUPER_ADMIN', 'HC_ADMIN'], // remove unwanted / duplicate requests (soft delete, audited)
+  'requests.delete': ['SUPER_ADMIN', 'HC_ADMIN'],
+  // enter a home-care visit that already happened outside the system (a past date) — saved Completed, nothing sent
+  'requests.pastEntry': ['SUPER_ADMIN', 'HC_ADMIN'], // remove unwanted / duplicate requests (soft delete, audited)
   // force-assign (accept for staff), do visit steps for the team, complete directly, car + any driver
   'requests.override': ['SUPER_ADMIN'],
   'visit.execute': ['DOCTOR', 'NURSE', 'ALLIED'],

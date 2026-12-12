@@ -6,7 +6,7 @@ import { H360TestPicker } from '@/components/client/H360TestPicker'
 import { testsTotal, type TestItem } from '@/lib/schemas'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { AlertTriangle, Check, ChevronLeft, ChevronRight, Loader2, MapPin, Plus, Search, X } from 'lucide-react'
+import { AlertTriangle, Check, ChevronLeft, ChevronRight, History, Loader2, MapPin, Plus, Search, X } from 'lucide-react'
 import { btnClass, StatusChip } from '@/components/ui'
 import { api, Segmented, Toggle, useToast } from '@/components/client'
 import { AddressBlock, ADDRESS_LABELS_EN, composeFull, roadOf } from '@/components/client/AddressBlock'
@@ -97,8 +97,27 @@ const blank = (today: string) => ({
   // one visit, or repeating on a schedule (lib/services/schedules.ts makes the next visits)
   repeating: false,
   repeat: REPEAT_DEFAULT as Repeat,
+  // a visit that already happened outside the system (admins): saved Completed with these times, nothing sent
+  past: false,
+  arrived: '', // HH:mm the team arrived
+  left: '', // HH:mm the team left
+  carUsed: false,
+  driverId: '',
+  vehicleId: '',
+  bill: '', // bill amount (৳), optional — or filled later on the request page
+  reason: '',
 })
 type F = ReturnType<typeof blank>
+/** a driver / vehicle for a past visit's car */
+export type PastPick = { id: string; name: string }
+const PAST_REASONS = ['Phone booking, not entered at the time', 'App / internet was down', 'Emergency visit, entered later', 'Entered late by staff']
+/** minutes between two HH:mm (a visit past midnight counts on to the next day) */
+const spanMin = (a: string, b: string) => {
+  if (!/^\d{2}:\d{2}$/.test(a) || !/^\d{2}:\d{2}$/.test(b)) return null
+  const m = (x: string) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3))
+  const d = m(b) - m(a)
+  return d > 0 ? d : d + 1440
+}
 
 const STEPS = [
   { n: 1, title: 'Patient & address', sub: 'Search or create' },
@@ -107,6 +126,16 @@ const STEPS = [
   { n: 4, title: 'Assign staff', sub: 'Optional · care team, WhatsApp' },
 ] as const
 type Step = 1 | 2 | 3 | 4
+type Kind = 'save' | 'confirm' | 'assign' | 'past'
+/** a visit that already happened: the same steps, the last one is who did it */
+const PAST_STEPS = [
+  { n: 1, title: 'Patient & address', sub: 'Search or create' },
+  { n: 2, title: 'Service & visit time', sub: 'Day, arrived, left, car' },
+  { n: 3, title: 'Clinical & source', sub: 'Complaint, notes, remarks' },
+  { n: 4, title: 'Who did the visit', sub: 'Team, bill, reason' },
+] as const
+/** the time now in Dhaka as HH:mm */
+const nowHm = () => new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Dhaka', hour: '2-digit', minute: '2-digit', hour12: false })
 
 /** W05 — new request form. Creates the request (NEW); "Save & confirm" / "Save & assign" confirm it and put the
  *  care team on it in the same call (step 4, optional), so the record shows who was assigned from the start. */
@@ -123,6 +152,10 @@ export function RequestForm({
   canAssign,
   waPaired,
   repeat,
+  canPast = false,
+  startPast = false,
+  drivers = [],
+  vehicles = [],
 }: {
   nextNo: string
   today: string
@@ -139,13 +172,20 @@ export function RequestForm({
   waPaired: boolean
   /** "Book again": the earlier request this one copies (services, tests, car, duration, notes — the date is new) */
   repeat?: RepeatFrom | null
+  /** may enter a visit that already happened (requests.pastEntry) */
+  canPast?: boolean
+  /** opened as "Add a past visit" (?past=1) */
+  startPast?: boolean
+  drivers?: PastPick[]
+  vehicles?: PastPick[]
 }) {
   const router = useRouter()
   const toast = useToast()
   // default day: the first one with an open slot, like the public form
   const startDate = booking.enabled ? firstOpen(booking.days, today) : today
   const [f, setF] = useState<F>(() => {
-    const base = initialPatient ? pickPatient(blank(startDate), initialPatient) : blank(startDate)
+    const base0 = initialPatient ? pickPatient(blank(startDate), initialPatient) : blank(startDate)
+    const base = canPast && startPast ? { ...base0, past: true, date: today, transport: false } : base0
     if (!repeat) return base
     return {
       ...base,
@@ -165,8 +205,8 @@ export function RequestForm({
   const [errors, setErrors] = useState<Record<string, string>>({})
   // the visit's start (HH:mm) — for the car's "45 min before" picks and the pick-up check
   const visitHm = f.timeMode === 'time' ? f.time : f.slot && /^\d{2}:\d{2}/.test(f.slot) ? f.slot.slice(0, 5) : ''
-  const [busy, setBusy] = useState<null | 'save' | 'confirm' | 'assign'>(null)
-  const [dup, setDup] = useState<{ message: string; requestNo?: string; kind: 'save' | 'confirm' | 'assign' } | null>(null)
+  const [busy, setBusy] = useState<null | Kind>(null)
+  const [dup, setDup] = useState<{ message: string; requestNo?: string; kind: Kind } | null>(null)
   const [savedAt, setSavedAt] = useState<Date | null>(null)
   // step 4: the care team ([0] primary) and what the visit is confirmed with
   const [team, setTeam] = useState<string[]>([])
@@ -175,7 +215,8 @@ export function RequestForm({
   const [instructions, setInstructions] = useState(repeat?.instructions ?? '')
   const [notify, setNotify] = useState<string[] | null>(null) // "Notify on WhatsApp" (null = Settings defaults)
   const restored = useRef(false)
-  const steps = STEPS.filter((s) => s.n < 4 || canAssign)
+  const past = canPast && f.past
+  const steps = (past ? PAST_STEPS : STEPS).filter((s) => s.n < 4 || canAssign || past)
   const lastStep = steps[steps.length - 1].n as Step
 
   const set = <K extends keyof F>(k: K, v: F[K]) => setF((x) => ({ ...x, [k]: v }))
@@ -191,11 +232,11 @@ export function RequestForm({
       if (!raw) return
       const d = JSON.parse(raw)
       if (d?.f && Date.now() - new Date(d.at).getTime() < 24 * 3600_000) {
-        const date = d.f.date && d.f.date >= today ? d.f.date : startDate
+        const date = d.f.date && (d.f.date >= today || (canPast && d.f.past)) ? d.f.date : startDate
         // an old fixed-list slot ("09–11") is not on the live grid: drop it so the coordinator picks again
         const slot = booking.enabled && d.f.slot && !/^\d{2}:\d{2}/.test(d.f.slot) ? '' : (d.f.slot ?? '')
         const xp = d.f.patient && !d.f.xp?.phone && !d.f.xp?.altPhone ? { phone: d.f.patient.phone ?? '', altPhone: d.f.patient.altPhone ?? '', whatsapp: d.f.patient.whatsapp ?? '', primary: 'phone' as const } : d.f.xp
-        setF({ ...blank(startDate), ...d.f, ...(xp && { xp }), date, slot })
+        setF({ ...blank(startDate), ...d.f, ...(xp && { xp }), date, slot, past: canPast && !!d.f.past })
         setSavedAt(new Date(d.at))
         toast('Restored your unsaved draft', 'info')
       }
@@ -268,11 +309,17 @@ export function RequestForm({
       if (!f.serviceCodes.length && !f.otherService.trim()) e.services = 'Pick at least one service'
       if (needDate && !f.date) e.date = 'Pick the date of service to confirm'
       if (f.timeMode === 'time' && f.time && !/^\d{2}:\d{2}$/.test(f.time)) e.time = 'Use HH:mm'
+      if (past) {
+        if (!f.date || f.date > today) e.date = 'Pick the day of the visit (today or earlier)'
+        else if (!/^\d{2}:\d{2}$/.test(f.arrived)) e.arrived = 'When did the team arrive?'
+        else if (!/^\d{2}:\d{2}$/.test(f.left)) e.left = 'When did the team leave?'
+        else if (f.date === today && f.arrived > nowHm()) e.arrived = 'That time has not come yet today'
+      }
     }
     setErrors(e)
     const first = Object.keys(e)[0]
     if (first) {
-      const s = ['patient', 'name', 'phone', 'altPhone', 'email', 'ageYears', 'full'].includes(first) ? 1 : ['services', 'date', 'time'].includes(first) ? 2 : 3
+      const s = ['patient', 'name', 'phone', 'altPhone', 'email', 'ageYears', 'full'].includes(first) ? 1 : ['services', 'date', 'time', 'arrived', 'left'].includes(first) ? 2 : 3
       setStep(s as Step)
       toast(e[first], 'err')
       return false
@@ -284,14 +331,25 @@ export function RequestForm({
     if (n <= step || validate(Math.min(3, n - 1) as 1 | 2 | 3, n === 4)) setStep(n)
   }
 
-  async function submit(kind: 'save' | 'confirm' | 'assign', ignoreDuplicate = false) {
+  async function submit(kind: Kind, ignoreDuplicate = false) {
     if (!validate(3, kind !== 'save')) return
+    if (kind === 'past') {
+      if (!team.length) {
+        setStep(4)
+        return toast('Pick who did the visit', 'err')
+      }
+      if (f.reason.trim().length < 3) {
+        setStep(4)
+        setErrors((e) => ({ ...e, reason: 'Required' }))
+        return toast('Say why the visit is entered late', 'err')
+      }
+    }
     if (kind === 'assign' && !team.length) {
       setStep(4)
       return toast('Pick the care team, or use Save & confirm', 'err')
     }
     // Unico car + Save & assign: the vehicle requisition goes with the assignment and needs the pick-up time
-    if (f.transport && kind !== 'save') {
+    if (f.transport && kind !== 'save' && kind !== 'past') {
       if (kind === 'assign' && !f.pickup) {
         setStep(2)
         setErrors((e) => ({ ...e, pickupTime: 'Required' }))
@@ -351,25 +409,39 @@ export function RequestForm({
         preferredDate: f.date || undefined,
         preferredSlot: slot,
         preferredTime: time,
-        expectedDurationMin: f.duration ? Number(f.duration) : undefined,
+        expectedDurationMin: kind === 'past' ? (spanMin(f.arrived, f.left) ?? undefined) : f.duration ? Number(f.duration) : undefined,
         complaint: f.complaint.trim() || undefined,
         clinicalNotes: f.notes.trim() || undefined,
         referringDoctor: f.refDoctor.trim() || undefined,
         allergies: f.allergies.trim() ? f.allergies.split(',').map((s) => s.trim()).filter(Boolean) : undefined,
         transportNeeded: f.transport,
-        pickupTime: f.transport && kind !== 'save' && f.pickup ? f.pickup : undefined,
-        returnTime: f.transport && kind !== 'save' && f.pickup && f.ret ? f.ret : undefined,
+        pickupTime: f.transport && kind !== 'save' && kind !== 'past' && f.pickup ? f.pickup : undefined,
+        returnTime: f.transport && kind !== 'save' && kind !== 'past' && f.pickup && f.ret ? f.ret : undefined,
         source: f.source,
         remarks: f.remarks.trim() || undefined,
         ignoreDuplicate: ignoreDuplicate || undefined,
         // one call: created, confirmed and (Save & assign) the care team put on it — each step audited
-        then: kind === 'save' ? undefined : kind,
+        then: kind === 'confirm' || kind === 'assign' ? kind : undefined,
         assign: kind === 'assign' ? { primaryStaffId: team[0], secondaryStaffIds: team.slice(1), instructions: instructions.trim() || undefined, acceptNow: outside.includes(team[0]) || undefined } : undefined,
         estimatedFee: kind === 'assign' && f.fee !== '' ? Number(f.fee) : undefined,
         paymentMethod: kind === 'assign' ? f.payment || undefined : undefined,
-        notify: notify ?? undefined,
+        notify: kind === 'past' ? undefined : (notify ?? undefined),
+        // a visit that already happened: saved Completed with these times and this team — nothing is sent
+        past:
+          kind === 'past'
+            ? {
+                date: f.date,
+                arrived: f.arrived,
+                left: f.left,
+                team: { primaryStaffId: team[0], secondaryStaffIds: team.slice(1) },
+                car: f.carUsed ? { used: true, driverId: f.driverId || undefined, vehicleId: f.vehicleId || undefined, pickup: f.pickup || undefined, back: f.ret || undefined } : undefined,
+                billAmount: f.bill !== '' ? Number(f.bill) : undefined,
+                paymentMethod: f.payment || undefined,
+                reason: f.reason.trim(),
+              }
+            : undefined,
       }
-      const plan = f.repeating ? repeatToInput(f.repeat) : null
+      const plan = f.repeating && kind !== 'past' ? repeatToInput(f.repeat) : null
       if (typeof plan === 'string') {
         tab?.close()
         setStep(2)
@@ -392,6 +464,11 @@ export function RequestForm({
         router.push(`/requests/${r.id}${kind !== 'assign' && canAssign ? '?assign=1' : ''}`)
         return
       }
+      if (kind === 'past') {
+        toast(`${r.requestNo} recorded for ${dayNum(`${f.date}T12:00:00+06:00`)} — fill in the rest on the request page`, 'ok')
+        router.push(`/requests/${r.id}?past=1`)
+        return
+      }
       toast(kind === 'save' ? `${r.requestNo} created` : kind === 'confirm' ? `${r.requestNo} created and confirmed` : `${r.requestNo} created and assigned`, 'ok')
       // opens the "Share with the team group" pop-up (copy / WhatsApp — nothing is sent by itself)
       router.push(`/requests/${r.id}?share=1`)
@@ -405,6 +482,12 @@ export function RequestForm({
     } finally {
       setBusy(null)
     }
+  }
+
+  /** into / out of "visit already happened": a future date comes back to today; leaving it drops a past date */
+  function setPast(on: boolean) {
+    setF((x) => ({ ...x, past: on, date: on ? (x.date && x.date <= today ? x.date : today) : x.date && x.date >= today ? x.date : startDate, transport: on ? false : x.transport, repeating: on ? false : x.repeating }))
+    setErrors({})
   }
 
   // ---------------------------------------------------------------- render
@@ -440,8 +523,19 @@ export function RequestForm({
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col gap-4">
+        {past && (
+          <div className="flex flex-wrap items-center gap-2.5 rounded-card bg-[#FFFBEB] px-4 py-3 text-[13px] text-[#92400E] ring-1 ring-[#FDE68A]" role="status">
+            <History size={18} className="flex-none" />
+            <span className="min-w-0 flex-1">
+              <b>Recording a visit that already happened.</b> It is saved as Completed with the real times and team — nothing is sent to anyone (no WhatsApp, email, alerts or car requisition). Vitals, notes, checklist, report and bill are filled on the request page after saving.
+            </span>
+            <button type="button" onClick={() => setPast(false)} className="font-semibold underline-offset-2 hover:underline">
+              Book a new visit instead
+            </button>
+          </div>
+        )}
         {step === 1 && <StepPatient f={f} set={set} setIn={setIn} zones={zones} errors={errors} initialQuery={initialQuery} />}
-        {step === 2 && <StepService f={f} set={set} services={services} slots={slots} booking={booking} today={today} errors={errors} autoDuration={autoDuration} />}
+        {step === 2 && <StepService f={f} set={set} services={services} slots={slots} booking={booking} today={today} errors={errors} autoDuration={autoDuration} canPast={canPast} setPast={setPast} drivers={drivers} vehicles={vehicles} />}
         {step === 3 && <StepClinical f={f} set={set} services={chosen} autoFee={autoFee} />}
         {step === 4 && (
           <StepAssign
@@ -456,9 +550,11 @@ export function RequestForm({
             autoFee={autoFee}
             duration={f.duration ? Number(f.duration) : autoDuration}
             onOutside={(ids) => setOutside((x) => [...new Set([...x, ...ids])])}
+            past={past}
+            errors={errors}
           />
         )}
-        {step >= 3 && (
+        {step >= 3 && !past && (
           <div className="max-w-[720px]">
             <NotifyPicker params={notifyParams} value={notify} onChange={setNotify} />
           </div>
@@ -510,8 +606,18 @@ export function RequestForm({
             )}
             {step < 3 ? (
               <button type="button" className={btnClass('p')} onClick={() => goTo((step + 1) as Step)}>
-                <ChevronRight size={16} /> Next · {STEPS[step as 1 | 2].title}
+                <ChevronRight size={16} /> Next · {(past ? PAST_STEPS : STEPS)[step as 1 | 2].title}
               </button>
+            ) : past ? (
+              step === 3 ? (
+                <button type="button" className={btnClass('p')} onClick={() => goTo(4)}>
+                  <ChevronRight size={16} /> Next · Who did the visit
+                </button>
+              ) : (
+                <button type="button" disabled={!!busy || !team.length} className={btnClass('p')} onClick={() => submit('past')}>
+                  {busy === 'past' ? <Loader2 size={16} className="animate-spin" /> : <History size={16} />} Save past visit
+                </button>
+              )
             ) : (
               <>
                 <button type="button" disabled={!!busy} className={btnClass(canConfirm ? 'o' : 'p')} onClick={() => submit('save')}>
@@ -913,7 +1019,34 @@ function StepPatient({ f, set, setIn, zones, errors, initialQuery }: { f: F; set
 }
 
 // ==================================================================== step 2
-function StepService({ f, set, services, slots, booking, today, errors, autoDuration }: { f: F; set: SetF; services: Service[]; slots: string[]; booking: SlotBooking; today: string; errors: Record<string, string>; autoDuration: number }) {
+function StepService({
+  f,
+  set,
+  services,
+  slots,
+  booking,
+  today,
+  errors,
+  autoDuration,
+  canPast,
+  setPast,
+  drivers,
+  vehicles,
+}: {
+  f: F
+  set: SetF
+  services: Service[]
+  slots: string[]
+  booking: SlotBooking
+  today: string
+  errors: Record<string, string>
+  autoDuration: number
+  canPast: boolean
+  setPast: (on: boolean) => void
+  drivers: PastPick[]
+  vehicles: PastPick[]
+}) {
+  const past = canPast && f.past
   const visitHm = f.timeMode === 'time' ? f.time : f.slot && /^\d{2}:\d{2}/.test(f.slot) ? f.slot.slice(0, 5) : ''
   const toggle = (code: string) => set('serviceCodes', f.serviceCodes.includes(code) ? f.serviceCodes.filter((c) => c !== code) : [...f.serviceCodes, code])
   return (
@@ -977,7 +1110,19 @@ function StepService({ f, set, services, slots, booking, today, errors, autoDura
           </div>
         </div>
 
-        <div className="mt-4">
+        {canPast && (
+          <label className="mt-4 flex cursor-pointer items-center gap-3 rounded-lg bg-slate-50 px-3 py-2.5 ring-1 ring-slate-200">
+            <Toggle on={past} onChange={setPast} label="Visit already happened" />
+            <span className="text-sm">
+              <b className="text-slate-800">Visit already happened</b>
+              <span className="text-slate-500"> · enter a visit done without the system (any earlier date) — saved Completed, nothing sent</span>
+            </span>
+          </label>
+        )}
+        {past ? (
+          <PastWhen f={f} set={set} today={today} errors={errors} />
+        ) : (
+          <div className="mt-4">
           <div className="mb-1.5 flex items-center justify-between gap-3">
             <span className="text-[12.5px] font-semibold text-slate-700">Day &amp; time</span>
             <div className="w-[220px]">
@@ -1009,8 +1154,13 @@ function StepService({ f, set, services, slots, booking, today, errors, autoDura
             </Field>
           )}
           <div className="mt-1.5 text-[12px] text-slate-400">{f.priority !== 'ROUTINE' && !f.slot && !f.time ? 'Leave the time empty for ASAP.' : 'Optional — the coordinator confirms the final time.'}</div>
-        </div>
+          </div>
+        )}
 
+        {past ? (
+          <PastCar f={f} set={set} drivers={drivers} vehicles={vehicles} />
+        ) : (
+          <>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <Field label="Expected duration (min)" hint={`Auto from services: ${autoDuration} min`}>
             <input className="hc-input" inputMode="numeric" value={f.duration} placeholder={String(autoDuration)} onChange={(e) => set('duration', e.target.value.replace(/\D/g, '').slice(0, 3))} />
@@ -1040,7 +1190,10 @@ function StepService({ f, set, services, slots, booking, today, errors, autoDura
             <div className="mt-1.5 text-[12px] text-[#92400E]/80">The requisition goes to the security supervisor when staff are assigned. With Save or Save & confirm you can set it later.</div>
           </div>
         )}
+          </>
+        )}
       </SectionCard>
+      {!past && (
       <SectionCard title="Visits" right={<span className="text-[12px] text-slate-400">One visit, or repeating on a schedule</span>}>
         <div className="grid max-w-[420px] grid-cols-2 gap-2">
           {(
@@ -1060,7 +1213,84 @@ function StepService({ f, set, services, slots, booking, today, errors, autoDura
           </div>
         )}
       </SectionCard>
+      )}
     </>
+  )
+}
+
+/** Past visit: the day (today or any earlier day) and when the team arrived and left. */
+function PastWhen({ f, set, today, errors }: { f: F; set: SetF; today: string; errors: Record<string, string> }) {
+  const mins = spanMin(f.arrived, f.left)
+  const quick = [0, 1, 2, 3, 7].map((n) => new Date(new Date(`${today}T12:00:00+06:00`).getTime() - n * 86400_000).toISOString().slice(0, 10))
+  return (
+    <div className="mt-4">
+      <span className="text-[12.5px] font-semibold text-slate-700">Day the visit was done</span>
+      <div className="mt-1.5 flex flex-wrap items-center gap-2">
+        {quick.map((d, i) => (
+          <button key={d} type="button" onClick={() => set('date', d)} className={cx('h-10 rounded-lg border px-3 text-sm font-semibold', f.date === d ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50')}>
+            {i === 0 ? 'Today' : i === 1 ? 'Yesterday' : dayNum(`${d}T12:00:00+06:00`)}
+          </button>
+        ))}
+        <input type="date" max={today} className={cx('hc-input w-[170px]', errCls(errors.date))} value={f.date} onChange={(e) => e.target.value && e.target.value <= today && set('date', e.target.value)} aria-label="Visit date" />
+      </div>
+      {errors.date && <span className="mt-1 block text-[12px] font-semibold text-[#B91C1C]">{errors.date}</span>}
+      <div className="mt-3 grid max-w-[560px] gap-3 sm:grid-cols-3">
+        <Field label="Arrived at the patient *" error={errors.arrived}>
+          <input type="time" className={cx('hc-input', errCls(errors.arrived))} value={f.arrived} onChange={(e) => set('arrived', e.target.value)} />
+        </Field>
+        <Field label="Left the patient *" error={errors.left}>
+          <input type="time" className={cx('hc-input', errCls(errors.left))} value={f.left} onChange={(e) => set('left', e.target.value)} />
+        </Field>
+        <div>
+          <span className="hc-label">Time with the patient</span>
+          <div className="flex h-10 items-center text-sm font-semibold text-slate-700">{mins != null ? `${Math.floor(mins / 60) ? `${Math.floor(mins / 60)} h ` : ''}${mins % 60} min${mins > 600 ? ' · check the times' : ''}` : '—'}</div>
+        </div>
+      </div>
+      {f.arrived && f.left && f.left < f.arrived && <div className="mt-1 text-[12px] text-[#B45309]">Left before arrived — counted as ending after midnight (next day).</div>}
+    </div>
+  )
+}
+
+/** Past visit: was the Unico car used — driver, vehicle and its times (no requisition is sent). */
+function PastCar({ f, set, drivers, vehicles }: { f: F; set: SetF; drivers: PastPick[]; vehicles: PastPick[] }) {
+  return (
+    <div className="mt-4">
+      <span className="hc-label">Transport</span>
+      <div className="flex h-10 items-center gap-3">
+        <Toggle on={f.carUsed} onChange={(v) => set('carUsed', v)} label="Unico car was used" />
+        <span className="text-sm text-slate-700">{f.carUsed ? 'Unico car was used' : 'Staff went on their own'}</span>
+      </div>
+      {f.carUsed && (
+        <div className="mt-2 grid gap-3 rounded-lg bg-slate-50 p-3 ring-1 ring-slate-200 sm:grid-cols-2 xl:grid-cols-4">
+          <Field label="Driver">
+            <select className="hc-input bg-white" value={f.driverId} onChange={(e) => set('driverId', e.target.value)}>
+              <option value="">Not recorded</option>
+              {drivers.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Vehicle">
+            <select className="hc-input bg-white" value={f.vehicleId} onChange={(e) => set('vehicleId', e.target.value)}>
+              <option value="">Not recorded</option>
+              {vehicles.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Left the hospital">
+            <input type="time" className="hc-input bg-white" value={f.pickup} onChange={(e) => set('pickup', e.target.value)} />
+          </Field>
+          <Field label="Back at the hospital">
+            <input type="time" className="hc-input bg-white" value={f.ret} onChange={(e) => set('ret', e.target.value)} />
+          </Field>
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -1111,8 +1341,17 @@ function StepClinical({ f, set, services, autoFee }: { f: F; set: SetF; services
           <Row k="Address" v={[f.addr.full, f.addr.area].filter(Boolean).join(', ') || '—'} />
           <Row k="Services" v={[...services.map((s) => s.name), f.otherService.trim()].filter(Boolean).join(', ') || '—'} sub={f.tests.length + f.testItems.length ? `${f.tests.length + f.testItems.length} test${f.tests.length + f.testItems.length === 1 ? '' : 's'} / procedures${f.testItems.length ? ` · ${taka(testsTotal(f.testItems))}` : ''}` : undefined} />
           <Row k="Priority" v={f.priority[0] + f.priority.slice(1).toLowerCase()} />
-          <Row k="When" v={f.date ? `${dayNum(`${f.date}T12:00:00+06:00`)} · ${f.timeMode === 'slot' ? (f.slot ? slotLabel(f.slot) : 'any slot') : f.time || 'any time'}` : 'ASAP'} />
-          <Row k="Transport" v={f.transport ? `Unico car${f.pickup ? ` · pick-up ${ampm(f.pickup)}` : ''}` : 'Own'} />
+          {f.past ? (
+            <>
+              <Row k="Visit done" v={`${dayNum(`${f.date}T12:00:00+06:00`)} · ${f.arrived ? ampm(f.arrived) : '?'} – ${f.left ? ampm(f.left) : '?'}`} sub="Already happened · saved Completed" />
+              <Row k="Transport" v={f.carUsed ? 'Unico car' : 'Own'} />
+            </>
+          ) : (
+            <>
+              <Row k="When" v={f.date ? `${dayNum(`${f.date}T12:00:00+06:00`)} · ${f.timeMode === 'slot' ? (f.slot ? slotLabel(f.slot) : 'any slot') : f.time || 'any time'}` : 'ASAP'} />
+              <Row k="Transport" v={f.transport ? `Unico car${f.pickup ? ` · pick-up ${ampm(f.pickup)}` : ''}` : 'Own'} />
+            </>
+          )}
           <Row k="Estimated fee" v={taka(autoFee)} sub="Auto (services + tests) · fee and payment are set when confirming" />
         </dl>
       </aside>
@@ -1134,6 +1373,8 @@ function StepAssign({
   autoFee,
   duration,
   onOutside,
+  past = false,
+  errors = {},
 }: {
   f: F
   set: SetF
@@ -1146,26 +1387,63 @@ function StepAssign({
   autoFee: number
   duration: number
   onOutside: (ids: string[]) => void
+  /** a visit that already happened: who did it (required), the bill and why it is entered late */
+  past?: boolean
+  errors?: Record<string, string>
 }) {
   const ask = {
     serviceCodes: f.serviceCodes,
     date: f.date || undefined,
-    time: f.timeMode === 'time' && f.time ? f.time : undefined,
-    slot: f.timeMode === 'slot' && f.slot ? f.slot : undefined,
-    durationMin: duration || undefined,
+    time: past ? f.arrived || undefined : f.timeMode === 'time' && f.time ? f.time : undefined,
+    slot: !past && f.timeMode === 'slot' && f.slot ? f.slot : undefined,
+    durationMin: (past ? spanMin(f.arrived, f.left) : null) ?? (duration || undefined),
     area: f.addr.area || undefined,
   }
   const key = JSON.stringify(ask)
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-      <SectionCard title="Care team" right={<span className="text-[12px] text-slate-500">Optional · or use Save & confirm and assign later</span>}>
+      <SectionCard title={past ? 'Who did the visit' : 'Care team'} right={<span className="text-[12px] text-slate-500">{past ? 'Required · the first one is the lead' : 'Optional · or use Save & confirm and assign later'}</span>}>
         <div className="mt-3 flex flex-col gap-3.5">
           <TeamPicker team={team} setTeam={setTeam} teamSize={teamSize} setTeamSize={setTeamSize} load={() => api<{ items: Candidate[] }>('/requests/candidates', { body: JSON.parse(key) })} loadKey={key} area={f.addr.area} autoPick={false} onLoaded={(items) => onOutside(items.filter((c) => c.external).map((c) => c.id))} />
-          <Field label="Instructions to staff">
-            <input className="hc-input" value={instructions} placeholder="e.g. Bring resistance bands. Family requests female staff." onChange={(e) => setInstructions(e.target.value)} />
-          </Field>
+          {!past && (
+            <Field label="Instructions to staff">
+              <input className="hc-input" value={instructions} placeholder="e.g. Bring resistance bands. Family requests female staff." onChange={(e) => setInstructions(e.target.value)} />
+            </Field>
+          )}
         </div>
       </SectionCard>
+      {past ? (
+        <SectionCard title="Bill & reason">
+          <div className="mt-3 flex flex-col gap-3">
+            <Field label="Bill amount (৳)" hint={`Optional · services + tests come to ${taka(autoFee)} · or fill the bill on the request page`}>
+              <input type="number" min={0} className="hc-input" value={f.bill} placeholder={String(autoFee)} onChange={(e) => set('bill', e.target.value)} />
+            </Field>
+            <div>
+              <span className="hc-label">
+                Paid by <span className="font-normal text-slate-500">· optional</span>
+              </span>
+              <div className="grid grid-cols-2 gap-2">
+                {PAYMENT_METHODS.map((m) => (
+                  <button key={m} type="button" onClick={() => set('payment', f.payment === m ? '' : m)} className={cx('h-10 rounded-lg border text-sm font-semibold', f.payment === m ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50')}>
+                    {PAYMENT_METHOD_LABEL[m]}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <Field label="Why is it entered late? *" error={errors.reason}>
+              <input className={cx('hc-input', errCls(errors.reason))} value={f.reason} maxLength={200} placeholder="e.g. Phone booking, not entered at the time" onChange={(e) => set('reason', e.target.value)} />
+            </Field>
+            <div className="flex flex-wrap gap-1.5">
+              {PAST_REASONS.map((r) => (
+                <button key={r} type="button" onClick={() => set('reason', r)} className={cx('rounded-full px-2.5 py-1 text-[12px] font-semibold ring-1', f.reason === r ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white text-slate-600 ring-slate-300 hover:bg-slate-50')}>
+                  {r}
+                </button>
+              ))}
+            </div>
+            <div className="rounded-lg bg-slate-50 px-3 py-2.5 text-[12.5px] text-slate-600">Saved as Completed. Nothing is sent to the patient, the team, the driver or the security supervisor.</div>
+          </div>
+        </SectionCard>
+      ) : (
       <SectionCard title="Fee & payment">
         <div className="mt-3 flex flex-col gap-3">
           <Field label="Estimated fee (৳)" hint={`Auto ${taka(autoFee)} (services + tests) if left empty`}>
@@ -1190,6 +1468,7 @@ function StepAssign({
           )}
         </div>
       </SectionCard>
+      )}
     </div>
   )
 }

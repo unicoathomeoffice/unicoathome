@@ -252,6 +252,8 @@ function scheduleLabel(r: any) {
 }
 
 function boardSla(r: any, s: any): BoardRow['sla'] {
+  // entered after the visit (past-visit.ts): the board says so until it is closed
+  if (r.status === 'COMPLETED' && r.entry?.kind === 'PAST') return { tone: 'a', label: 'Past entry · fill in' }
   if (r.status === 'COMPLETED') return { tone: 'g', label: r.billing?.invoiceNo ? 'Invoice added' : 'Report ready' }
   if (r.status === 'CLOSED') return { tone: 'g', label: `Closed ${isoDay(r.timeline?.closedAt) === isoDay() ? fmtTime(r.timeline?.closedAt) : relDay(r.timeline?.closedAt)}` }
   if (r.status === 'CANCELLED') return { tone: 'g', label: r.cancellation?.reason ? `Cancelled · ${r.cancellation.reason}` : 'Cancelled' }
@@ -263,7 +265,7 @@ export async function boardRows(p: BoardFilters, limit = 400): Promise<BoardRow[
   const [s, rows] = await Promise.all([
     getSettings(),
     HomecareRequest.find(boardQuery(p))
-    .select('requestNo status priority patientId patientSnapshot services scheduledAt slot preferred expectedDurationMin timeline assignment billing.invoiceNo cancellation createdAt')
+    .select('requestNo status priority patientId patientSnapshot services scheduledAt slot preferred expectedDurationMin timeline assignment billing.invoiceNo cancellation createdAt entry.kind')
     .sort({ scheduledAt: 1, createdAt: -1 })
     .limit(limit)
     .lean<any[]>(),

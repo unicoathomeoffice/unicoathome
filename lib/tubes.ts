@@ -23,13 +23,15 @@ export type Tube = {
   /** WhatsApp colour dot */
   emoji: string
   active: boolean
+  /** switched off (not stocked here): its tests go into this tube instead — e.g. no yellow gel tube, use the red plain one */
+  useInstead?: TubeKey
 }
 
 export const BUILTIN_TUBES: Tube[] = [
   { key: 'culture', name: 'Blood culture bottles', cap: '#334155', band: '#7C3AED', additive: 'Aerobic + anaerobic broth', volume: '8–10 ml each', order: 1, shape: 'bottle', note: 'First in the draw. Clean the top with alcohol.', emoji: '⚫', active: true },
   { key: 'citrate', name: 'Light blue · Citrate', cap: '#38BDF8', additive: 'Sodium citrate 3.2%', volume: '2.7 ml', order: 2, shape: 'tube', note: 'Fill exactly to the line. Invert 3–4 times.', emoji: '🔵', active: true },
   { key: 'plain', name: 'Red · Plain', cap: '#DC2626', additive: 'No additive (clot)', volume: '5 ml', order: 3, shape: 'tube', note: 'Let it clot 30 min upright.', emoji: '🔴', active: true },
-  { key: 'sst', name: 'Yellow · Gel (SST)', cap: '#F5B301', additive: 'Clot activator + gel', volume: '5 ml', order: 4, shape: 'tube', note: 'Invert 5 times. Clot 30 min upright.', emoji: '🟡', active: true },
+  { key: 'sst', name: 'Yellow · Gel (SST)', cap: '#F5B301', additive: 'Clot activator + gel', volume: '5 ml', order: 4, shape: 'tube', note: 'Invert 5 times. Clot 30 min upright.', emoji: '🟡', active: false, useInstead: 'plain' }, // not stocked: serum tests go in the red tube
   { key: 'heparin', name: 'Green · Heparin', cap: '#16A34A', additive: 'Lithium heparin', volume: '4 ml', order: 5, shape: 'tube', note: 'Invert 8–10 times.', emoji: '🟢', active: true },
   { key: 'edta', name: 'Purple · EDTA', cap: '#8B5CF6', additive: 'K2 EDTA', volume: '3 ml', order: 6, shape: 'tube', note: 'Invert 8–10 times. Do not shake.', emoji: '🟣', active: true },
   { key: 'fluoride', name: 'Grey · Fluoride', cap: '#9CA3AF', additive: 'Sodium fluoride', volume: '2 ml', order: 7, shape: 'tube', note: 'Invert 8–10 times. Note the time.', emoji: '⚪', active: true },
@@ -175,6 +177,13 @@ export const tubeNameKey = (s: string) => norm(s).trim()
 
 export type TubeNeed = { tube: Tube; tests: string[]; count: number }
 
+/** The tube actually used: a switched-off tube hands over to its "use instead" tube (a short chain at most). */
+export function useTube(key: TubeKey, tubes: Tube[]): Tube | null {
+  let t = tubes.find((x) => x.key === key)
+  for (let i = 0; t && t.active === false && i < 3; i++) t = t.useInstead ? tubes.find((x) => x.key === t!.useInstead) : undefined
+  return t && t.active !== false ? t : null
+}
+
 /** The tubes a visit needs, in the order of draw, plus the tests no rule knows ("ask the lab"). */
 export function tubesFor(tests: { name: string; code?: string | null; dept?: string | null }[], cfg: TubeConfig): { needs: TubeNeed[]; unknown: string[] } {
   const byKey = new Map<string, TubeNeed>()
@@ -186,7 +195,7 @@ export function tubesFor(tests: { name: string; code?: string | null; dept?: str
     seen.add(name.toLowerCase())
     const { tube } = ruleFor(t, cfg.rules)
     if (tube === 'none') continue
-    const def = tube ? cfg.tubes.find((x) => x.key === tube && x.active !== false) : null
+    const def = tube ? useTube(tube, cfg.tubes) : null
     if (!def) {
       unknown.push(name)
       continue
@@ -195,8 +204,8 @@ export function tubesFor(tests: { name: string; code?: string | null; dept?: str
     need.tests.push(name)
     byKey.set(def.key, need)
   }
-  // one gel tube holds about a dozen chemistry tests; past that, a second one
-  for (const n of byKey.values()) if (n.tube.key === 'sst' && n.tests.length > 12) n.count = Math.ceil(n.tests.length / 12)
+  // one serum tube (gel or plain) holds about a dozen chemistry tests; past that, a second one
+  for (const n of byKey.values()) if ((n.tube.key === 'sst' || n.tube.key === 'plain') && n.tests.length > 12) n.count = Math.ceil(n.tests.length / 12)
   return { needs: [...byKey.values()].sort((a, b) => a.tube.order - b.tube.order), unknown }
 }
 
@@ -228,6 +237,7 @@ export const TubeInput = z.object({
   note: z.string().trim().max(160).optional(),
   emoji: z.string().trim().min(1).max(4),
   active: z.boolean(),
+  useInstead: z.string().trim().max(30).optional(),
 })
 export const TubeRuleInput = z.object({
   id: z.string().trim().min(1).max(40),

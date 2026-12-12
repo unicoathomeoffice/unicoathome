@@ -456,7 +456,8 @@ export async function changeServices(r: any, input: { serviceCodes: string[]; ot
   return { before, after: services.map((x) => x.name) }
 }
 
-export async function createRequest(input: CreateRequestInput, user: SessionUser, meta: Meta = {}) {
+/** silent: a past visit entered afterwards (past-visit.ts) — no HOD / admin alerts and its own duplicate check by visit day */
+export async function createRequest(input: CreateRequestInput, user: SessionUser, meta: Meta = {}, opts: { silent?: boolean } = {}) {
   if (!can(user, 'requests.create')) throw forbidden()
   let patient: any
   if (input.patientId) {
@@ -503,7 +504,7 @@ export async function createRequest(input: CreateRequestInput, user: SessionUser
   if (!services.length) throw bad('Pick at least one service', { serviceCodes: 'Required' })
 
   // Duplicate guard: same phone + service within the same preferred day, created < 2 h ago
-  if (!input.ignoreDuplicate) {
+  if (!input.ignoreDuplicate && !opts.silent) {
     const dupe = await HomecareRequest.findOne({
       'patientSnapshot.phone': patient.phone,
       'services.code': { $in: services.map((s) => s.code) },
@@ -561,6 +562,10 @@ export async function createRequest(input: CreateRequestInput, user: SessionUser
   await audit(user, 'request.create', 'request', r._id, { after: { requestNo: r.requestNo, patient: patient.name, services: services.map((s) => s.name), priority: r.priority }, label: r.requestNo }, meta)
   // heads of department hear about every new request except visits generated from a care plan.
   // No car requisition yet: it goes to the security supervisor once the care team is assigned (assign below).
+  if (opts.silent) {
+    if (patient.uhid) background(async () => (await import('../h360-patient')).syncPatientQuietly(patient._id))
+    return r
+  }
   if (!r.carePlanId)
     background(async () => {
       const only = notifySet(input.notify)
@@ -1060,7 +1065,8 @@ export async function saveVitals(r: any, input: Record<string, any>, user: Sessi
   r.set('visit.vitals', { ...v, recordedAt: at, recordedBy: user.id, abnormal, flagged: !!input.flag || abnormal.length > 0 })
   await r.save()
   await audit(user, 'visit.vitals', 'request', r._id, { after: { ...v, abnormal }, label: r.requestNo }, meta)
-  if (abnormal.length || input.flag) {
+  // a past visit entered afterwards: the readings are history — no alert (abnormal still shows on the record)
+  if ((abnormal.length || input.flag) && r.entry?.kind !== 'PAST') {
     background(() =>
       notifyRoles(['HC_ADMIN', 'DOCTOR'], {
         type: 'ABNORMAL_VITALS',

@@ -6,6 +6,7 @@ import { dayRange } from '@/lib/format'
 import { getSettings } from '@/lib/settings'
 import { plain } from '@/lib/db'
 import { createSchedule, RepeatInput } from '@/lib/services/schedules'
+import { PastInput, recordPastVisit } from '@/lib/services/past-visit'
 
 export const maxDuration = 60 // a repeating request also makes its first two weeks of visits
 
@@ -44,11 +45,16 @@ export const GET = route(async ({ req, user }) => {
 })
 
 // repeat: { pattern, end, time? } — this request is visit 1 and the schedule makes the next ones (Schedules page)
-const CreateWithRepeat = CreateRequestInput.extend({ repeat: RepeatInput.optional() })
+// past: a visit that already happened, entered afterwards (admins) — saved Completed, nothing sent
+const CreateWithRepeat = CreateRequestInput.extend({ repeat: RepeatInput.optional(), past: PastInput.optional() })
 
 export const POST = route(
   async ({ req, user }) => {
-    const { repeat, ...input } = await body(req, CreateWithRepeat)
+    const { repeat, past, ...input } = await body(req, CreateWithRepeat)
+    if (past) {
+      const r = await recordPastVisit(input, past, user, clientMeta(req, user))
+      return { id: String(r._id), requestNo: r.requestNo, status: r.status }
+    }
     if (repeat && !can(user, 'requests.manage')) throw forbidden('Only coordinators can make repeating schedules')
     const meta = clientMeta(req, user)
     // then: 'confirm' | 'assign' — confirmed (and the care team assigned) in the same call

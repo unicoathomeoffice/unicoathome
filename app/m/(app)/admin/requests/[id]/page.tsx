@@ -116,6 +116,13 @@ export default async function CoordRequest({ params }: { params: Promise<{ id: s
           )
         }
       />
+      {r.entry?.kind === 'PAST' && (
+        <div className="rounded-xl bg-[#FFFBEB] px-3.5 py-3 text-[13px] leading-5 text-[#92400E] ring-1 ring-[#FDE68A]">
+          <b>Past entry</b> · entered {r.entry.at ? dateTime(r.entry.at) : ''} by {r.entry.byName ?? 'an admin'}
+          {r.entry.reason ? ` · ${r.entry.reason}` : ''}. Nothing was sent.
+          {s === 'COMPLETED' && <span className="block">Fill in vitals, notes, checklist, report and bill (web request page), then verify and close.</span>}
+        </div>
+      )}
       {/* AI for this visit (summary, handover, follow-up, team message) — only for roles with AI; runs only when pressed */}
       <AiVisitTools
         requestId={String(r._id)}

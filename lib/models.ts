@@ -638,6 +638,8 @@ const RequestSchema = new Schema<any>(
     // household visit: 2–4 patients at one address, one trip (same time, team and car); the lead carries the car requisition
     household: { _id: false, key: String, lead: Boolean },
     source: { type: String, enum: REQUEST_SOURCES, default: 'PHONE' },
+    // entered after the visit (lib/services/past-visit.ts): a visit done outside the system, recorded later by an admin
+    entry: { _id: false, kind: { type: String, enum: ['PAST'] }, reason: String, by: { type: ObjectId, ref: 'User' }, byName: String, at: Date },
     // public booking form: how the address/location was given (GPS, map search, hand-placed pin or typed)
     intake: { _id: false, locationSource: { type: String, enum: ['gps', 'search', 'pin', 'typed'] }, accuracyM: Number, autoFields: [String] },
     remarks: String,
@@ -726,7 +728,7 @@ const AssignmentLogSchema = new Schema<any>(
     requestId: { type: ObjectId, ref: 'HomecareRequest', index: true },
     fromStaffId: { type: ObjectId, ref: 'User' },
     toStaffId: { type: ObjectId, ref: 'User' },
-    action: { type: String, enum: ['ASSIGN', 'REASSIGN', 'ACCEPT', 'ACCEPT_BY_OVERRIDE', 'DECLINE', 'TIMEOUT', 'HANDOVER'] },
+    action: { type: String, enum: ['ASSIGN', 'REASSIGN', 'ACCEPT', 'ACCEPT_BY_OVERRIDE', 'DECLINE', 'TIMEOUT', 'HANDOVER', 'PAST_ENTRY'] },
     reason: String,
     by: { type: ObjectId, ref: 'User' },
     at: { type: Date, default: Date.now },

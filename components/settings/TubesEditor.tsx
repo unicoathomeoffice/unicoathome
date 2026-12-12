@@ -202,6 +202,20 @@ export function TubesEditor({ initial }: { initial: TubeConfig }) {
                     </select>
                     <input className="hc-input h-9 text-center text-[15px]" value={t.emoji} onChange={(e) => setTube(t.key, { emoji: e.target.value })} title="WhatsApp colour dot" maxLength={4} />
                     <input className="hc-input h-9 text-[13px] md:col-span-7" value={t.note ?? ''} onChange={(e) => setTube(t.key, { note: e.target.value })} placeholder="Handling note (printed under the tube)" />
+                    {t.active === false && (
+                      // not stocked here: its tests go into another tube (e.g. no yellow gel tube → the red plain one)
+                      <label className="flex flex-wrap items-center gap-2 text-[12.5px] font-semibold text-[#B45309] md:col-span-7">
+                        Not used here · its tests go into
+                        <select className="hc-input h-9 w-auto text-[13px]" value={t.useInstead ?? ''} onChange={(e) => setTube(t.key, { useInstead: e.target.value || undefined })}>
+                          <option value="">— nothing (shown as “Ask the lab”)</option>
+                          {tubes.filter((x) => x.key !== t.key && x.active !== false).map((x) => (
+                            <option key={x.key} value={x.key}>
+                              {x.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
                   </div>
                   <div className="flex flex-none flex-col items-end gap-1 text-[11.5px] text-slate-500">
                     <span>{used} rule{used === 1 ? '' : 's'}</span>

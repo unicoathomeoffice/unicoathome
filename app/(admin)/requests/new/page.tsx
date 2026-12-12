@@ -1,6 +1,6 @@
 import { requireWebUser } from '@/lib/auth'
 import { can } from '@/lib/constants'
-import { HomecareRequest, isOid, Patient } from '@/lib/models'
+import { HomecareRequest, isOid, Patient, User, Vehicle } from '@/lib/models'
 import { peekRequestNo } from '@/lib/services/requests'
 import { getSettings } from '@/lib/settings'
 import { plain } from '@/lib/db'
@@ -13,9 +13,17 @@ import { activeServices, activeZones } from '@/lib/cached'
 
 export const metadata = { title: 'New request · Unico HomeCare' }
 
-export default async function NewRequestPage({ searchParams }: { searchParams: Promise<{ patientId?: string; q?: string; from?: string }> }) {
+export default async function NewRequestPage({ searchParams }: { searchParams: Promise<{ patientId?: string; q?: string; from?: string; past?: string }> }) {
   const user = await requireWebUser('requests.create')
-  const { q, from } = await searchParams
+  const { q, from, past } = await searchParams
+  // a visit that already happened outside the system (admins): drivers and vehicles for its car
+  const canPast = can(user, 'requests.pastEntry')
+  const [drivers, vehicles] = canPast
+    ? await Promise.all([
+        User.find({ deletedAt: null, $or: [{ role: 'DRIVER' }, { roles: 'DRIVER' }] }).sort({ status: 1, name: 1 }).select('name status').lean<any[]>(),
+        Vehicle.find({}).sort({ name: 1 }).select('name plate').lean<any[]>(),
+      ])
+    : [[], []]
   // "Book again": start from an earlier request (same patient, services, tests, car, duration, notes; new date)
   const src = from && isOid(from) ? await HomecareRequest.findOne({ _id: from, deletedAt: null }).lean<any>() : null
   const patientId = src ? String(src.patientId) : (await searchParams).patientId
@@ -54,7 +62,7 @@ export default async function NewRequestPage({ searchParams }: { searchParams: P
   }
 
   return (
-    <AdminPage title={repeat ? `Book again · ${repeat.requestNo}` : 'New request'} crumbs={repeat ? 'Requests · New · same as an earlier visit (pick the new date)' : 'Requests · New'}>
+    <AdminPage title={repeat ? `Book again · ${repeat.requestNo}` : canPast && past ? 'Add a past visit' : 'New request'} crumbs={repeat ? 'Requests · New · same as an earlier visit (pick the new date)' : canPast && past ? 'Requests · a visit done without the system' : 'Requests · New'}>
       <RequestForm
         nextNo={counter}
         today={isoDay()}
@@ -68,6 +76,10 @@ export default async function NewRequestPage({ searchParams }: { searchParams: P
         canAssign={can(user, 'requests.assign')}
         waPaired={await isPaired()}
         repeat={repeat}
+        canPast={canPast}
+        startPast={canPast && past === '1'}
+        drivers={drivers.map((d) => ({ id: String(d._id), name: d.status === 'ACTIVE' ? d.name : `${d.name} (inactive)` }))}
+        vehicles={vehicles.map((v) => ({ id: String(v._id), name: [v.name, v.plate].filter(Boolean).join(' · ') }))}
       />
     </AdminPage>
   )

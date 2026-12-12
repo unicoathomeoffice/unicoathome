@@ -11,6 +11,9 @@ import { BoardFilters } from '@/components/board/BoardFilters'
 import { KanbanBoard } from '@/components/board/KanbanBoard'
 import { RequestsTable } from '@/components/board/RequestsTable'
 import { activeServices, activeZones } from '@/lib/cached'
+import Link from 'next/link'
+import { History } from 'lucide-react'
+import { btnClass } from '@/components/ui'
 
 export const metadata = { title: 'Requests · Unico HomeCare' }
 
@@ -82,7 +85,18 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
   ]
 
   return (
-    <AdminPage title={`Requests board · ${openCount} open · ${doneCount} visit${doneCount === 1 ? '' : 's'} done`} className="flex flex-col gap-5">
+    <AdminPage
+      title={`Requests board · ${openCount} open · ${doneCount} visit${doneCount === 1 ? '' : 's'} done`}
+      className="flex flex-col gap-5"
+      actions={
+        // a visit done without the system (phone booking never entered, app down…) — admins enter it afterwards
+        can(user, 'requests.pastEntry') && (
+          <Link href="/requests/new?past=1" className={btnClass('o', 'md', 'hidden md:inline-flex')} title="Enter a home-care visit that already happened without the system">
+            <History size={16} /> Add past visit
+          </Link>
+        )
+      }
+    >
       <AutoRefresh seconds={45} />
       <BoardFilters view={view} selects={selects} canCreate={can(user, 'requests.create')} rows={rows} />
       {view === 'table' ? (

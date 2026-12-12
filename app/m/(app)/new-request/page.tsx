@@ -44,6 +44,7 @@ export default async function NewRequestPage({ searchParams }: { searchParams: P
           isField: hasAnyRole(user, FIELD_ROLES),
           canConfirm: can(user, 'requests.manage'),
           canAssign: can(user, 'requests.manage') && can(user, 'requests.assign'),
+          canPast: can(user, 'requests.pastEntry'),
         }}
         services={plain(services)}
         initialPatient={patient ? plain(patient) : null}

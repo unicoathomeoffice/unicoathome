@@ -3,7 +3,7 @@ import { AiTextarea } from '@/components/client/AiAssist'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Calendar, Camera, Check, ChevronLeft, Clock, Loader2, Search, X, AlertTriangle, CheckCircle2 } from 'lucide-react'
+import { Calendar, Camera, Check, ChevronLeft, Clock, History, Loader2, Search, X, AlertTriangle, CheckCircle2 } from 'lucide-react'
 import { api, useToast, Segmented, uploadFile } from '@/components/client'
 import { AddressBlock, ADDRESS_LABELS_EN, composeFull, type AddressValue } from '@/components/client/AddressBlock'
 import { ApiClientError } from '@/components/client/api'
@@ -16,7 +16,9 @@ import { NotifyPicker, type NotifyParams } from '@/components/client/NotifyPicke
 
 type Svc = { code: string; name: string; fee?: number; defaultDurationMin?: number; category?: string }
 type Pt = { _id: string; name: string; ageYears?: number; gender?: string; phone: string; uhid?: string; address?: { area?: string; full?: string }; latest?: { count?: number; status?: string } | null }
-type Me = { name: string; initials: string; designation?: string; employeeId: string; roleLabel: string; isDesk: boolean; isField: boolean; canConfirm: boolean; canAssign?: boolean }
+type Me = { name: string; initials: string; designation?: string; employeeId: string; roleLabel: string; isDesk: boolean; isField: boolean; canConfirm: boolean; canAssign?: boolean; canPast?: boolean }
+const PAST_REASONS = ['Phone booking, not entered at the time', 'App / internet was down', 'Emergency visit, entered later', 'Entered late by staff']
+const nowHm = () => new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Dhaka', hour: '2-digit', minute: '2-digit', hour12: false })
 type From = { id: string; requestNo: string; status: string; time?: string; slot?: string }
 
 const QUICK = ['DOCTOR_VISIT', 'SAMPLE_COLLECTION', 'ECG_HOME', 'INJECTION_IV']
@@ -135,6 +137,18 @@ export function NewRequestForm({ me, services, initialPatient, from, backHref }:
   const [cands, setCands] = useState<Cand[] | null>(null)
   const [instructions, setInstructions] = useState('')
   const [notify, setNotify] = useState<string[] | null>(null) // "Notify on WhatsApp" (null = Settings defaults)
+  // a visit that already happened outside the system (admins): saved Completed with these times, nothing sent
+  const [past, setPastOn] = useState(false)
+  const [arrived, setArrived] = useState('')
+  const [left, setLeft] = useState('')
+  const [carUsed, setCarUsed] = useState(false)
+  const [reason, setReason] = useState('')
+  const isPast = !!me.canPast && past
+  const setPast = (on: boolean) => {
+    setPastOn(on)
+    if (on && (!date || date > addDays(0))) setDate(addDays(0))
+    if (!on && date && date < addDays(0)) setDate('')
+  }
   const [nowLabel] = useState(() => new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Dhaka', hour: '2-digit', minute: '2-digit' }))
 
   // patient search (phone / UHID / name)
@@ -190,7 +204,7 @@ export function NewRequestForm({ me, services, initialPatient, from, backHref }:
   }
 
   // ranked candidates for the chosen services, day and area (the request isn't saved yet)
-  const candKey = mode === 4 ? JSON.stringify({ serviceCodes: codes, date: date || undefined, time: time || undefined, slot: slot || undefined, durationMin: duration ? Number(duration) : undefined, area: patient?.address?.area || area || guessArea(address) || undefined }) : ''
+  const candKey = mode === 4 ? JSON.stringify({ serviceCodes: codes, date: date || undefined, time: (isPast ? arrived : time) || undefined, slot: slot || undefined, durationMin: duration ? Number(duration) : undefined, area: patient?.address?.area || area || guessArea(address) || undefined }) : ''
   useEffect(() => {
     if (!candKey) return
     let live = true
@@ -212,6 +226,11 @@ export function NewRequestForm({ me, services, initialPatient, from, backHref }:
     if (!patientOk) return toast('Choose the patient or fill in name, contact and address', 'err')
     if (!serviceOk) return toast('Pick at least one service', 'err')
     if (!scheduleOk) return toast('Set the preferred date' + (mode === 'quick' && !followUp ? ' and time' : ''), 'err')
+    if (isPast) {
+      if (!arrived || !left) return toast('Set when the team arrived and left', 'err')
+      if (!team.length) return toast('Pick who did the visit', 'err')
+      if (reason.trim().length < 3) return toast('Say why the visit is entered late', 'err')
+    }
     setBusy(true)
     try {
       const body: Record<string, unknown> = {
@@ -241,10 +260,20 @@ export function NewRequestForm({ me, services, initialPatient, from, backHref }:
         source,
         remarks: [followUp ? `Follow-up of ${from!.requestNo}` : '', remarks.trim()].filter(Boolean).join(' · ') || undefined,
         ignoreDuplicate: ignoreDuplicate || undefined,
-        ...(assignTeam && team.length ? { then: 'assign', assign: { primaryStaffId: team[0], secondaryStaffIds: team.slice(1), instructions: instructions.trim() || undefined, acceptNow: outside.includes(team[0]) || undefined } } : {}),
-        notify: notifyParams ? notify ?? undefined : undefined,
+        ...(isPast
+          ? { past: { date, arrived, left, team: { primaryStaffId: team[0], secondaryStaffIds: team.slice(1) }, car: carUsed ? { used: true } : undefined, reason: reason.trim() }, preferredSlot: undefined, preferredTime: undefined }
+          : {}),
+        ...(!isPast && assignTeam && team.length ? { then: 'assign', assign: { primaryStaffId: team[0], secondaryStaffIds: team.slice(1), instructions: instructions.trim() || undefined, acceptNow: outside.includes(team[0]) || undefined } } : {}),
+        notify: notifyParams && !isPast ? notify ?? undefined : undefined,
       }
       const r = await api<{ id: string; requestNo: string; status?: string }>('/requests', { body })
+      if (isPast) {
+        // the request page shows what is still to fill (vitals, notes, checklist, report, bill)
+        for (const f of files) await uploadFile(f, { kind: 'PRESCRIPTION', requestId: r.id }).catch(() => toast(`Could not upload ${f.name}`, 'err'))
+        toast(`${r.requestNo} recorded — fill in the rest`, 'ok')
+        router.push(`/m/admin/requests/${r.id}`)
+        return
+      }
       for (const f of files) {
         try {
           await uploadFile(f, { kind: 'PRESCRIPTION', requestId: r.id })
@@ -566,6 +595,18 @@ export function NewRequestForm({ me, services, initialPatient, from, backHref }:
         <button type="button" onClick={() => setMode(1)} className="flex h-11 items-center justify-center rounded-xl border-[1.5px] border-dashed border-slate-300 text-[14px] font-semibold text-primary-700">
           More details · priority, slot, clinical{me.canAssign ? ', assign staff' : ''}
         </button>
+        {me.canPast && (
+          <button
+            type="button"
+            onClick={() => {
+              setPast(true)
+              setMode(1)
+            }}
+            className="flex h-11 items-center justify-center gap-2 rounded-xl border-[1.5px] border-dashed border-[#F59E0B] text-[14px] font-semibold text-[#B45309]"
+          >
+            <History size={16} /> Visit already done? Add a past visit
+          </button>
+        )}
         <div className="text-center text-[12px] leading-[18px] text-slate-400">UHID, tests, team, transport and billing are added later by the coordinator, car supervisor and visiting staff.</div>
         {notifyParams && <NotifyPicker params={notifyParams} value={notify} onChange={setNotify} />}
         {dupCard}
@@ -579,8 +620,8 @@ export function NewRequestForm({ me, services, initialPatient, from, backHref }:
     )
 
   // ---------------------------------------------------------------- M19 three steps
-  const of = me.canAssign ? 4 : 3
-  const stepSub = mode === 1 ? `Step 1 of ${of} · Patient & address` : mode === 2 ? `Step 2 of ${of} · Service & schedule` : mode === 3 ? `Step 3 of ${of} · Clinical & source` : `Step 4 of ${of} · Assign staff (optional)`
+  const of = me.canAssign || isPast ? 4 : 3
+  const stepSub = mode === 1 ? `Step 1 of ${of} · Patient & address` : mode === 2 ? `Step 2 of ${of} · ${isPast ? 'Service & visit time' : 'Service & schedule'}` : mode === 3 ? `Step 3 of ${of} · Clinical & source` : `Step 4 of ${of} · ${isPast ? 'Who did the visit' : 'Assign staff (optional)'}`
   const back = () => setMode(mode === 1 ? 'quick' : ((Number(mode) - 1) as 1 | 2 | 3))
   const pName = patient?.name ?? name
   const pLine = patient ? [ageG(patient.ageYears, patient.gender), patient.address?.area].filter(Boolean).join(' · ') : [ageG(age ? Number(age) : null, gender), area || guessArea(address)].filter(Boolean).join(' · ')
@@ -602,7 +643,16 @@ export function NewRequestForm({ me, services, initialPatient, from, backHref }:
 
   return (
     <>
-      <Header title="New request" sub={stepSub} onBack={back} backHref={backHref} />
+      <Header title={isPast ? 'Add a past visit' : 'New request'} sub={stepSub} onBack={back} backHref={backHref} />
+      {isPast && (
+        <div className="flex items-start gap-2 rounded-xl bg-[#FFFBEB] px-3 py-2.5 text-[13px] text-[#92400E] ring-1 ring-[#FDE68A]">
+          <History size={16} className="mt-0.5 flex-none" />
+          <span className="min-w-0 flex-1">A visit that already happened · saved Completed · nothing is sent to anyone.</span>
+          <button type="button" onClick={() => setPast(false)} className="flex-none font-semibold underline">
+            Exit
+          </button>
+        </div>
+      )}
       <Steps n={Number(mode)} of={of} />
       {mode === 1 && (
         <>
@@ -705,6 +755,41 @@ export function NewRequestForm({ me, services, initialPatient, from, backHref }:
               </button>
             ))}
           </div>
+          {me.canPast && (
+            <label className="flex items-center gap-3 rounded-xl bg-slate-50 px-3 py-3 ring-1 ring-slate-200">
+              <input type="checkbox" className="size-5 accent-[#B45309]" checked={isPast} onChange={(e) => setPast(e.target.checked)} />
+              <span className="text-[14px] font-semibold text-slate-800">Visit already happened</span>
+              <span className="text-[12px] text-slate-500">any earlier date</span>
+            </label>
+          )}
+          {isPast ? (
+            <>
+              <SLabel>Day the visit was done</SLabel>
+              <div className="grid grid-cols-3 gap-2">
+                {[0, 1].map((n) => (
+                  <button key={n} type="button" onClick={() => setDate(addDays(-n))} className={cx('h-12 rounded-[10px] text-[15px] font-semibold', date === addDays(-n) ? 'bg-slate-900 text-white' : 'border-[1.5px] border-slate-300 bg-white text-slate-700')}>
+                    {n ? 'Yesterday' : 'Today'}
+                  </button>
+                ))}
+                <input type="date" className="hc-input hc-input-lg" max={addDays(0)} value={date} onChange={(e) => e.target.value && e.target.value <= addDays(0) && setDate(e.target.value)} aria-label="Visit date" />
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <FLabel>Arrived *</FLabel>
+                  <input type="time" className="hc-input hc-input-lg" value={arrived} onChange={(e) => setArrived(e.target.value)} />
+                </div>
+                <div>
+                  <FLabel>Left *</FLabel>
+                  <input type="time" className="hc-input hc-input-lg" value={left} onChange={(e) => setLeft(e.target.value)} />
+                </div>
+              </div>
+              <label className="flex h-12 items-center gap-3 rounded-[10px] border-[1.5px] border-slate-300 bg-white px-3">
+                <input type="checkbox" className="size-5" checked={carUsed} onChange={(e) => setCarUsed(e.target.checked)} />
+                <span className="text-[15px] font-semibold text-slate-700">Unico car was used</span>
+              </label>
+            </>
+          ) : (
+          <>
           <SLabel>Preferred date & slot</SLabel>
           <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5">
             {days.map((d) => {
@@ -758,11 +843,27 @@ export function NewRequestForm({ me, services, initialPatient, from, backHref }:
               </select>
             </div>
           </div>
+          </>
+          )}
           <FixedBottom>
             <button type="button" className={bbtn('o', 'flex-1')} onClick={back}>
               Back
             </button>
-            <button type="button" className={bbtn('p', 'flex-[1.8]')} onClick={() => (!serviceOk ? toast('Pick at least one service', 'err') : !date ? toast('Pick the preferred date', 'err') : setMode(3))}>
+            <button
+              type="button"
+              className={bbtn('p', 'flex-[1.8]')}
+              onClick={() =>
+                !serviceOk
+                  ? toast('Pick at least one service', 'err')
+                  : !date
+                    ? toast('Pick the preferred date', 'err')
+                    : isPast && (!arrived || !left)
+                      ? toast('Set when the team arrived and left', 'err')
+                      : isPast && date === addDays(0) && arrived > nowHm()
+                        ? toast('That time has not come yet today', 'err')
+                        : setMode(3)
+              }
+            >
               Next · Clinical & source
             </button>
           </FixedBottom>
@@ -820,13 +921,17 @@ export function NewRequestForm({ me, services, initialPatient, from, backHref }:
             <FLabel>Internal remarks</FLabel>
             <AiTextarea aiContext="remarks" className="hc-input hc-input-lg h-[76px] py-2.5" placeholder="Visible to coordinator only" value={remarks} onChange={(e) => setRemarks(e.target.value)} />
           </div>
-          {notifyParams && <NotifyPicker params={notifyParams} value={notify} onChange={setNotify} />}
+          {notifyParams && !isPast && <NotifyPicker params={notifyParams} value={notify} onChange={setNotify} />}
           {dupCard}
           <FixedBottom>
             <button type="button" className={bbtn('o', 'flex-1')} onClick={back}>
               Back
             </button>
-            {me.canAssign ? (
+            {isPast ? (
+              <button type="button" className={bbtn('p', 'flex-[1.8]')} onClick={() => setMode(4)}>
+                Next · Who did the visit
+              </button>
+            ) : me.canAssign ? (
               <>
                 <button type="button" disabled={busy} className={bbtn('o', 'flex-[1.4]')} onClick={() => submit()}>
                   {busy && <Loader2 size={18} className="animate-spin" />}
@@ -856,11 +961,25 @@ export function NewRequestForm({ me, services, initialPatient, from, backHref }:
           ) : (
             <MobileTeamPicker candidates={cands} picked={team} setPicked={setTeam} size={teamSize} setSize={setTeamSize} onOutside={(x) => setOutside((o) => [...o, x])} />
           )}
-          <div>
-            <FLabel>Instructions to team</FLabel>
-            <AiTextarea aiContext="instructions" className="hc-input hc-input-lg h-20 py-2.5" placeholder="Optional" value={instructions} onChange={(e) => setInstructions(e.target.value)} />
-          </div>
-          {notifyParams && <NotifyPicker params={notifyParams} value={notify} onChange={setNotify} />}
+          {isPast ? (
+            <div>
+              <FLabel>Why is it entered late? *</FLabel>
+              <input className="hc-input hc-input-lg" value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Phone booking, not entered" />
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {PAST_REASONS.map((x) => (
+                  <button key={x} type="button" onClick={() => setReason(x)} className={cx('rounded-full px-3 py-1.5 text-[12.5px] font-semibold ring-1', reason === x ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white text-slate-600 ring-slate-300')}>
+                    {x}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div>
+              <FLabel>Instructions to team</FLabel>
+              <AiTextarea aiContext="instructions" className="hc-input hc-input-lg h-20 py-2.5" placeholder="Optional" value={instructions} onChange={(e) => setInstructions(e.target.value)} />
+            </div>
+          )}
+          {notifyParams && !isPast && <NotifyPicker params={notifyParams} value={notify} onChange={setNotify} />}
           {dupCard}
           <FixedBottom note={team.length && team.length !== teamSize ? `Pick ${teamSize - team.length} more or lower the team number` : undefined}>
             <button type="button" className={bbtn('o', 'flex-1')} onClick={back}>
@@ -868,7 +987,7 @@ export function NewRequestForm({ me, services, initialPatient, from, backHref }:
             </button>
             <button type="button" disabled={busy || !team.length || team.length !== teamSize} className={bbtn('p', 'flex-[1.8]')} onClick={() => submit(false, true)}>
               {busy && <Loader2 size={18} className="animate-spin" />}
-              {team.length ? `Create & assign ${team.length}` : 'Pick the care team'}
+              {isPast ? (team.length ? 'Save past visit' : 'Pick who did the visit') : team.length ? `Create & assign ${team.length}` : 'Pick the care team'}
             </button>
           </FixedBottom>
         </>

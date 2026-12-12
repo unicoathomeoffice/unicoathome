@@ -168,11 +168,13 @@ export async function dailyDigest() {
   })().catch((e) => console.error('[ai retention]', e))
   if (!s.email.dailyDigest) return { skipped: true }
   const { start, end } = dayRange(isoDay())
-  const [created, completed, cancelled, open] = await Promise.all([
-    HomecareRequest.countDocuments({ 'timeline.requestedAt': { $gte: start, $lt: end } }),
+  const [created, completed, cancelled, open, pastIn] = await Promise.all([
+    // past visits entered today are not new requests (they count on their own visit day)
+    HomecareRequest.countDocuments({ 'timeline.requestedAt': { $gte: start, $lt: end }, 'entry.kind': { $ne: 'PAST' } }),
     HomecareRequest.find({ 'timeline.completedAt': { $gte: start, $lt: end } }).select('visit timeline').lean<any[]>(),
     HomecareRequest.countDocuments({ 'timeline.cancelledAt': { $gte: start, $lt: end } }),
     HomecareRequest.countDocuments({ status: { $in: ['NEW', 'VERIFIED', 'CONFIRMED', 'ASSIGNED'] } }),
+    HomecareRequest.countDocuments({ 'entry.kind': 'PAST', 'entry.at': { $gte: start, $lt: end } }),
   ])
   const onTime = completed.filter((r) => (r.visit?.lateMin ?? 0) <= s.sla.lateAfterMin).length
   const text = [
@@ -182,6 +184,7 @@ export async function dailyDigest() {
     `Cancelled: ${cancelled}`,
     `Still open: ${open}`,
     `On-time arrival: ${completed.length ? Math.round((onTime / completed.length) * 100) : 100}%`,
+    ...(pastIn ? [`Past visits entered today: ${pastIn}`] : []),
   ].join('\n')
   const digestRoles = ['HC_ADMIN', 'VIEWER'].filter((r) => ruleAllows(s.notificationRules, 'DAILY_DIGEST', r, 'email'))
   const admins = await User.find({ $or: [{ role: { $in: digestRoles } }, { roles: { $in: digestRoles } }], status: 'ACTIVE', email: { $exists: true, $ne: null }, 'notificationPrefs.email': { $ne: false } }).select('email name').lean<any[]>()
