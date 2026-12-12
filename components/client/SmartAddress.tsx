@@ -18,6 +18,8 @@ type Pin = { lat: number; lng: number; label: string; how: 'learned' | 'map' }
 export type AddressHints = { landmarks: string[]; roads: string[] }
 
 let aliasCache: AddressLearned | null = null
+/** bumped when the address AI's instructions change: answers remembered under an older version are not reused */
+const ADDR_AI_VERSION = 'addr-v2'
 
 type Near = { name: string; kind: string; m: number }
 /** named places near the pin people use as landmarks (free map data), nearest first, one per name */
@@ -120,7 +122,7 @@ export function SmartFill({ value: v, zones, onFill, onPin, onHints }: { value: 
     if (t.length < 4) return setNote({ tone: 'warn', text: 'Type or paste the address first' })
     setBusy('ai')
     try {
-      const r = await api<{ callId: string; text: string; source: string }>('/ai/write', { body: { action: 'address_split', text: t, context: 'general' } })
+      const r = await api<{ callId: string; text: string; source: string }>('/ai/write', { body: { action: 'address_split', text: t, context: 'general', instruction: ADDR_AI_VERSION } })
       const json = r.text.match(/\{[\s\S]*\}/)?.[0]
       const p = json ? (JSON.parse(json) as Partial<ParsedAddress> & { query?: string; alt?: string[] }) : null
       // the AI's corrected search line and its other spellings ("Chhota Manika" / "Choto Manika"...), best first
