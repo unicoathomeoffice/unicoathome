@@ -395,7 +395,10 @@ const RequestSchema = new Schema<any>(
     requester: { type: { type: String, enum: ['SELF', 'RELATIVE', 'STAFF'], default: 'SELF' }, name: String, relation: String, phone: String, place: String }, // place: where the person asking is
     services: [{ _id: false, serviceTypeId: { type: ObjectId, ref: 'ServiceType' }, code: String, name: String }],
     tests: [String], // Test / procedure details (Google Form)
-    testItems: [{ _id: false, code: String, name: String, price: Number, dept: String }], // H360 catalog picks (lib/h360-items.ts)
+    // H360 catalog picks (lib/h360-items.ts); added* = added during the visit (lib/services/add-tests.ts)
+    testItems: [{ _id: false, code: String, name: String, price: Number, dept: String, addedAt: Date, addedBy: { type: ObjectId, ref: 'User' }, addedByName: String }],
+    // typed test names added during the visit (no H360 code)
+    testsAdded: [{ _id: false, name: String, at: Date, by: { type: ObjectId, ref: 'User' }, byName: String }],
     priority: { type: String, enum: PRIORITIES, default: 'ROUTINE' },
     status: { type: String, enum: STATUSES, default: 'NEW', index: true },
     preferred: { date: String, slot: String, time: String },

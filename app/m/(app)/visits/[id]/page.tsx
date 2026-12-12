@@ -10,7 +10,9 @@ import { VisitActionBar, OverflowMenu, TimerWidget, PettyCash } from '@/componen
 import { isPaired } from '@/lib/wa/status'
 import { TestsCard } from '@/components/field/tests'
 import { TubesCard } from '@/components/field/tubes'
-import { tubesForRequest } from '@/lib/services/tubes'
+import { tubeConfig, tubesForRequest } from '@/lib/services/tubes'
+import { AddTests } from '@/components/request-detail/AddTests'
+import { visitTests } from '@/lib/tubes'
 import { RidesCard } from '@/components/request-detail/RidesCard'
 import { LabResult, User } from '@/lib/models'
 import { can, TRANSPORT_MODE_LABEL, PAYMENT_METHOD_LABEL, STATUS_LABEL } from '@/lib/constants'
@@ -237,9 +239,24 @@ export default async function VisitDetail({ params, searchParams }: { params: Pr
         )}
       </div>
 
-      <TubesCard id={id} needs={plain(tubes.needs)} unknown={tubes.unknown} done={tubes.done} canTick={team && !['CLOSED', 'CANCELLED'].includes(r.status)} guide={plain(tubes.guide)} />
+      <TubesCard id={id} needs={plain(tubes.needs)} unknown={tubes.unknown} done={tubes.done} canTick={team && !['CLOSED', 'CANCELLED'].includes(r.status)} guide={plain(tubes.guide)} fresh={tubes.fresh} />
 
-      <TestsCard id={id} tests={r.tests ?? []} labs={labMap} canEdit={team && !['COMPLETED', 'CLOSED', 'CANCELLED'].includes(r.status)} />
+      <TestsCard
+        id={id}
+        tests={r.tests ?? []}
+        labs={labMap}
+        canEdit={team && !['COMPLETED', 'CLOSED', 'CANCELLED'].includes(r.status)}
+        add={
+          // one more test at the bedside: H360 search or typed, with the tube to draw — the team or a coordinator, until closed
+          (team || can(user, 'requests.manage')) && !['CLOSED', 'CANCELLED'].includes(r.status) ? (
+            <AddTests phone requestId={id} current={visitTests(r)} cfg={plain(await tubeConfig())} uhid={r.patientSnapshot?.uhid ?? undefined} category={patient?.category ?? undefined} label="Add test" className="flex h-9 items-center gap-1 px-1 text-[14px] font-semibold text-primary-700" />
+          ) : undefined
+        }
+        addedNote={Object.fromEntries([
+          ...(r.testItems ?? []).filter((t: any) => t.addedAt).map((t: any) => [t.name, `added ${time(t.addedAt)}${t.addedByName ? ` · ${String(t.addedByName).split(' ')[0]}` : ''}`]),
+          ...(r.testsAdded ?? []).map((t: any) => [t.name, `added ${time(t.at)}${t.byName ? ` · ${String(t.byName).split(' ')[0]}` : ''}`]),
+        ])}
+      />
 
       {r.transport?.needed || r.transport?.mode ? (
         <div className="rounded-card bg-white px-4 py-3.5 shadow-card">

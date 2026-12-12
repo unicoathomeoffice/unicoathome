@@ -22,7 +22,10 @@ export async function tubesForRequest(r: any) {
   for (const t of r.visit?.tubes ?? []) if (t.done) done[t.key] = true
   // "Which tube is for what": every tube in use here (switched-off ones say which tube replaces them)
   const guide = cfg.tubes.filter((t) => t.active !== false || t.useInstead)
-  return { needs, unknown, done, guide, collected: (r.visit?.tubes ?? []).filter((t: any) => t.done).map((t: any) => ({ key: t.key, at: t.doneAt, by: t.doneByName })) }
+  // tubes holding a test added during the visit and not collected yet: "New" on the cards, so the extra tube isn't missed
+  const added = new Set([...(r.testItems ?? []).filter((t: any) => t.addedAt).map((t: any) => String(t.name).toLowerCase()), ...(r.testsAdded ?? []).map((t: any) => String(t.name).toLowerCase())])
+  const fresh = needs.filter((n) => !done[n.tube.key] && n.tests.some((t) => added.has(t.toLowerCase()))).map((n) => n.tube.key)
+  return { needs, unknown, done, guide, fresh, collected: (r.visit?.tubes ?? []).filter((t: any) => t.done).map((t: any) => ({ key: t.key, at: t.doneAt, by: t.doneByName })) }
 }
 
 export const TubeTickInput = z.object({ key: z.string().trim().min(1).max(30), done: z.boolean(), deviceAt: z.string().optional() })

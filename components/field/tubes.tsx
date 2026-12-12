@@ -10,7 +10,7 @@ import { TubeGuide, TubeIcon } from '@/components/tubes/TubeRack'
 import { cx } from '@/lib/format'
 import type { Tube, TubeNeed } from '@/lib/tubes'
 
-export function TubesCard({ id, needs, unknown, done: initial, canTick, guide = [] }: { id: string; needs: TubeNeed[]; unknown: string[]; done: Record<string, boolean>; canTick: boolean; guide?: Tube[] }) {
+export function TubesCard({ id, needs, unknown, done: initial, canTick, guide = [], fresh = [] }: { id: string; needs: TubeNeed[]; unknown: string[]; done: Record<string, boolean>; canTick: boolean; guide?: Tube[]; /** tubes for tests added during the visit */ fresh?: string[] }) {
   const toast = useToast()
   const [done, setDone] = useState<Record<string, boolean>>(initial)
   if (!needs.length && !unknown.length) return null
@@ -59,6 +59,7 @@ export function TubesCard({ id, needs, unknown, done: initial, canTick, guide = 
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5 text-[14px] font-bold">
                   {n.tube.name}
+                  {fresh.includes(n.tube.key) && !on && <span className="rounded-full bg-[#F59E0B] px-1.5 text-[11px] text-white">New</span>}
                   {n.count > 1 && <span className="rounded-full bg-slate-800 px-1.5 text-[11px] text-white">×{n.count}</span>}
                 </span>
                 <span className="block text-[12.5px] leading-snug text-slate-600">{n.tests.join(', ')}</span>

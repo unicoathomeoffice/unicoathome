@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { route, body, clientMeta, forbidden, notFound } from '@/lib/api'
 import { can, type Permission } from '@/lib/constants'
 import * as svc from '@/lib/services/requests'
+import { AddTestsInput, addTests } from '@/lib/services/add-tests'
 import type { SessionUser } from '@/lib/auth'
 
 export const maxDuration = 60 // emails + WhatsApp are delivered after the response (after())
@@ -45,6 +46,8 @@ const ACTIONS: Record<string, Action> = {
   decline: { schema: svc.DeclineInput, run: ({ r, user, meta }, i) => svc.decline(r, i, user, meta) },
   'en-route': { schema: svc.StampInput, run: ({ r, user, meta }, i) => svc.enRoute(r, i, user, meta) },
   'check-in': { schema: svc.StampInput, run: ({ r, user, meta }, i) => svc.checkIn(r, i, user, meta) },
+  // one more test during the visit (H360 pick or typed): appended; the answer says which tubes to draw — checked in the service
+  'add-tests': { schema: AddTestsInput, run: ({ r, user, meta }, i) => addTests(r, i, user, meta) },
   'checklist-add': { schema: z.object({ label: z.string().min(2) }), run: ({ r, user, meta }, i) => svc.addChecklistItem(r, i.label, user, meta) },
   vitals: { schema: svc.VitalsInput, run: ({ r, user, meta }, i) => svc.saveVitals(r, i, user, meta) },
   notes: { schema: svc.NotesInput, run: ({ r, user, meta }, i) => svc.saveNotes(r, i, user, meta) },

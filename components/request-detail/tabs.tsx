@@ -35,6 +35,7 @@ export function OverviewTab({
   staffWhatsAppAt,
   historyCount,
   tubes,
+  addTests,
 }: {
   r: any
   patient: any
@@ -45,7 +46,9 @@ export function OverviewTab({
   staffWhatsAppAt: string | null
   historyCount: number
   /** sample visits: the tubes the tests need (lib/services/tubes.ts) */
-  tubes?: { needs: TubeNeed[]; unknown: string[]; done: Record<string, boolean>; guide?: import('@/lib/tubes').Tube[] } | null
+  tubes?: { needs: TubeNeed[]; unknown: string[]; done: Record<string, boolean>; guide?: import('@/lib/tubes').Tube[]; fresh?: string[] } | null
+  /** "+ Add test" during the visit (AddTests), for the team and coordinators until closed */
+  addTests?: ReactNode
 }) {
   const t = r.timeline ?? {}
   const p = patient ?? {}
@@ -193,7 +196,10 @@ export function OverviewTab({
                     {r.testItems.map((t: any) => (
                       <div key={`${t.code}-${t.name}`} className="flex gap-2">
                         <span className="w-[76px] flex-none font-mono text-[12px] font-semibold text-primary-700">{t.code || '—'}</span>
-                        <span className="min-w-0 flex-1">{t.name}</span>
+                        <span className="min-w-0 flex-1">
+                          {t.name}
+                          {t.addedAt && <span className="ml-1.5 rounded-full bg-[#FEF3C7] px-1.5 text-[10.5px] font-bold text-[#B45309]" title={`Added during the visit by ${t.addedByName ?? 'staff'}`}>added {time(t.addedAt)}{t.addedByName ? ` · ${t.addedByName.split(' ')[0]}` : ''}</span>}
+                        </span>
                         <span className="font-semibold">{taka(t.price)}</span>
                       </div>
                     ))}
@@ -206,6 +212,12 @@ export function OverviewTab({
                 )}
               </Field>
             )}
+            {(r.testsAdded ?? []).length > 0 && (
+              <div className="col-span-2 -mt-1 text-[12px] text-[#B45309]">
+                Typed during the visit: {r.testsAdded.map((t: any) => `${t.name} (${time(t.at)}${t.byName ? ` · ${t.byName.split(' ')[0]}` : ''})`).join(' · ')}
+              </div>
+            )}
+            {addTests && <div className="col-span-2">{addTests}</div>}
             {r.transport?.needed && (
               <Field k="Transport" className="col-span-2">
                 {r.transport.mode ? TRANSPORT_MODE_LABEL[r.transport.mode as 'UNICO_CAR'] : 'Requested'}
@@ -318,13 +330,16 @@ export function OverviewTab({
         <Panel
           title={`Tubes to collect · ${tubes.needs.reduce((a, n) => a + n.count, 0)}${Object.keys(tubes.done).length ? ` · ${tubes.needs.filter((n) => tubes.done[n.tube.key]).length} collected` : ''}`}
           right={
-            <Link href={`/print/tubes/${r._id}`} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-primary-700 hover:underline">
-              <FileText size={14} /> Print tube slip &amp; labels
-            </Link>
+            <span className="flex items-center gap-4">
+              {addTests}
+              <Link href={`/print/tubes/${r._id}`} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-primary-700 hover:underline">
+                <FileText size={14} /> Print tube slip &amp; labels
+              </Link>
+            </span>
           }
         >
           <div className="mt-3">
-            <TubeRack needs={tubes.needs} unknown={tubes.unknown} done={tubes.done} />
+            <TubeRack needs={tubes.needs} unknown={tubes.unknown} done={tubes.done} fresh={tubes.fresh} />
             {tubes.guide && (
               <div className="mt-3">
                 <TubeGuide tubes={tubes.guide} />

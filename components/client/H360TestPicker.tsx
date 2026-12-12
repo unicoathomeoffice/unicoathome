@@ -119,7 +119,35 @@ export function H360TestPicker({
           {!hits.length && !busy && <div className="px-3 py-2.5 text-[13px] text-slate-500">Nothing in H360 for “{q.trim()}”.</div>}
         </div>
       )}
-      {offline && <div className="rounded-lg bg-[#FEF3C7] px-3 py-2 text-[12.5px] text-[#92400E]">{offline} — use the quick list below.</div>}
+      {offline && <div className="rounded-lg bg-[#FEF3C7] px-3 py-2 text-[12.5px] text-[#92400E]">{offline} — type the test name or use the quick list below.</div>}
+      {/* a test not in H360 (or H360 down): typed in as a name — no code or price; the bill is made in H360 by hand */}
+      {onPlainChange && q.trim().length >= 2 && !plain.some((p) => p.toLowerCase() === q.trim().toLowerCase()) && !hits.some((h) => h.name.toLowerCase() === q.trim().toLowerCase()) && (
+        <button
+          type="button"
+          onClick={() => {
+            onPlainChange([...plain, q.trim().replace(/\s+/g, ' ')])
+            setQ('')
+          }}
+          className="flex min-h-10 items-center gap-2 rounded-lg border border-dashed border-slate-300 bg-white px-3 text-left text-[13px] font-semibold text-slate-700 hover:border-primary hover:text-primary-700"
+        >
+          <Plus size={14} className="flex-none" /> Add “{q.trim()}” as a typed test <span className="font-normal text-slate-400">· not from H360</span>
+        </button>
+      )}
+      {plain.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[12px] text-slate-500">Typed / quick list:</span>
+          {plain.map((p) => (
+            <span key={p} className="inline-flex items-center gap-1 rounded-full bg-slate-100 py-1 pl-2.5 pr-1 text-[12.5px] font-semibold text-slate-700">
+              {p}
+              {onPlainChange && (
+                <button type="button" onClick={() => onPlainChange(plain.filter((x) => x !== p))} className="flex size-5 items-center justify-center rounded-full text-slate-400 hover:bg-white hover:text-[#B91C1C]" aria-label={`Remove ${p}`}>
+                  <X size={12} />
+                </button>
+              )}
+            </span>
+          ))}
+        </div>
+      )}
 
       {value.length > 0 && (
         <div className="flex flex-col gap-1.5">

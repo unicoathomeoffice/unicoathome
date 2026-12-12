@@ -49,6 +49,9 @@ import { getChecklist } from '@/lib/services/checklist-answers'
 import { ChecklistFill } from '@/components/checklist/ChecklistFill'
 import { AiVisitTools } from '@/components/request-detail/AiVisitTools'
 import { PastEntryCard } from '@/components/request-detail/PastEntryCard'
+import { AddTests } from '@/components/request-detail/AddTests'
+import { tubeConfig } from '@/lib/services/tubes'
+import { visitTests } from '@/lib/tubes'
 
 export const metadata = { title: 'Request detail' }
 
@@ -592,6 +595,12 @@ export default async function RequestDetailPage({ params, searchParams }: { para
             staffWhatsAppAt={staffWa?.at ? new Date(staffWa.at).toISOString() : null}
             historyCount={logCount}
             tubes={plain(await tubesForRequest(r))}
+            addTests={
+              // one more test during the visit: the team or a coordinator, until closed
+              !['CLOSED', 'CANCELLED'].includes(status) && (perms.manage || [r.assignment?.primaryStaffId, ...(r.assignment?.secondaryStaffIds ?? [])].map(String).includes(user.id)) ? (
+                <AddTests requestId={id} current={visitTests(r)} cfg={plain(await tubeConfig())} uhid={r.patientSnapshot?.uhid ?? undefined} category={patient?.category ?? undefined} />
+              ) : undefined
+            }
           />
         )}
         {tab === 'timeline' && <TimelineTab r={R} people={people} sla={sla} />}

@@ -121,7 +121,7 @@ export function TubeGuide({ tubes, open = false }: { tubes: Tube[]; open?: boole
 }
 
 /** The rack: tubes in the order of draw with name, ×count, additive and the tests in each; "ask the lab" for the rest. */
-export function TubeRack({ needs, unknown = [], size = 'md', done, showNotes = true }: { needs: TubeNeed[]; unknown?: string[]; size?: 'sm' | 'md' | 'print'; done?: Record<string, boolean>; showNotes?: boolean }) {
+export function TubeRack({ needs, unknown = [], size = 'md', done, showNotes = true, fresh = [] }: { needs: TubeNeed[]; unknown?: string[]; size?: 'sm' | 'md' | 'print'; done?: Record<string, boolean>; showNotes?: boolean; /** tubes for tests added during the visit, not collected yet */ fresh?: string[] }) {
   const h = size === 'sm' ? 64 : size === 'print' ? 78 : 92
   if (!needs.length && !unknown.length) return <div className="text-[13px] text-slate-500">No lab tests on this visit.</div>
   return (
@@ -131,6 +131,7 @@ export function TubeRack({ needs, unknown = [], size = 'md', done, showNotes = t
           <div key={n.tube.key} className={cx('ck-keep flex flex-col items-center rounded-xl border bg-white px-2 pb-2.5 pt-2 text-center', done?.[n.tube.key] ? 'border-[#86EFAC] bg-[#F0FDF4]' : 'border-slate-200')}>
             <div className="flex w-full items-center justify-between text-[10.5px] font-bold text-slate-400">
               <span>{i + 1}</span>
+              {fresh.includes(n.tube.key) && <span className="rounded-full bg-[#F59E0B] px-1.5 text-white">New</span>}
               {n.count > 1 && <span className="rounded-full bg-slate-800 px-1.5 text-white">×{n.count}</span>}
             </div>
             <div className="flex items-end" style={{ height: h }}>

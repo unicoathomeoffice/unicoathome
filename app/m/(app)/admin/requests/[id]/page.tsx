@@ -9,6 +9,10 @@ import { PatientSummaryCard, Line } from '@/components/coord/blocks'
 import { requireDesk, loadCoordRequest, dhakaParts } from '@/components/coord/data'
 import { Note } from '@/lib/models'
 import { AiVisitTools } from '@/components/request-detail/AiVisitTools'
+import { AddTests } from '@/components/request-detail/AddTests'
+import { tubeConfig } from '@/lib/services/tubes'
+import { visitTests } from '@/lib/tubes'
+import { plain } from '@/lib/db'
 import { can, ROLE_LABEL, TRANSPORT_MODE_LABEL, PAYMENT_METHOD_LABEL } from '@/lib/constants'
 import { relDay, time, dur, taka, dateTime, cx, clock } from '@/lib/format'
 
@@ -151,6 +155,11 @@ export default async function CoordRequest({ params }: { params: Promise<{ id: s
             )
           }
         />
+        {!['CLOSED', 'CANCELLED'].includes(r.status) && can(user, 'requests.manage') && (
+          <div className="pt-1">
+            <AddTests phone requestId={String(r._id)} current={visitTests(r)} cfg={plain(await tubeConfig())} uhid={r.patientSnapshot?.uhid ?? undefined} category={patient?.category ?? undefined} label="Add test (H360 or typed)" className="flex h-10 items-center gap-1 text-[14px] font-semibold text-primary-700" />
+          </div>
+        )}
         {r.clinical?.complaint && <Line k="Notes" v={r.clinical.complaint} />}
         {r.clinical?.referringDoctor && <Line k="Referred by" v={r.clinical.referringDoctor} />}
         {!!r.clinical?.allergies?.length && <Line k="Allergies" v={<span className="font-semibold text-[#B91C1C]">{r.clinical.allergies.join(', ')}</span>} />}

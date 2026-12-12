@@ -2,7 +2,16 @@ import { z } from 'zod'
 import { ROLES, SHIFTS } from './constants'
 
 /** A test / procedure picked from H360's catalog (lib/h360-items.ts): code + price as H360 bills it. */
-export const TestItemInput = z.object({ code: z.string().max(40), name: z.string().min(1).max(200), price: z.coerce.number().min(0).max(10_000_000), dept: z.string().max(80).optional() })
+export const TestItemInput = z.object({
+  code: z.string().max(40),
+  name: z.string().min(1).max(200),
+  price: z.coerce.number().min(0).max(10_000_000),
+  dept: z.string().max(80).optional(),
+  // added during the visit — kept when the list is saved again from the edit drawer
+  addedAt: z.coerce.date().optional(),
+  addedBy: z.string().regex(/^[a-f0-9]{24}$/i).optional(),
+  addedByName: z.string().max(80).optional(),
+})
 export type TestItem = z.infer<typeof TestItemInput>
 /** names for `tests` (labs, reports and messages match on names): the H360 picks plus any plain names */
 export const testNames = (items: { name: string }[] = [], plain: string[] = []) => [...new Set([...items.map((i) => i.name), ...plain])]
