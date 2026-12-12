@@ -148,7 +148,7 @@ export function TubeRack({ needs, unknown = [], size = 'md', done, showNotes = t
       </div>
       {needs.some((n) => n.tube.shape === 'tube' || n.tube.shape === 'bottle') && (
         <div className="text-[11px] text-slate-500">
-          <b className="text-slate-600">Order of draw:</b> left to right, as numbered. Label each tube at the bedside after checking the patient&rsquo;s name and age / UHID.
+          <b className="text-slate-600">Order of draw:</b> left to right, as numbered (blood culture → light blue citrate → red / yellow serum → green heparin → purple EDTA → grey fluoride). Label each tube at the bedside after checking the patient&rsquo;s name and age / UHID.
         </div>
       )}
       {unknown.length > 0 && (
