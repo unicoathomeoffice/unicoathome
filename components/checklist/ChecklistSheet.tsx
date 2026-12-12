@@ -2,8 +2,8 @@
 // Server-safe — used by /print/checklist/:id (filled header), /print/checklist/blank (empty header) and the
 // Settings → Visit checklists preview.
 import type { ReactNode } from 'react'
-import { cx } from '@/lib/format'
-import type { CkForm, CkItem, CkSection } from '@/lib/checklist-forms'
+import { cx, time } from '@/lib/format'
+import { answerKey, COMMON_ID, type CkAnswers, type CkForm, type CkItem, type CkSection, type CkTick, type CkValue } from '@/lib/checklist-forms'
 
 /** shared sections printed after the service forms (the rest come before them) */
 const AFTER = new Set(['before_leaving_the_home', 'handover_at_the_hospital'])
@@ -20,8 +20,12 @@ export type SheetVisit = {
   team: string
   transport: string
 }
-/** `fills`: table rows filled in before printing, by item id (the sample form's tubes from the visit's tests) */
-export function ChecklistSheet({ forms, common, visit, org, fills }: { forms: CkForm[]; common: CkForm | null; visit?: SheetVisit | null; org: string; fills?: Record<string, string[][]> }) {
+/**
+ * `fills`: table rows filled in before printing, by item id (the sample form's tubes from the visit's tests).
+ * `answers`: the checklist filled on screen ("form.section.item" → value) — printed ticked / written; blank ones stay
+ * blank to finish by pen.
+ */
+export function ChecklistSheet({ forms, common, visit, org, fills, answers }: { forms: CkForm[]; common: CkForm | null; visit?: SheetVisit | null; org: string; fills?: Record<string, string[][]>; answers?: CkAnswers }) {
   const shared = common?.active !== false && forms.some((f) => f.common) ? (common?.sections ?? []) : []
   const before = shared.filter((s) => !AFTER.has(s.id))
   const after = shared.filter((s) => AFTER.has(s.id))
@@ -42,18 +46,18 @@ export function ChecklistSheet({ forms, common, visit, org, fills }: { forms: Ck
 
       <div className="mt-3 flex flex-col gap-2.5">
         {before.map((s) => (
-          <Section key={`c-${s.id}`} s={s} fills={fills} />
+          <Section key={`c-${s.id}`} s={s} fills={fills} answers={answers} formId={COMMON_ID} />
         ))}
         {forms.map((f) => (
           <div key={f.id} className="flex flex-col gap-2.5">
             <div className="ck-keep mt-1 rounded-md bg-navy px-3 py-1.5 text-[13px] font-bold uppercase tracking-wide text-white print:bg-navy">{f.name}</div>
             {f.sections.map((s) => (
-              <Section key={`${f.id}-${s.id}`} s={s} fills={fills} />
+              <Section key={`${f.id}-${s.id}`} s={s} fills={fills} answers={answers} formId={f.id} />
             ))}
           </div>
         ))}
         {after.map((s) => (
-          <Section key={`c-${s.id}`} s={s} fills={fills} />
+          <Section key={`c-${s.id}`} s={s} fills={fills} answers={answers} formId={COMMON_ID} />
         ))}
         <div className="ck-keep rounded-md border border-slate-300 p-2.5">
           <div className="mb-1 text-[11px] font-bold uppercase tracking-wide text-slate-600">Remarks</div>
@@ -106,7 +110,7 @@ function VisitBox({ visit, forms }: { visit?: SheetVisit | null; forms: CkForm[]
   )
 }
 
-function Section({ s, extra, fills }: { s: CkSection; extra?: ReactNode; fills?: Record<string, string[][]> }) {
+function Section({ s, extra, fills, answers, formId }: { s: CkSection; extra?: ReactNode; fills?: Record<string, string[][]>; answers?: CkAnswers; formId?: string }) {
   if (!s.items.length && !extra) return null
   // a long section may break across pages (between items); short ones stay whole
   const long = s.items.some((i) => i.kind === 'table') && s.items.length > 4
@@ -115,7 +119,7 @@ function Section({ s, extra, fills }: { s: CkSection; extra?: ReactNode; fills?:
       <div className="border-b border-slate-300 bg-slate-100 px-2.5 py-1 text-[11.5px] font-bold uppercase tracking-wide text-slate-700 print:bg-slate-100">{s.title}</div>
       <div className="grid grid-cols-2 gap-x-4 gap-y-1 px-2.5 py-1.5">
         {s.items.map((i) => (
-          <Item key={i.id} i={i} fill={fills?.[i.id]} />
+          <Item key={i.id} i={i} fill={tableOf(answers?.[answerKey(formId ?? '', s.id, i.id)]) ?? fills?.[i.id]} v={answers?.[answerKey(formId ?? '', s.id, i.id)]} />
         ))}
       </div>
       {extra}
@@ -123,9 +127,13 @@ function Section({ s, extra, fills }: { s: CkSection; extra?: ReactNode; fills?:
   )
 }
 
-const Box = () => <span className="mt-[1px] inline-block size-[12px] flex-none rounded-[2px] border-[1.5px] border-slate-700" />
+const Box = ({ on = false }: { on?: boolean }) => (
+  <span className="relative mt-[1px] inline-flex size-[12px] flex-none items-center justify-center rounded-[2px] border-[1.5px] border-slate-700 text-[11px] font-black leading-none text-[#15803D]">{on ? '✓' : ''}</span>
+)
+const tableOf = (v: CkValue | undefined) => (Array.isArray(v) && v.some((row) => row.some((c) => String(c ?? '').trim())) ? (v as string[][]) : undefined)
+const initials = (n?: string) => (n ?? '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase()
 
-function Item({ i, fill }: { i: CkItem; fill?: string[][] }) {
+function Item({ i, fill, v }: { i: CkItem; fill?: string[][]; v?: CkValue }) {
   const label = (
     <span className={cx(i.critical && 'font-bold')}>
       {i.critical && <span className="mr-0.5 text-[#B91C1C]">★</span>}
@@ -176,8 +184,8 @@ function Item({ i, fill }: { i: CkItem; fill?: string[][] }) {
       <div className={cx('flex flex-wrap items-start gap-x-2.5 gap-y-0.5', wide && 'col-span-2')}>
         <span className="flex-none">{label}:</span>
         {opts.map((o) => (
-          <span key={o} className="flex flex-none items-center gap-1 text-[11.5px]">
-            <Box /> {o}
+          <span key={o} className={cx('flex flex-none items-center gap-1 text-[11.5px]', v === o && 'font-bold')}>
+            <Box on={v === o} /> {o}
           </span>
         ))}
       </div>
@@ -187,9 +195,15 @@ function Item({ i, fill }: { i: CkItem; fill?: string[][] }) {
     return (
       <div className={cx('flex items-start gap-2', i.label.length > 34 && 'col-span-2')}>
         <span className="min-w-0 flex-1">{label}</span>
-        {['Yes', 'No', 'N.A.'].map((o) => (
-          <span key={o} className="flex flex-none items-center gap-1 text-[11px]">
-            <Box /> {o}
+        {(
+          [
+            ['yes', 'Yes'],
+            ['no', 'No'],
+            ['na', 'N.A.'],
+          ] as const
+        ).map(([k, o]) => (
+          <span key={o} className={cx('flex flex-none items-center gap-1 text-[11px]', v === k && 'font-bold')}>
+            <Box on={v === k} /> {o}
           </span>
         ))}
       </div>
@@ -198,14 +212,22 @@ function Item({ i, fill }: { i: CkItem; fill?: string[][] }) {
     return (
       <div className="flex items-end gap-1.5">
         <span className="flex-none">{label}:</span>
-        <span className="min-w-[30px] flex-1 border-b border-dotted border-slate-500">&nbsp;</span>
+        <span className="min-w-[30px] flex-1 border-b border-dotted border-slate-500 font-semibold text-[#0B3B6F]">{typeof v === 'string' && v.trim() ? v : ' '}</span>
         {i.unit && <span className="flex-none text-[11px] text-slate-600">{i.unit}</span>}
       </div>
     )
   return (
     <div className="flex items-start gap-1.5">
-      <Box />
-      {label}
+      <Box on={!!(v as CkTick | undefined)?.done} />
+      <span>
+        {label}
+        {(v as CkTick | undefined)?.done && (v as CkTick).at && (
+          <span className="ml-1 text-[9.5px] font-semibold text-[#15803D]">
+            {time((v as CkTick).at!)}
+            {(v as CkTick).by ? ` ${initials((v as CkTick).by)}` : ''}
+          </span>
+        )}
+      </span>
     </div>
   )
 }

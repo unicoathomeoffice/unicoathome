@@ -45,10 +45,12 @@ import { CarNeededButton, type CarNeededProps } from '@/components/request-detai
 import { H360BillingSheet } from '@/components/request-detail/H360BillingSheet'
 import { TimeoutBanner } from '@/components/request-detail/TimeoutBanner'
 import { tubesForRequest } from '@/lib/services/tubes'
+import { getChecklist } from '@/lib/services/checklist-answers'
+import { ChecklistFill } from '@/components/checklist/ChecklistFill'
 
 export const metadata = { title: 'Request detail' }
 
-const TABS = ['overview', 'timeline', 'assignment', 'visit', 'invoice', 'messages', 'attachments', 'audit', 'notified'] as const
+const TABS = ['overview', 'timeline', 'assignment', 'visit', 'checklist', 'invoice', 'messages', 'attachments', 'audit', 'notified'] as const
 type Tab = (typeof TABS)[number]
 const PHOTO_KINDS = ['WOUND_PHOTO', 'DRESSING_PHOTO', 'SAMPLE_LABEL', 'PHOTO']
 
@@ -308,6 +310,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
     { key: 'timeline', label: 'Timeline', href: `${base}?tab=timeline` },
     { key: 'assignment', label: 'Assignment', href: `${base}?tab=assignment` },
     { key: 'visit', label: 'Visit data', href: `${base}?tab=visit` },
+    ...(status === 'CANCELLED' ? [] : [{ key: 'checklist', label: `Checklist${Object.keys(r.checklistAnswers?.answers ?? {}).length ? ` · ${Object.keys(r.checklistAnswers.answers).length}` : ''}`, href: `${base}?tab=checklist` }]),
     ...(status === 'CANCELLED' && !(r.billing?.invoices ?? []).length ? [] : [{ key: 'invoice', label: `Invoice · ${(r.billing?.invoices ?? []).length}`, href: `${base}?tab=invoice` }]),
     { key: 'messages', label: `Messages · ${msgCount}`, href: `${base}?tab=messages` },
     { key: 'attachments', label: `Attachments · ${attCount}`, href: `${base}?tab=attachments` },
@@ -582,6 +585,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
         )}
         {tab === 'timeline' && <TimelineTab r={R} people={people} sla={sla} />}
         {tab === 'assignment' && <AssignmentTab r={R} people={people} logs={plain(logs)} />}
+        {tab === 'checklist' && status !== 'CANCELLED' && <ChecklistFill requestId={id} data={plain(await getChecklist(r, user)) as any} closed={status === 'CLOSED'} />}
         {tab === 'visit' && <VisitTab r={R} people={people} photos={plain(photos)} signature={plain(signature)} prescriptions={plain(prescriptions)} labs={plain(labs)} canDecide={perms.decide} reportHref={reportHref} carToggle={carToggle ? <CarNeededButton {...carToggle} look="link" /> : undefined} editRecords={perms.manage && ['IN_PROGRESS', 'COMPLETED'].includes(status)} />}
         {tab === 'messages' && (
           <MessagesTab

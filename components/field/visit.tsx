@@ -11,6 +11,7 @@ import {
   CalendarClock,
   ChevronRight,
   Printer,
+  ClipboardCheck,
   ClipboardList,
   FlaskConical,
   Loader2,
@@ -365,6 +366,7 @@ export function OverflowMenu({ r, team, canFollowUp, coordinatorPhone, canMessag
           <Row href={`/m/visits/${id}/chat`} icon={MessageSquareText} label="Chat with coordinator" sub="Thread for this visit" />
           {canMessage && <Row href={`/m/visits/${id}/message`} icon={MessageSquarePlus} label="Send a message" sub="Staff request to HOD, bill request · waits for approval" />}
           <Row href={`/m/visits/${id}/rx`} icon={FlaskConical} label="Prescription & results" sub="e-Rx and lab results" />
+          <Row href={`/m/visits/${id}/checklist-form`} icon={ClipboardCheck} label="Fill the visit checklist" sub="The full checklist on the phone · saves without signal" />
           <a href={`/print/checklist/${id}`} onClick={() => setOpen(false)} className="flex min-h-[52px] items-center gap-3 border-t border-slate-100 py-2">
             <span className="flex size-9 flex-none items-center justify-center rounded-[10px] bg-primary-50 text-primary-700">
               <Printer size={18} />

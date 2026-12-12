@@ -1133,6 +1133,11 @@ export async function checkOut(r: any, input: z.infer<typeof CheckOutInput>, use
   const missing = r.visit.checklist.filter((c: any) => c.mandatory && !c.done)
   // Validate before stamping anything, so a rejected attempt leaves no check-out time behind
   if (input.complete !== false && missing.length) throw new ApiError(409, 'MANDATORY_MISSING', `Tick all mandatory items first: ${missing.map((m: any) => m.label).join(', ')}`)
+  // the on-screen visit checklist: items an admin marked "required" (none by default)
+  if (input.complete !== false) {
+    const req = await (await import('./checklist-answers')).requiredMissing(r)
+    if (req.length) throw new ApiError(409, 'CHECKLIST_REQUIRED', `Answer the required checklist items first: ${req.slice(0, 6).join(', ')}${req.length > 6 ? ` +${req.length - 6} more` : ''}`)
+  }
   const now = new Date()
   r.set('visit.checkOut', { at: now, lat: input.lat, lng: input.lng, deviceAt: input.deviceAt ? new Date(input.deviceAt) : undefined, offline: input.offline })
   r.set('timeline.checkOutAt', now)

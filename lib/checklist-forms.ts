@@ -23,8 +23,15 @@ export type CkItem = {
   cols?: string[]
   /** table: empty rows to fill */
   rows?: number
+  /** must be answered before check-out (on-screen checklist) */
+  required?: boolean
+  /** shown only when another Yes/No item of the same form has this answer, e.g. { item: 'red_flag_found', is: 'yes' } */
+  showWhen?: { item: string; is: 'yes' | 'no' | 'na' }
+  /** answer filled in to start with (text / choice / yesno) */
+  default?: string
 }
-export type CkSection = { id: string; title: string; items: CkItem[] }
+/** who: who fills the section on screen — staff on the visit, admins, or both (default) */
+export type CkSection = { id: string; title: string; items: CkItem[]; who?: 'staff' | 'admin' | 'both' }
 export type CkForm = {
   id: string
   name: string
@@ -439,8 +446,11 @@ const Item = z.object({
   options: words.optional(),
   cols: words.optional(),
   rows: z.number().int().min(1).max(12).optional(),
+  required: z.boolean().optional(),
+  showWhen: z.object({ item: z.string().trim().min(1).max(60), is: z.enum(['yes', 'no', 'na']) }).optional(),
+  default: z.string().trim().max(200).optional(),
 })
-const Section = z.object({ id: z.string().trim().min(1).max(60), title: z.string().trim().min(1, 'Name the section').max(80), items: z.array(Item).max(40) })
+const Section = z.object({ id: z.string().trim().min(1).max(60), title: z.string().trim().min(1, 'Name the section').max(80), items: z.array(Item).max(40), who: z.enum(['staff', 'admin', 'both']).optional() })
 export const CkFormInput = z.object({
   id: z.string().trim().min(1).max(40),
   name: z.string().trim().min(2, 'Name the checklist').max(80),
@@ -451,3 +461,78 @@ export const CkFormInput = z.object({
   active: z.boolean(),
   rx: z.boolean().optional(),
 })
+
+// ---------------------------------------------------------------- answers (the on-screen checklist)
+/** tick → {done, at, by} · yesno → 'yes'|'no'|'na' · text / choice → string · table → rows of cells */
+export type CkTick = { done: boolean; at?: string; by?: string }
+export type CkValue = CkTick | string | string[][] | null
+export type CkAnswers = Record<string, CkValue>
+
+/** "<formId>.<sectionId>.<itemId>" — shared sections use the form id "common" */
+export const answerKey = (formId: string, sectionId: string, itemId: string) => `${formId}.${sectionId}.${itemId}`
+
+export type CkEntry = { key: string; form: CkForm; section: CkSection; item: CkItem }
+/** Every item a visit's checklist holds: the shared sections (when a form uses them) and each form's own. */
+export function checklistEntries(forms: CkForm[], common: CkForm | null): CkEntry[] {
+  const out: CkEntry[] = []
+  if (common && common.active !== false && forms.some((f) => f.common)) for (const s of common.sections) for (const i of s.items) out.push({ key: answerKey(COMMON_ID, s.id, i.id), form: common, section: s, item: i })
+  for (const f of forms) for (const s of f.sections) for (const i of s.items) out.push({ key: answerKey(f.id, s.id, i.id), form: f, section: s, item: i })
+  return out
+}
+
+/** answered? (info boxes never count) */
+export function isAnswered(kind: CkKind, v: CkValue | undefined): boolean {
+  if (v == null) return false
+  if (kind === 'tick') return !!(v as CkTick).done
+  if (kind === 'table') return Array.isArray(v) && (v as string[][]).some((row) => row.some((c) => String(c ?? '').trim()))
+  return typeof v === 'string' && v.trim() !== ''
+}
+
+/** an item hidden by its "show only when" condition */
+export function isHidden(e: CkEntry, answers: CkAnswers): boolean {
+  const w = e.item.showWhen
+  if (!w) return false
+  return answers[answerKey(e.form.id, findSectionOf(e.form, w.item) ?? e.section.id, w.item)] !== w.is
+}
+const findSectionOf = (f: CkForm, itemId: string) => f.sections.find((s) => s.items.some((i) => i.id === itemId))?.id
+
+/** done / total over the items that count (not info, not hidden); critical ★ and required ones separately */
+export function checklistProgress(entries: CkEntry[], answers: CkAnswers) {
+  const live = entries.filter((e) => e.item.kind !== 'info' && !isHidden(e, answers))
+  const done = live.filter((e) => isAnswered(e.item.kind, answers[e.key]))
+  const crit = live.filter((e) => e.item.critical)
+  const req = live.filter((e) => e.item.required)
+  return {
+    done: done.length,
+    total: live.length,
+    critical: { done: crit.filter((e) => isAnswered(e.item.kind, answers[e.key])).length, total: crit.length },
+    requiredMissing: req.filter((e) => !isAnswered(e.item.kind, answers[e.key])).map((e) => e.item.label),
+  }
+}
+
+/** Check one answer against its item's kind (and options). Returns the cleaned value or throws a message. */
+export function cleanAnswer(item: CkItem, v: unknown): CkValue {
+  if (v == null || v === '') return null
+  switch (item.kind) {
+    case 'tick': {
+      const t = v as CkTick
+      if (typeof t !== 'object' || typeof t.done !== 'boolean') throw new Error(`"${item.label}": tick expected`)
+      return { done: t.done, ...(t.at ? { at: String(t.at).slice(0, 40) } : {}), ...(t.by ? { by: String(t.by).slice(0, 80) } : {}) }
+    }
+    case 'yesno':
+      if (!['yes', 'no', 'na'].includes(String(v))) throw new Error(`"${item.label}": Yes, No or N.A.`)
+      return String(v)
+    case 'choice':
+      if (!(item.options ?? []).includes(String(v))) throw new Error(`"${item.label}": pick one of the options`)
+      return String(v)
+    case 'text':
+      return String(v).slice(0, 1000)
+    case 'table': {
+      if (!Array.isArray(v)) throw new Error(`"${item.label}": table expected`)
+      const cols = Math.max(1, item.cols?.length ?? 2)
+      return (v as unknown[][]).slice(0, 30).map((row) => Array.from({ length: cols }, (_, k) => String((Array.isArray(row) ? row[k] : '') ?? '').slice(0, 200)))
+    }
+    default:
+      return null
+  }
+}

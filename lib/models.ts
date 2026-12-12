@@ -631,6 +631,9 @@ const RequestSchema = new Schema<any>(
     feedback: { rating: Number, comment: String, at: Date },
     carePlanId: { type: ObjectId, ref: 'CarePlan' },
     // the visit report as edited in the report editor (lib/report-blocks.ts) — none = the automatic layout
+    // the visit checklist filled on screen (lib/checklist-forms.ts answers; lib/services/checklist-answers.ts):
+    // answers by "form.section.item", labels = a copy of each answered item so answers survive form edits
+    checklistAnswers: { answers: Mixed, labels: Mixed, savedBy: { type: ObjectId, ref: 'User' }, savedByName: String, savedAt: Date, filledBy: [{ _id: false, userId: { type: ObjectId, ref: 'User' }, name: String, at: Date }], version: Number },
     report: { blocks: Mixed, status: { type: String, enum: ['DRAFT', 'FINAL'] }, templateId: String, savedBy: { type: ObjectId, ref: 'User' }, savedAt: Date, finalBy: { type: ObjectId, ref: 'User' }, finalAt: Date, version: Number },
     // household visit: 2–4 patients at one address, one trip (same time, team and car); the lead carries the car requisition
     household: { _id: false, key: String, lead: Boolean },

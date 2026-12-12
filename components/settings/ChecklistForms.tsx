@@ -3,7 +3,7 @@
 // line · choice · table · note box), the shared sections printed with every form, a live preview and "Print blank".
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowDown, ArrowUp, Eye, Loader2, Plus, Printer, RotateCcw, Save, Star, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Copy, Download, Eye, Loader2, Plus, Printer, RotateCcw, Save, Star, Trash2, Upload } from 'lucide-react'
 import { api, Toggle, useToast } from '@/components/client'
 import { btnClass } from '@/components/ui'
 import { cx } from '@/lib/format'
@@ -23,7 +23,15 @@ const KINDS: { k: CkKind; label: string }[] = [
 const splitList = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 10)
 /** only the fields of the item's kind, trimmed — the shape the API checks */
 function cleanItem(i: CkItem): CkItem {
-  const base: CkItem = { id: i.id, label: i.label.trim(), kind: i.kind, ...(i.critical ? { critical: true } : {}) }
+  const base: CkItem = {
+    id: i.id,
+    label: i.label.trim(),
+    kind: i.kind,
+    ...(i.critical ? { critical: true } : {}),
+    ...(i.required && i.kind !== 'info' ? { required: true } : {}),
+    ...(i.showWhen?.item ? { showWhen: i.showWhen } : {}),
+    ...(i.default?.trim() && ['text', 'choice', 'yesno'].includes(i.kind) ? { default: i.default.trim() } : {}),
+  }
   if (i.kind === 'text') return { ...base, ...(i.unit?.trim() ? { unit: i.unit.trim() } : {}), ...(i.hint?.trim() ? { hint: i.hint.trim() } : {}) }
   if (i.kind === 'choice') return { ...base, options: (i.options ?? []).map((o) => o.trim()).filter(Boolean) }
   if (i.kind === 'table') return { ...base, cols: (i.cols ?? []).map((o) => o.trim()).filter(Boolean), rows: Math.min(12, Math.max(1, i.rows ?? 3)) }
@@ -98,6 +106,38 @@ export function ChecklistForms({ initial, services, org }: { initial: CkForm[]; 
     }
   }
 
+  function duplicateForm() {
+    const id = `own_${newId()}`
+    const copy: CkForm = { ...structuredClone(f), id, name: `${f.name} (copy)`, services: [] }
+    setList((l) => [...l, copy])
+    setSel(id)
+    setDirty(true)
+    toast('Copy made — pick its services and save', 'ok')
+  }
+  function exportForm() {
+    const blob = new Blob([JSON.stringify({ kind: 'unico-visit-checklist', version: 1, form: f }, null, 2)], { type: 'application/json' })
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = `checklist-${f.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.json`
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000)
+  }
+  async function importForm(file?: File | null) {
+    if (!file) return
+    try {
+      const j = JSON.parse(await file.text())
+      const src = (j?.form ?? j) as CkForm
+      if (!src?.name || !Array.isArray(src.sections)) throw new Error('Not a checklist file')
+      const id = `own_${newId()}`
+      setList((l) => [...l, { ...src, id, name: `${src.name} (imported)`, active: true, services: src.services ?? [], categories: src.categories ?? [], common: src.common !== false }])
+      setSel(id)
+      setDirty(true)
+      toast('Checklist imported — check it and save', 'ok')
+    } catch (e: any) {
+      toast(e.message || 'Could not read the file', 'err')
+    }
+  }
+
   function addForm() {
     const id = `own_${newId()}`
     setList((l) => [...l, { id, name: 'New checklist', services: [], categories: [], common: true, active: true, sections: [{ id: newId(), title: 'Steps', items: [{ id: newId(), label: '', kind: 'tick' }] }] }])
@@ -160,6 +200,18 @@ export function ChecklistForms({ initial, services, org }: { initial: CkForm[]; 
               <Printer size={16} /> Print blank
             </a>
           )}
+          {f.id !== COMMON_ID && (
+            <button type="button" className={btnClass('o')} title="A copy of this checklist to change for another service" onClick={() => duplicateForm()}>
+              <Copy size={16} /> Duplicate
+            </button>
+          )}
+          <button type="button" className={btnClass('o')} title="Download this checklist as a file (to keep or share)" onClick={() => exportForm()}>
+            <Download size={16} /> Export
+          </button>
+          <label className={cx(btnClass('o'), 'cursor-pointer')} title="Add a checklist from an exported file">
+            <Upload size={16} /> Import
+            <input type="file" accept="application/json,.json" className="hidden" onChange={(e) => importForm(e.target.files?.[0])} />
+          </label>
           {builtin ? (
             <button
               type="button"
@@ -234,6 +286,12 @@ export function ChecklistForms({ initial, services, org }: { initial: CkForm[]; 
                 <div key={s.id} className="rounded-lg ring-1 ring-slate-200">
                   <div className="flex items-center gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2">
                     <input className="hc-input h-9 flex-1 font-semibold" value={s.title} onChange={(e) => setSec(si, { title: e.target.value })} aria-label="Section title" />
+                    <select className="hc-input h-9 w-[150px] text-[12.5px]" value={s.who ?? 'both'} onChange={(e) => setSec(si, { who: e.target.value === 'both' ? undefined : (e.target.value as 'staff' | 'admin') })} title="Who fills this section on screen">
+                      <option value="both">Filled by anyone</option>
+                      <option value="staff">Care team only</option>
+                      <option value="admin">Admin only</option>
+                    </select>
+                    <IconBtn label="Duplicate section" onClick={() => set({ sections: [...f.sections.slice(0, si + 1), { ...structuredClone(s), id: newId(), title: `${s.title} (copy)`, items: s.items.map((it) => ({ ...structuredClone(it), id: newId() })) }, ...f.sections.slice(si + 1)] })} icon={Copy} />
                     <IconBtn label="Move up" onClick={() => set({ sections: move(f.sections, si, -1) })} icon={ArrowUp} />
                     <IconBtn label="Move down" onClick={() => set({ sections: move(f.sections, si, 1) })} icon={ArrowDown} />
                     <IconBtn label="Delete section" onClick={() => confirm(`Delete the section "${s.title}"?`) && set({ sections: f.sections.filter((_, k) => k !== si) })} icon={Trash2} />
@@ -272,6 +330,71 @@ export function ChecklistForms({ initial, services, org }: { initial: CkForm[]; 
                         <IconBtn label="Move up" onClick={() => setSec(si, { items: move(s.items, ii, -1) })} icon={ArrowUp} />
                         <IconBtn label="Move down" onClick={() => setSec(si, { items: move(s.items, ii, 1) })} icon={ArrowDown} />
                         <IconBtn label="Delete item" onClick={() => setSec(si, { items: s.items.filter((_, k) => k !== ii) })} icon={Trash2} />
+                        {it.kind !== 'info' && (
+                          <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-1.5 pl-10 text-[12px] text-slate-500">
+                            <label className="inline-flex items-center gap-1.5" title="On screen: must be answered before check-out">
+                              <input type="checkbox" className="size-3.5 accent-[#0090CA]" checked={!!it.required} onChange={(e) => setItem(si, ii, { required: e.target.checked || undefined })} /> Required
+                            </label>
+                            <label className="inline-flex items-center gap-1.5">
+                              Show only when
+                              <select className="hc-input h-7 w-[180px] py-0 text-[12px]" value={it.showWhen?.item ?? ''} onChange={(e) => setItem(si, ii, { showWhen: e.target.value ? { item: e.target.value, is: it.showWhen?.is ?? 'yes' } : undefined })}>
+                                <option value="">always</option>
+                                {f.sections.flatMap((x) => x.items).filter((x) => x.kind === 'yesno' && x.id !== it.id).map((x) => (
+                                  <option key={x.id} value={x.id}>
+                                    {x.label.slice(0, 40)}
+                                  </option>
+                                ))}
+                              </select>
+                              {it.showWhen?.item && (
+                                <select className="hc-input h-7 w-[80px] py-0 text-[12px]" value={it.showWhen.is} onChange={(e) => setItem(si, ii, { showWhen: { item: it.showWhen!.item, is: e.target.value as 'yes' | 'no' | 'na' } })}>
+                                  <option value="yes">= Yes</option>
+                                  <option value="no">= No</option>
+                                  <option value="na">= N.A.</option>
+                                </select>
+                              )}
+                            </label>
+                            {['text', 'choice', 'yesno'].includes(it.kind) && (
+                              <label className="inline-flex items-center gap-1.5">
+                                Default
+                                {it.kind === 'text' ? (
+                                  <input className="hc-input h-7 w-[140px] py-0 text-[12px]" value={it.default ?? ''} onChange={(e) => setItem(si, ii, { default: e.target.value })} />
+                                ) : (
+                                  <select className="hc-input h-7 w-[140px] py-0 text-[12px]" value={it.default ?? ''} onChange={(e) => setItem(si, ii, { default: e.target.value || undefined })}>
+                                    <option value="">none</option>
+                                    {(it.kind === 'yesno' ? [['yes', 'Yes'], ['no', 'No'], ['na', 'N.A.']] : (it.options ?? []).map((o) => [o, o])).map(([v, l]) => (
+                                      <option key={v} value={v}>
+                                        {l}
+                                      </option>
+                                    ))}
+                                  </select>
+                                )}
+                              </label>
+                            )}
+                            {f.sections.length > 1 && (
+                              <label className="inline-flex items-center gap-1.5">
+                                Move to
+                                <select
+                                  className="hc-input h-7 w-[170px] py-0 text-[12px]"
+                                  value=""
+                                  onChange={(e) => {
+                                    const to = Number(e.target.value)
+                                    if (Number.isNaN(to)) return
+                                    set({ sections: f.sections.map((x, k) => (k === si ? { ...x, items: x.items.filter((_, j) => j !== ii) } : k === to ? { ...x, items: [...x.items, it] } : x)) })
+                                  }}
+                                >
+                                  <option value="">another section…</option>
+                                  {f.sections.map((x, k) =>
+                                    k === si ? null : (
+                                      <option key={x.id} value={k}>
+                                        {x.title}
+                                      </option>
+                                    ),
+                                  )}
+                                </select>
+                              </label>
+                            )}
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>

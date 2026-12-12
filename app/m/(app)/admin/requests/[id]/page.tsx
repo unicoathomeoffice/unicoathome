@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { ChevronRight, ClipboardList, NotebookPen, CalendarRange, FilePlus2, Car, MessageSquarePlus, Printer } from 'lucide-react'
+import { ChevronRight, ClipboardList, NotebookPen, CalendarRange, FilePlus2, Car, MessageSquarePlus, Printer, ClipboardCheck } from 'lucide-react'
 import { MScreen, MCard, MList, MRow } from '@/components/mobile'
 import { AutoRefresh } from '@/components/client'
 import { SlaPill, PriorityBadge, Tag, Avatar } from '@/components/ui'
@@ -199,6 +199,7 @@ export default async function CoordRequest({ params }: { params: Promise<{ id: s
       <MList>
         {!['NEW', 'VERIFIED', 'CONFIRMED', 'RESCHEDULED', 'CANCELLED'].includes(s) && <LinkRow href={`/m/visits/${id}`} icon={<ClipboardList size={20} />} title="Field visit detail" sub="Checklist, vitals, notes, photos" />}
         <LinkRow href={`/m/notes?requestId=${id}`} icon={<NotebookPen size={20} />} title="Notes" sub={notes ? `${notes} note${notes === 1 ? '' : 's'} on this visit` : 'Add a note or handover'} />
+        {s !== 'CANCELLED' && <LinkRow href={`/m/visits/${id}/checklist-form`} icon={<ClipboardCheck size={20} />} title="Fill the visit checklist" sub="The full checklist on screen · correct answers after the visit" />}
         {s !== 'CANCELLED' && <LinkRow href={`/print/checklist/${id}`} icon={<Printer size={20} />} title="Print visit checklist" sub="Paper checklist for this service · save as PDF for offline" />}
         {can(user, 'messages.send') && <LinkRow href={`/m/visits/${id}/message`} icon={<MessageSquarePlus size={20} />} title="Send a message" sub="Staff request to HOD, bill request · waits for approval" />}
         {r.carePlanId && <LinkRow href={`/m/care-plans/${r.carePlanId}`} icon={<CalendarRange size={20} />} title="Care plan" sub="Part of a recurring plan" />}

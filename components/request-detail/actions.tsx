@@ -180,7 +180,7 @@ export function ActionBar({
           </a>
         )}
         {r.status !== 'CANCELLED' && (
-          <a href={`/print/checklist/${r.id}`} target="_blank" rel="noreferrer" className={iconBtn()} title="Printable visit checklist for this service — print or save as PDF to use offline">
+          <a href={`/requests/${r.id}?tab=checklist`} className={iconBtn()} title="Fill or correct the visit checklist on screen — print it from there too">
             <ClipboardCheck size={16} /> Checklist
           </a>
         )}

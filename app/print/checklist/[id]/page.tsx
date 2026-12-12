@@ -1,5 +1,5 @@
 // Home care visit checklist for one visit — A4 printable page (outside the admin shell). The header is filled from the
-// visit (patient, address, time, team); every tick and answer is left blank to fill by pen, so the team can work
+// visit (patient, address, time, team); answers filled on screen print ticked / written, the rest stay blank to fill by pen, so the team can work
 // offline. Anyone who can view the request (web users, the care team) can open it.
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
@@ -94,7 +94,7 @@ export default async function VisitChecklistPage({ params }: { params: Promise<{
         <PrintPdfButton />
       </div>
       <div className="flex flex-col gap-6 print:gap-0">
-        <ChecklistSheet forms={forms} common={common} visit={visit} org={org} fills={tubeRows.length ? { tubes_containers: tubeRows } : undefined} />
+        <ChecklistSheet forms={forms} common={common} visit={visit} org={org} fills={tubeRows.length ? { tubes_containers: tubeRows } : undefined} answers={r.checklistAnswers?.answers ?? undefined} />
         {rx && <RxSheet visit={visit} doctor={doctor} org={org} contact={settings.general.hospitalPhone} />}
       </div>
     </div>
