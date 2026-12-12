@@ -29,11 +29,31 @@ export const DHAKA_AREAS = [
   'Savar', 'Ashulia', 'Tongi', 'Gazipur', 'Narayanganj', 'Siddhirganj', 'Fatullah', 'Purbachal', 'Rupganj',
 ] as const
 
+/**
+ * Neighbourhoods people write in an address (often with East / West / North / South — পূর্ব / পশ্চিম / উত্তর /
+ * দক্ষিণ, "purbo / poschim / uttor / dokkhin"): known to the smart fill and the area suggestions, but not zones.
+ */
+export const DHAKA_PLACES = [
+  'East Rajabazar', 'West Rajabazar', 'East Nakhalpara', 'West Nakhalpara', 'East Tejturi Bazar', 'West Tejturi Bazar', 'West Agargaon',
+  'East Kafrul', 'West Kafrul', 'East Shewrapara', 'West Shewrapara', 'East Kazipara', 'West Kazipara', 'North Badda', 'South Badda',
+  'East Badda', 'West Badda', 'North Jatrabari', 'South Jatrabari', 'East Jurain', 'West Jurain', 'North Shahjahanpur', 'South Shahjahanpur',
+  'East Goran', 'West Goran', 'North Kamalapur', 'South Kamalapur', 'East Basabo', 'West Basabo', 'North Mugda', 'South Mugda',
+  'West Dhanmondi', 'East Dhanmondi', 'West Mirpur', 'North Mohakhali', 'South Mohakhali', 'East Monipur', 'West Monipur', 'Monipur',
+  'East Malibagh', 'West Malibagh', 'North Shajahanpur', 'East Rampura', 'West Rampura', 'East Hajipara', 'West Hajipara', 'Hajipara',
+  'North Kafrul', 'South Kafrul', 'Ibrahimpur', 'Senpara Parbata', 'Pirerbag', 'Shah Ali Bag', 'Ahmed Nagar', 'Paikpara',
+  'Tolarbag', 'Rupnagar Abashik', 'Kallyanpur', 'Darussalam', 'Mohammadia Housing', 'Adabor', 'Shekhertek', 'Nobodoy Housing',
+  'Chankharpul', 'Bangshal', 'Siddique Bazar', 'Nazira Bazar', 'Lalbagh Kella', 'Rayer Bazar',
+  'Kalabagan Lake Circus', 'Lake Circus', 'Hatirpool', 'Eskaton Garden', 'New Eskaton',
+  'Moghbazar Wireless', 'Shantinagar', 'Kakrail', 'Segun Bagicha', 'Naya Paltan', 'Arambagh', 'Fakirapool',
+  'Tejgaon Industrial Area', 'Begunbari', 'Kawran Bazar', 'Panthapath', 'Sukrabad', 'Bashundhara Residential Area', 'Aftab Nagar',
+  'Banasree', 'Meradia', 'Nandipara', 'Khilgaon Chowdhury Para', 'Sipahibagh', 'Goran', 'Taltola',
+] as const
+
 /** The zones first (in their order), then every Dhaka area not already listed — case-insensitive, no repeats. */
 export function areaSuggestions(zones: string[]): string[] {
   const seen = new Set<string>()
   const out: string[] = []
-  for (const a of [...zones, ...[...DHAKA_AREAS].sort((x, y) => x.localeCompare(y))]) {
+  for (const a of [...zones, ...[...DHAKA_AREAS, ...DHAKA_PLACES].sort((x, y) => x.localeCompare(y))]) {
     const k = a.trim().toLowerCase()
     if (!k || seen.has(k)) continue
     seen.add(k)

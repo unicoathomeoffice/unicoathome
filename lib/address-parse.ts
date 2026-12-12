@@ -2,7 +2,27 @@
 // the browser: keywords in English, Banglish and Bangla ("H-68/A", "basha 12", "বাড়ি ১২", "5th floor", "near …",
 // "…র পাশে"), the area matched against the zones + Dhaka areas + what the hospital has learned (aliases). Whatever
 // is left goes to the road line. `sure` tells the form whether to offer the AI instead.
-import { DHAKA_AREAS } from './dhaka-areas'
+import { DHAKA_AREAS, DHAKA_PLACES } from './dhaka-areas'
+
+/** East / West / North / South as written in Banglish (and a few common typos) */
+const DIRECTIONS: [RegExp, string][] = [
+  [/\b(?:purbo|porbo|purba|porba|porbor|purbor|purbo|purbe|east)\b/gi, 'East'],
+  [/\b(?:poschim|paschim|pashchim|poshchim|pacchim|poscim|west)\b/gi, 'West'],
+  [/\b(?:uttor|uttar|utter|north)\b(?!\s*(?:a\b|para))/gi, 'North'],
+  [/\b(?:dokkhin|dakkhin|dakshin|dokhin|dakhin|south)\b/gi, 'South'],
+]
+/** local words for places people use as landmarks → English (kept with the local name) */
+const PLACE_WORDS: [RegExp, string][] = [
+  [/\b(?:koborstan|kabarstan|kobor\s*sthan|kabarsthan|goroston|gorosthan|gorostan)\b/i, 'graveyard'],
+  [/\b(?:masjid|mosjid|moszid|mosque)\b/i, 'mosque'],
+  [/\b(?:mondir|mandir|temple)\b/i, 'temple'],
+  [/\b(?:madrasa|madrasha|madrassa)\b/i, 'madrasa'],
+  [/\b(?:pukur|pond)\b/i, 'pond'],
+  [/\b(?:math|maath|mathh|field)\b/i, 'field'],
+  [/\b(?:school|college|university|hospital|clinic|bank|market|mall|park|bridge|petrol pump|filling station|bus stand|bus stop|thana|police station|post office|eidgah)\b/i, ''],
+  [/\b(?:bazar|bazaar)\b/i, 'market'],
+  [/\b(?:mor|moor|chottor|chattar|chowrasta|choirasta)\b/i, 'junction'],
+]
 
 export type ParsedAddress = { house: string; flat: string; road: string; area: string; landmark: string }
 export type ParseResult = ParsedAddress & { filled: (keyof ParsedAddress)[]; sure: boolean; leftovers: string[] }
@@ -21,6 +41,16 @@ const BN_WORDS: [RegExp, string][] = [
   [/সেকশন/g, ' section '],
   [/এর পাশে|র পাশে|পাশে|কাছে|সামনে|বিপরীতে|পেছনে|পিছনে/g, ' near '],
   [/ঢাকা/g, ' Dhaka '],
+  [/পূর্ব/g, ' East '],
+  [/পশ্চিম/g, ' West '],
+  [/উত্তর/g, ' North '],
+  [/দক্ষিণ/g, ' South '],
+  [/রাজাবাজার/g, ' Rajabazar '],
+  [/গলি/g, ' Goli '],
+  [/কবরস্থান/g, ' Koborstan '],
+  [/মসজিদ/g, ' Masjid '],
+  [/বাজার/g, ' Bazar '],
+  [/মোড়/g, ' Mor '],
   [/মিরপুর/g, ' Mirpur '],
   [/ধানমন্ডি|ধানমণ্ডি/g, ' Dhanmondi '],
   [/মোহাম্মদপুর/g, ' Mohammadpur '],
@@ -65,6 +95,9 @@ function lev(a: string, b: string) {
 /** Bangla digits and words → English, so one set of rules reads all three ways of writing */
 export function toLatin(text: string) {
   let t = text.replace(/[০-৯]/g, (d) => String(BN_DIGITS.indexOf(d)))
+  // "১২৪/ক" — a house number with a Bangla letter after the slash → 124/Ka
+  const BN_LETTER: Record<string, string> = { ক: 'Ka', খ: 'Kha', গ: 'Ga', ঘ: 'Gha', চ: 'Cha', ছ: 'Chha', জ: 'Ja', ঝ: 'Jha', ট: 'Ta', ঠ: 'Tha', ড: 'Da', ঢ: 'Dha', ত: 'Ta', থ: 'Tha', দ: 'Da', ধ: 'Dha' }
+  t = t.replace(/(\d)\s*\/\s*([কখগঘচছজঝটঠডঢতথদধ])(?![ঀ-৿])/g, (_, d: string, l: string) => `${d}/${BN_LETTER[l]}`)
   // "মসজিদের পাশে" (the place, then the word) → "near মসজিদ"
   t = t.replace(/([ঀ-৿]+?)(?:এর|ের|র)?\s+(?:পাশে|কাছে|সামনে|বিপরীতে|পেছনে|পিছনে)/g, ' near $1 ')
   for (const [re, en] of BN_WORDS) t = t.replace(re, en)
@@ -76,7 +109,7 @@ export function findArea(text: string, zones: string[] = [], learned: AddressLea
   const n = norm(text)
   const names: [string, string][] = [
     ...Object.entries(learned.aliases ?? {}).map(([alias, area]) => [alias, area] as [string, string]),
-    ...[...zones, ...DHAKA_AREAS].map((a) => [a, a] as [string, string]),
+    ...[...zones, ...DHAKA_AREAS, ...DHAKA_PLACES].map((a) => [a, a] as [string, string]),
   ]
   let best: { area: string; match: string; len: number } | null = null
   for (const [alias, area] of names) {
@@ -102,6 +135,7 @@ export function findArea(text: string, zones: string[] = [], learned: AddressLea
 /** Split one line of address into the form's boxes. */
 export function parseAddress(input: string, zones: string[] = [], learned: AddressLearned = {}): ParseResult {
   let t = ` ${toLatin(input).replace(/\r?\n/g, ', ')} `
+  for (const [re, en] of DIRECTIONS) t = t.replace(re, en)
   const out: ParsedAddress = { house: '', flat: '', road: '', area: '', landmark: '' }
   const take = (re: RegExp, f: (m: RegExpExecArray) => void) => {
     const m = re.exec(t)
@@ -129,8 +163,12 @@ export function parseAddress(input: string, zones: string[] = [], learned: Addre
   const pieces: string[] = []
   const roadRe = new RegExp(`(?:^|[\\s,(])(${KW_ROAD})\\s*(?:no\\.?|#|:|-)?\\s*([0-9]+[0-9A-Za-z]*(?:\\s*[/-]\\s*[0-9A-Za-z]+)?|[A-Za-z](?=[\\s,;)]|$))`, 'i')
   for (let i = 0; i < 6 && take(roadRe, (m) => pieces.push(`${KW_CANON[m[1].toLowerCase()] ?? cap(m[1])} ${clean(m[2]).replace(/\s+/g, '').toUpperCase()}`)); i++);
-  // area
-  const a = findArea(t, zones, learned)
+  // still no house: a "124/ka", "68/A", "12/3" left in the line (road numbers are already taken) is the house
+  if (!out.house) take(/(?:^|[\s,])(\d{1,4}\/[0-9A-Za-z]{1,4}(?:\/[0-9A-Za-z]{1,3})?)(?=[\s,;]|$)/, (m) => (out.house = m[1].toUpperCase()))
+  // area (also when it was written inside the landmark: "Mirpur 10 golchottor er kache" — the landmark keeps it)
+  const inLine = findArea(t, zones, learned)
+  const a = inLine ?? (out.landmark ? findArea(out.landmark, zones, learned) : null)
+  if (!inLine && a) out.area = a.area
   if (a) {
     out.area = a.area
     const k = norm(a.match).trim().replace(/ /g, '[\\s-]*')
@@ -145,6 +183,23 @@ export function parseAddress(input: string, zones: string[] = [], learned: Addre
     .map((s) => clean(s.replace(/\b(?:model\s+)?thana\b|\bp\.?\s?s\.?$/gi, ' ')))
     .filter((s) => s && !/^(dhaka|bangladesh|bd|dhaka city|dhaka north|dhaka south|\d{4})$/i.test(s) && !/^(dhaka|bangladesh)[\s-]*\d{0,4}$/i.test(s))
   out.road = [...pieces, ...leftovers.map((s) => (/[a-z]/.test(s) && s === s.toLowerCase() ? cap(s) : s.replace(/\b(road|lane|avenue|street)\b/g, (w) => cap(w))))].join(', ')
+  // no "near …": a well-known place named in the road line (a mosque, graveyard, school, bazar, mor…) is the landmark,
+  // kept in the local name with the English word ("Koborstan Goli" → landmark "Koborstan (graveyard)")
+  if (!out.landmark) {
+    for (const s of leftovers) {
+      for (const [re, en] of PLACE_WORDS) {
+        const m = s.match(re)
+        if (!m) continue
+        // the place name: the words up to and including the place word ("Rajabazar Jame Masjid", "Koborstan")
+        const upto = s.slice(0, (m.index ?? 0) + m[0].length).split(/\s+/).slice(-4).join(' ')
+        out.landmark = `${cap(upto.toLowerCase())}${en && !upto.toLowerCase().includes(en) ? ` (${en})` : ''}`
+        break
+      }
+      if (out.landmark) break
+    }
+  }
+  // Banglish "goli / gali" = lane, "rasta" = road in the road line
+  out.road = out.road.replace(/\b(?:goli|gali|golli)\b/gi, 'Goli (lane)').replace(/\brasta\b/gi, 'Road')
   const filled = (Object.keys(out) as (keyof ParsedAddress)[]).filter((k) => out[k])
   // sure: an area and at least one of house / road numbers, and not much unexplained text
   const loose = leftovers.join(' ').split(' ').filter(Boolean).length

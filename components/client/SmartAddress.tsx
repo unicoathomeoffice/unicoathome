@@ -5,10 +5,10 @@
 // of the area teach the parser (aliases); every saved pinned address teaches the places. Plus a quality bar, the
 // "will show as" line, the zone check and the distance from the hospital.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Check, ClipboardPaste, Loader2, MapPin, Navigation, Sparkles, Wand2, X } from 'lucide-react'
+import { Check, ClipboardPaste, Loader2, MapPin, Navigation, Search, Sparkles, Wand2, X } from 'lucide-react'
 import { api } from './api'
 import { useAiCfg } from './AiAssist'
-import { searchPlace } from './maps'
+import { nearbyLandmarks, reverseGeocode, searchPlaces } from './maps'
 import { findArea, kmBetween, parseAddress, type AddressLearned, type ParsedAddress } from '@/lib/address-parse'
 import { cx } from '@/lib/format'
 
@@ -18,16 +18,64 @@ export type AddressHints = { landmarks: string[]; roads: string[] }
 
 let aliasCache: AddressLearned | null = null
 
+type Near = { name: string; kind: string; m: number }
+/** named places near the pin people use as landmarks (free map data), nearest first, one per name */
+async function nearbyPlaces(lat: number, lng: number): Promise<Near[]> {
+  const seen = new Set<string>()
+  return (await nearbyLandmarks(lat, lng))
+    .map((x) => ({ name: x.name, kind: x.kind, m: Math.round(kmBetween({ lat, lng }, { lat: x.lat, lng: x.lng }) * 1000) }))
+    .filter((x) => x.m <= 400 && !seen.has(x.name.toLowerCase()) && !!seen.add(x.name.toLowerCase()))
+    .sort((a, b) => a.m - b.m)
+    .slice(0, 6)
+}
+
 export function SmartFill({ value: v, zones, onFill, onPin, onHints }: { value: V; zones: string[]; onFill: (patch: Partial<ParsedAddress>, filled: string[]) => void; onPin: (lat: number, lng: number) => void; onHints?: (h: AddressHints) => void }) {
   const ai = useAiCfg()
   const [text, setText] = useState('')
   const [busy, setBusy] = useState<null | 'ai'>(null)
   const [note, setNote] = useState<{ tone: 'ok' | 'warn' | 'err'; text: string } | null>(null)
   const [unsure, setUnsure] = useState(false)
-  const [pin, setPin] = useState<Pin | null>(null)
+  // pin suggestions: the place pinned before (learned) first, then up to 3 map candidates to choose from
+  const [cands, setCands] = useState<Pin[]>([])
   const [pinBusy, setPinBusy] = useState(false)
+  const [searched, setSearched] = useState<null | 'none'>(null)
   const last = useRef<{ text: string; area: string; leftovers: string[]; sent: boolean } | null>(null)
   const dismissed = useRef(new Set<string>())
+  /** the AI's clean "what to search on the map" line for a broken address */
+  const aiQuery = useRef('')
+
+  /**
+   * Find a broken or incomplete address on the map: try the AI's search line, then landmark + area, road + area,
+   * house + road + area, then the area itself (its centre, to move to the door). Up to 3 different places to pick.
+   */
+  const vRef = useRef(v)
+  vRef.current = v
+  async function findOnMap() {
+    const v = vRef.current // the boxes as they are now (a fill a moment ago included)
+    const area = v.area.trim()
+    const road = v.road.split(',').slice(0, 2).join(',').trim()
+    const lm = v.landmark.replace(/\([^)]*\)/g, '').trim()
+    const queries = [aiQuery.current, lm && `${lm}, ${area || 'Dhaka'}`, road && `${road}, ${area}`, area && v.house && road && `${v.house} ${road}, ${area}`, area && `${area}, Dhaka`]
+      .filter((q): q is string => !!q && q.replace(/[ ,]/g, '').length > 3)
+      .map((q) => (/dhaka/i.test(q) ? q : `${q}, Dhaka`))
+    setPinBusy(true)
+    setSearched(null)
+    const found: Pin[] = []
+    try {
+      for (const [i, q] of [...new Set(queries)].entries()) {
+        const areaOnly = area && q.toLowerCase() === `${area}, dhaka`.toLowerCase()
+        for (const m of await searchPlaces(q, 3)) {
+          if (found.some((f) => kmBetween(f, m) < 0.08)) continue
+          found.push({ lat: m.lat, lng: m.lng, label: areaOnly ? `${area} (area centre — move the pin to the door)` : m.full, how: 'map' })
+        }
+        if (found.length >= 3 || (found.length && i >= 1)) break
+      }
+    } finally {
+      setPinBusy(false)
+    }
+    setCands((c) => [...c.filter((x) => x.how === 'learned'), ...found].slice(0, 4))
+    if (!found.length) setSearched('none')
+  }
 
   // the learned area aliases (once per page)
   useEffect(() => {
@@ -56,7 +104,9 @@ export function SmartFill({ value: v, zones, onFill, onPin, onHints }: { value: 
     last.current = { text: t, area: r.area, leftovers: r.leftovers, sent: false }
     apply(r, 'rules')
     setUnsure(!r.sure)
-    setPin(null)
+    setCands([])
+    setSearched(null)
+    aiQuery.current = ''
   }
 
   async function askAi() {
@@ -66,7 +116,8 @@ export function SmartFill({ value: v, zones, onFill, onPin, onHints }: { value: 
     try {
       const r = await api<{ callId: string; text: string; source: string }>('/ai/write', { body: { action: 'address_split', text: t, context: 'general' } })
       const json = r.text.match(/\{[\s\S]*\}/)?.[0]
-      const p = json ? (JSON.parse(json) as Partial<ParsedAddress>) : null
+      const p = json ? (JSON.parse(json) as Partial<ParsedAddress> & { query?: string }) : null
+      aiQuery.current = String(p?.query ?? '').slice(0, 160)
       if (!p) throw new Error('The AI answer could not be read — fill the boxes by hand')
       // "Kalabagan, Dhanmondi" → the one area name the form knows
       const rawArea = String(p.area ?? '')
@@ -75,6 +126,8 @@ export function SmartFill({ value: v, zones, onFill, onPin, onHints }: { value: 
       apply(parsed, 'ai')
       last.current = { text: t, area: parsed.area, leftovers: [], sent: false }
       setUnsure(false)
+      // and straight to the map with the AI's search line (still only suggestions)
+      if (v.lat == null) setTimeout(() => void findOnMap(), 300)
       // a good split is remembered: the same line again is answered free
       if (r.callId) api('/ai/feedback', { body: { callId: r.callId, outcome: 'accepted', input: t, output: r.text } }).catch(() => {})
       window.dispatchEvent(new Event('ai:used'))
@@ -107,6 +160,26 @@ export function SmartFill({ value: v, zones, onFill, onPin, onHints }: { value: 
     return () => clearTimeout(t)
   }, [v.area])
 
+  // the pin is set: landmarks near it and the map's area name, as one-tap chips (free map data)
+  const [near, setNear] = useState<{ places: Near[]; area: string | null; at: string } | null>(null)
+  useEffect(() => {
+    if (v.lat == null || v.lng == null) return setNear(null)
+    const at = `${v.lat.toFixed(5)},${v.lng.toFixed(5)}`
+    if (near?.at === at) return
+    let live = true
+    const t = setTimeout(async () => {
+      const [places, rev] = await Promise.all([nearbyPlaces(v.lat!, v.lng!), reverseGeocode(v.lat!, v.lng!).catch(() => null)])
+      if (!live) return
+      const mapArea = rev?.area ? (findArea(rev.area, zones, aliasCache ?? {})?.area ?? rev.area) : null
+      setNear({ places, area: mapArea, at })
+    }, 700)
+    return () => {
+      live = false
+      clearTimeout(t)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [v.lat, v.lng])
+
   // suggestions for this address: a pin used before (learned), else the map's best match; hints for the area
   const key = `${v.house}|${v.road.split(',')[0]}|${v.area}`
   useEffect(() => {
@@ -117,16 +190,12 @@ export function SmartFill({ value: v, zones, onFill, onPin, onHints }: { value: 
         const r = await api<{ pin: { lat: number; lng: number; n: number; landmark?: string } | null; landmarks: string[]; roads: string[] }>(`/address/suggest?house=${encodeURIComponent(v.house)}&road=${encodeURIComponent(v.road)}&area=${encodeURIComponent(v.area)}`)
         if (!live) return
         onHints?.({ landmarks: r.landmarks, roads: r.roads })
-        if (v.lat != null || dismissed.current.has(key)) return setPin(null)
-        if (r.pin) return setPin({ lat: r.pin.lat, lng: r.pin.lng, label: `Pinned before at this address${r.pin.n > 1 ? ` (${r.pin.n}×)` : ''}${r.pin.landmark ? ` · near ${r.pin.landmark}` : ''}`, how: 'learned' })
-        if (!last.current) return
-        setPinBusy(true)
-        const m = await searchPlace([v.road.split(',').slice(0, 2).join(','), v.area, 'Dhaka'].filter(Boolean).join(', '))
-        if (live && m && v.lat == null) setPin({ lat: m.lat, lng: m.lng, label: `Map match: ${m.full}`, how: 'map' })
+        if (v.lat != null || dismissed.current.has(key)) return setCands([])
+        if (r.pin) return setCands([{ lat: r.pin.lat, lng: r.pin.lng, label: `Pinned before at this address${r.pin.n > 1 ? ` (${r.pin.n}×)` : ''}${r.pin.landmark ? ` · near ${r.pin.landmark}` : ''}`, how: 'learned' }])
+        // after a smart fill: straight to the map candidates
+        if (last.current && live) await findOnMap()
       } catch {
         /* suggestions are optional */
-      } finally {
-        if (live) setPinBusy(false)
       }
     }, 900)
     return () => {
@@ -171,28 +240,67 @@ export function SmartFill({ value: v, zones, onFill, onPin, onHints }: { value: 
         <span className="text-[11.5px] text-slate-400">Free · learns from your corrections</span>
       </div>
       {note && <div className={cx('mt-2 rounded-lg px-2.5 py-1.5 text-[12.5px]', note.tone === 'ok' ? 'bg-[#DCFCE7] text-[#166534]' : note.tone === 'warn' ? 'bg-[#FEF3C7] text-[#92400E]' : 'bg-[#FEE2E2] text-[#B91C1C]')}>{note.text}</div>}
-      {(pin || pinBusy) && v.lat == null && (
-        <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-white px-3 py-2 text-[13px] ring-1 ring-[#BFDBFE]">
-          {pinBusy && !pin ? (
-            <span className="flex items-center gap-1.5 text-slate-500">
-              <Loader2 size={14} className="animate-spin" /> Looking for this address on the map…
-            </span>
-          ) : (
-            pin && (
+      {near && v.lat != null && (near.places.length > 0 || (near.area && near.area.toLowerCase() !== v.area.trim().toLowerCase())) && (
+        <div className="mt-2 rounded-lg bg-white px-3 py-2 text-[12.5px] ring-1 ring-[#BFDBFE]">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <MapPin size={14} className="flex-none text-primary" />
+            <span className="font-semibold text-slate-700">From the pin:</span>
+            {near.area && near.area.toLowerCase() !== v.area.trim().toLowerCase() && (
+              <button type="button" onClick={() => onFill({ area: near.area! }, ['area'])} className={cx('rounded-full px-2.5 py-0.5 font-semibold ring-1', v.area.trim() ? 'bg-[#FEF3C7] text-[#92400E] ring-[#FDE68A]' : 'bg-primary-50 text-primary-700 ring-primary/30')} title={v.area.trim() ? `The pin is in ${near.area}, but the area box says ${v.area} — tap to use the map's area` : 'Use this area'}>
+                {v.area.trim() ? `Pin is in ${near.area} — use it?` : `Area: ${near.area}`}
+              </button>
+            )}
+          </div>
+          {near.places.length > 0 && (
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              <span className="text-slate-500">Landmarks near the pin:</span>
+              {near.places.map((p) => (
+                <button key={p.name} type="button" onClick={() => onFill({ landmark: p.kind && !p.name.toLowerCase().includes(p.kind.split(' ')[0]) ? `${p.name} (${p.kind})` : p.name }, ['landmark'])} className={cx('rounded-full px-2.5 py-0.5 ring-1 hover:bg-primary-50', v.landmark.toLowerCase().includes(p.name.toLowerCase()) ? 'bg-[#DCFCE7] text-[#166534] ring-[#BBF7D0]' : 'bg-slate-50 text-slate-700 ring-slate-200')}>
+                  {p.name} <span className="text-slate-400">· {p.kind ? `${p.kind} · ` : ''}{p.m} m</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      {/* no pin yet: find the place (also for an incomplete or broken address) — candidates to choose from */}
+      {v.lat == null && (cands.length > 0 || pinBusy || searched || v.area.trim() || v.landmark.trim() || v.road.trim()) && (
+        <div className="mt-2 rounded-lg bg-white px-3 py-2 text-[13px] ring-1 ring-[#BFDBFE]">
+          <div className="flex flex-wrap items-center gap-2">
+            <MapPin size={15} className="flex-none text-primary" />
+            <span className="min-w-0 flex-1 font-semibold text-slate-700">{pinBusy ? 'Looking for this address on the map…' : cands.length ? 'Is it one of these? Pick the right place' : searched === 'none' ? 'Not found on the map — try the AI, add a landmark, or drop the pin on the map below' : 'Find this address on the map'}</span>
+            {pinBusy ? (
+              <Loader2 size={15} className="animate-spin text-primary" />
+            ) : (
               <>
-                <MapPin size={15} className={cx('flex-none', pin.how === 'learned' ? 'text-[#16A34A]' : 'text-primary')} />
-                <span className="min-w-0 flex-1 truncate" title={pin.label}>
-                  {pin.how === 'map' ? 'Is this the place? ' : ''}
-                  <b className="font-semibold">{pin.label}</b>
-                </span>
-                <button type="button" onClick={() => (onPin(pin.lat, pin.lng), setPin(null))} className="inline-flex h-8 items-center gap-1 rounded-lg bg-primary px-3 text-[12.5px] font-semibold text-white">
-                  <Check size={14} /> Use this pin
+                <button type="button" onClick={() => void findOnMap()} className="inline-flex h-8 items-center gap-1 rounded-lg bg-white px-2.5 text-[12.5px] font-semibold text-primary-700 ring-1 ring-primary/40 hover:bg-primary-50">
+                  <Search size={13} /> {cands.length ? 'Search again' : 'Find on map'}
                 </button>
-                <button type="button" onClick={() => (dismissed.current.add(key), setPin(null))} className="flex size-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100" aria-label="Not this place">
-                  <X size={14} />
-                </button>
+                {ai.enabled && text.trim().length >= 4 && (
+                  <button type="button" disabled={!!busy} onClick={askAi} className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#F5F3FF] px-2.5 text-[12.5px] font-semibold text-[#6D28D9] ring-1 ring-[#DDD6FE] hover:bg-[#EDE9FE] disabled:opacity-50" title="The AI reads a broken or incomplete address, fixes the boxes and searches the map with a clean line">
+                    {busy === 'ai' ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} AI: read & find
+                  </button>
+                )}
               </>
-            )
+            )}
+          </div>
+          {cands.length > 0 && (
+            <div className="mt-1.5 flex flex-col gap-1">
+              {cands.map((c, i) => (
+                <div key={`${c.lat},${c.lng}`} className="flex items-center gap-2 rounded-md px-1 py-1 hover:bg-slate-50">
+                  <span className={cx('flex size-5 flex-none items-center justify-center rounded-full text-[11px] font-bold text-white', c.how === 'learned' ? 'bg-[#16A34A]' : 'bg-primary')}>{c.how === 'learned' ? '✓' : i + 1}</span>
+                  <span className="min-w-0 flex-1 truncate text-[12.5px]" title={c.label}>
+                    {c.label}
+                  </span>
+                  <button type="button" onClick={() => (onPin(c.lat, c.lng), setCands([]))} className="inline-flex h-7 flex-none items-center gap-1 rounded-md bg-primary px-2.5 text-[12px] font-semibold text-white">
+                    <Check size={13} /> Use
+                  </button>
+                </div>
+              ))}
+              <button type="button" onClick={() => (dismissed.current.add(key), setCands([]))} className="self-start text-[11.5px] font-semibold text-slate-400 hover:text-slate-600">
+                <X size={11} className="inline" /> None of these
+              </button>
+            </div>
           )}
         </div>
       )}

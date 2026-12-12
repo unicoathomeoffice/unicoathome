@@ -119,6 +119,44 @@ async function photonSuggest(input: string, signal: AbortSignal): Promise<Sugges
   })
 }
 
+/** Up to `n` map matches for a typed address (free OpenStreetMap search), biased to Dhaka */
+export async function searchPlaces(q: string, n = 3): Promise<(PickedPlace & { main: string })[]> {
+  const ctrl = new AbortController()
+  const t = setTimeout(() => ctrl.abort(), 8000)
+  try {
+    const list = (await photonSuggest(q, ctrl.signal)).slice(0, n)
+    const out: (PickedPlace & { main: string })[] = []
+    for (const s of list) {
+      const p = await s.pick()
+      if (p) out.push({ ...p, main: s.main })
+    }
+    return out
+  } catch {
+    return []
+  } finally {
+    clearTimeout(t)
+  }
+}
+
+/** Named places near a point people use as landmarks (mosque, school, bazar, bus stop…) — free OpenStreetMap data */
+export async function nearbyLandmarks(lat: number, lng: number): Promise<{ name: string; kind: string; lat: number; lng: number }[]> {
+  try {
+    reportUsage('osm', 'photon_reverse')
+    const tags = ['amenity', 'leisure', 'shop:mall', 'shop:supermarket', 'highway:bus_stop', 'tourism']
+    const res = await fetch(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lng}&limit=15&radius=0.3&lang=en&${tags.map((x) => `osm_tag=${x}`).join('&')}`)
+    if (!res.ok) return []
+    const { features = [] } = await res.json()
+    const kind = (p: any) =>
+      p.osm_value === 'place_of_worship' ? 'place of worship' : p.osm_value === 'fuel' ? 'petrol pump' : p.osm_value === 'bus_stop' ? 'bus stop' : String(p.osm_value ?? '').replace(/_/g, ' ')
+    return features
+      .filter((f: any) => f.properties?.name)
+      .map((f: any) => ({ name: String(f.properties.name), kind: kind(f.properties), lat: f.geometry?.coordinates?.[1], lng: f.geometry?.coordinates?.[0] }))
+      .filter((x: any) => x.lat != null)
+  } catch {
+    return []
+  }
+}
+
 /** The best map match for a typed address (free OpenStreetMap search) — the smart fill's "Is this the place?" */
 export async function searchPlace(q: string): Promise<(PickedPlace & { main: string }) | null> {
   const ctrl = new AbortController()
