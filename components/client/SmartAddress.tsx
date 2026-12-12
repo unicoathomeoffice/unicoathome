@@ -317,11 +317,12 @@ export function SmartFill({ value: v, zones, onFill, onPin, onHints }: { value: 
         </div>
       )}
       {/* no pin yet: find the place (also for an incomplete or broken address) — candidates to choose from */}
-      {v.lat == null && (cands.length > 0 || pinBusy || searched || v.area.trim() || v.landmark.trim() || v.road.trim()) && (
+      {/* always there when the form has an address — also with a pin already set (to check it or find a better one) */}
+      {(cands.length > 0 || pinBusy || searched || webBusy || !!web || anyAddress().length >= 4) && (
         <div className="mt-2 rounded-lg bg-white px-3 py-2 text-[13px] ring-1 ring-[#BFDBFE]">
           <div className="flex flex-wrap items-center gap-2">
             <MapPin size={15} className="flex-none text-primary" />
-            <span className="min-w-0 flex-1 font-semibold text-slate-700">{pinBusy ? 'Looking for this address on the map…' : cands.length ? 'Is it one of these? Pick the right place' : searched === 'none' ? 'Not found on the map — try the AI, add a landmark, or drop the pin on the map below' : 'Find this address on the map'}</span>
+            <span className="min-w-0 flex-1 font-semibold text-slate-700">{pinBusy ? 'Looking for this address on the map…' : cands.length ? (v.lat != null ? 'Is it one of these? Use moves the pin there' : 'Is it one of these? Pick the right place') : searched === 'none' ? 'Not found on the map — try the AI, the web, add a landmark, or drop the pin on the map below' : v.lat != null ? 'A pin is set — check it with the AI or the web' : 'Find this address on the map'}</span>
             {pinBusy ? (
               <Loader2 size={15} className="animate-spin text-primary" />
             ) : (
