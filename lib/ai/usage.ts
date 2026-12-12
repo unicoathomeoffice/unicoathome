@@ -37,8 +37,9 @@ export async function liveUsage(userId: string) {
     memo(`ai:mine:${userId}`, 15_000, () => spend(dayRange(isoDay()).start, userId)),
   ])
   const dailyUsd = s.dailyUsd > 0 ? s.dailyUsd : s.monthlyUsd / 15
+  const keySet = await aiKeySet()
   const economy = s.economy || (s.monthlyUsd > 0 && month.usd >= (s.monthlyUsd * s.economyAtPct) / 100)
-  return { today, month, mine, limits: { monthlyUsd: s.monthlyUsd, dailyUsd, perUserDaily: s.perUserDaily }, economy, enabled: s.enabled && aiKeySet(), keySet: aiKeySet(), bdtPerUsd: s.bdtPerUsd }
+  return { today, month, mine, limits: { monthlyUsd: s.monthlyUsd, dailyUsd, perUserDaily: s.perUserDaily }, economy, enabled: s.enabled && keySet, keySet, bdtPerUsd: s.bdtPerUsd }
 }
 
 export class AiLimit extends Error {}
@@ -47,7 +48,7 @@ export class AiLimit extends Error {}
 export async function checkLimits(user: SessionUser, action: string) {
   const s = (await getSettings()).ai
   if (!s.enabled) throw new AiLimit('AI writing help is switched off — an admin can switch it on in Settings → AI')
-  if (!aiKeySet()) throw new AiLimit('AI is not set up — add DEEPSEEK_API_KEY')
+  if (!(await aiKeySet())) throw new AiLimit('AI is not set up — an admin adds the DeepSeek API key in Settings → AI writing help')
   if ((s.off ?? []).includes(action)) throw new AiLimit('This AI action is switched off in Settings → AI')
   const u = await liveUsage(user.id)
   if (s.monthlyUsd > 0 && u.month.usd >= s.monthlyUsd) throw new AiLimit('Monthly AI budget reached — an admin can raise it in Settings → AI')

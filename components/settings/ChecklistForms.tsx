@@ -276,8 +276,14 @@ export function ChecklistForms({ initial, services, org }: { initial: CkForm[]; 
                       ))}
                     </div>
                   </div>
-                  <Toggle on={f.common} onChange={(v) => set({ common: v })} label="Include shared sections (before leaving, arrival & safety, infection control, handover)" />
-                  <Toggle on={!!f.rx} onChange={(v) => set({ rx: v })} label="Add a blank prescription (Rx) page after the checklist" />
+                  <label className="flex cursor-pointer items-center gap-3 text-[13px]">
+                    <Toggle on={f.common} onChange={(v) => set({ common: v })} label="Include shared sections" />
+                    <span>Include shared sections (before leaving, arrival &amp; safety, vitals &amp; red flags, infection control, handover)</span>
+                  </label>
+                  <label className="flex cursor-pointer items-center gap-3 text-[13px]">
+                    <Toggle on={!!f.rx} onChange={(v) => set({ rx: v })} label="Blank prescription page" />
+                    <span>Add a blank prescription (Rx) page after the checklist</span>
+                  </label>
                 </div>
               </div>
             )}

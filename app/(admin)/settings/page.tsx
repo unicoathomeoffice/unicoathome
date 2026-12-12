@@ -35,7 +35,7 @@ const ENV: { key: string; need: 'required' | 'email' | 'recommended' | 'optional
   { key: 'CRON_SECRET', need: 'recommended', what: 'Lets Vercel Cron run the sweep / digest jobs' },
   { key: 'WA_DEFAULT_COUNTRY', need: 'optional', what: 'Country code for WhatsApp numbers (default 880)' },
   { key: 'HOSPITAL_PHONE', need: 'optional', what: 'Hotline shown in messages (can also be set here)' },
-  { key: 'DEEPSEEK_API_KEY', need: 'optional', what: 'AI writing help (Settings → AI writing help) — DeepSeek platform key' },
+  { key: 'DEEPSEEK_API_KEY', need: 'optional', what: 'AI writing help — or save the key in Settings → AI writing help (stored encrypted)' },
 ]
 
 /** "0 14 * * *" (UTC) → "daily 20:00" (Dhaka) */

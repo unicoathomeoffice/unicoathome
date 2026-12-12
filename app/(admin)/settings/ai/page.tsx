@@ -3,11 +3,11 @@ import { requireWebUser } from '@/lib/auth'
 import { getSettings } from '@/lib/settings'
 import { canOpenSettings } from '@/lib/constants'
 import { aiReport } from '@/lib/ai/usage'
-import { aiKeySet } from '@/lib/ai/deepseek'
+import { aiKeyInfo, aiKeySet } from '@/lib/ai/deepseek'
 import { AI_ACTIONS } from '@/lib/ai/actions'
 import { AdminPage } from '@/components/admin/AdminPage'
 import { Bars, Card, CardHeader, Tag } from '@/components/ui'
-import { AiSettingsForm, AiTestButton, AiLearned } from '@/components/admin-settings/AiClient'
+import { AiSettingsForm, AiKeyCard, AiLearned } from '@/components/admin-settings/AiClient'
 import { cx } from '@/lib/format'
 
 export const metadata = { title: 'AI writing help · Unico HomeCare' }
@@ -22,14 +22,14 @@ export default async function AiSettingsPage() {
   const user = await requireWebUser()
   if (!canOpenSettings(user)) redirect('/dashboard?denied=1')
   const s = await getSettings()
-  const r = await aiReport(30)
+  const [r, keySet, keyInfo] = await Promise.all([aiReport(30), aiKeySet(), aiKeyInfo()])
   const rate = s.ai.bdtPerUsd
   const dailyUsd = s.ai.dailyUsd > 0 ? s.ai.dailyUsd : s.ai.monthlyUsd / 15
   const monthPct = s.ai.monthlyUsd > 0 ? Math.min(100, (r.month.usd / s.ai.monthlyUsd) * 100) : 0
   const freeShare = r.month.calls ? Math.round(((r.month.calls - r.month.aiCalls) / r.month.calls) * 100) : 0
   const days = Array.from({ length: 30 }, (_, i) => new Date(Date.now() - (29 - i) * 86400_000).toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' }))
   const series = days.map((d) => r.series.find((x: any) => x._id === d)?.usd ?? 0)
-  const status = !aiKeySet() ? (['Not set up · add DEEPSEEK_API_KEY', 'red'] as const) : !s.ai.enabled ? (['Switched off', 'slate'] as const) : monthPct >= 100 ? (['Monthly budget used', 'red'] as const) : monthPct >= s.ai.economyAtPct || s.ai.economy ? (['Economy mode', 'amber'] as const) : (['On', 'green'] as const)
+  const status = !keySet ? (['Not set up · add the API key', 'red'] as const) : !s.ai.enabled ? (['Switched off', 'slate'] as const) : monthPct >= 100 ? (['Monthly budget used', 'red'] as const) : monthPct >= s.ai.economyAtPct || s.ai.economy ? (['Economy mode', 'amber'] as const) : (['On', 'green'] as const)
 
   return (
     <AdminPage title="AI writing help" crumbs="Settings">
@@ -175,9 +175,7 @@ export default async function AiSettingsPage() {
           <AiLearned />
         </div>
         <div className="flex flex-col gap-5">
-          <Card>
-            <CardHeader title="Connection" sub={aiKeySet() ? 'DEEPSEEK_API_KEY is set (the key itself is never shown)' : 'Add DEEPSEEK_API_KEY in Vercel → Project → Environment Variables (and .env.local), then redeploy.'} right={<AiTestButton disabled={!aiKeySet()} />} />
-          </Card>
+          <AiKeyCard initial={keyInfo} />
           <AiSettingsForm initial={JSON.parse(JSON.stringify(s.ai))} actions={AI_ACTIONS.map((a) => ({ id: a.id, label: a.label, prompt: a.prompt }))} />
         </div>
       </div>

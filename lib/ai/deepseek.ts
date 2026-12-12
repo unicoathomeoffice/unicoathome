@@ -1,4 +1,6 @@
 import 'server-only'
+import { IntegrationSecret } from '../models'
+import { decryptIntegration, encryptIntegration } from '../integration-secrets'
 
 // DeepSeek chat completions (OpenAI-compatible). Only lib/ai/service.ts calls this — and only when a person pressed an
 // AI button (POST /api/v1/ai/write, or the Settings → AI "Test" button). Key: env DEEPSEEK_API_KEY.
@@ -6,11 +8,51 @@ import 'server-only'
 export type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string }
 export type ChatResult = { text: string; usage: { prompt: number; completion: number; cacheHit: number } }
 
-export const aiKeySet = () => !!process.env.DEEPSEEK_API_KEY
+// The key: env DEEPSEEK_API_KEY (Vercel), or the one an admin saved in Settings → AI — kept encrypted in
+// integration_secrets and never sent back to anyone (only its last 4 characters are shown).
+const SECRET_ID = 'deepseek'
+const AAD = 'deepseek:v1'
+let cached: { at: number; key: string | null } | null = null
+
+async function savedKey(): Promise<string | null> {
+  if (cached && Date.now() - cached.at < 60_000) return cached.key
+  const row = await IntegrationSecret.findById(SECRET_ID).select('+encrypted').lean<any>()
+  const key = row?.encrypted ? decryptIntegration<{ key: string }>(row.encrypted, AAD).key : null
+  cached = { at: Date.now(), key }
+  return key
+}
+
+async function aiKey(): Promise<string | null> {
+  return process.env.DEEPSEEK_API_KEY || (await savedKey().catch(() => null))
+}
+
+export async function aiKeySet() {
+  return !!(await aiKey())
+}
+
+/** where the key comes from, its last 4 characters and when it was saved — never the key itself */
+export async function aiKeyInfo(): Promise<{ source: 'env' | 'saved' | null; last4: string | null; savedAt: string | null; error?: string }> {
+  if (process.env.DEEPSEEK_API_KEY) return { source: 'env', last4: process.env.DEEPSEEK_API_KEY.slice(-4), savedAt: null }
+  const row = await IntegrationSecret.findById(SECRET_ID).select('+encrypted updatedAt').lean<any>()
+  if (!row) return { source: null, last4: null, savedAt: null }
+  try {
+    const k = decryptIntegration<{ key: string }>(row.encrypted, AAD).key
+    return { source: 'saved', last4: k.slice(-4), savedAt: row.updatedAt ? new Date(row.updatedAt).toISOString() : null }
+  } catch (e: any) {
+    return { source: null, last4: null, savedAt: null, error: e?.message }
+  }
+}
+
+/** save (or replace) the key — encrypted; null removes it */
+export async function saveAiKey(key: string | null, userId: string) {
+  if (key == null) await IntegrationSecret.deleteOne({ _id: SECRET_ID })
+  else await IntegrationSecret.updateOne({ _id: SECRET_ID }, { encrypted: encryptIntegration({ key }, AAD), updatedBy: userId }, { upsert: true })
+  cached = null
+}
 
 export async function chat(messages: ChatMessage[], opts: { model?: string; maxTokens: number; temperature?: number; timeoutMs?: number }): Promise<ChatResult> {
-  const key = process.env.DEEPSEEK_API_KEY
-  if (!key) throw new Error('AI is not set up — add DEEPSEEK_API_KEY')
+  const key = await aiKey()
+  if (!key) throw new Error('AI is not set up — add the DeepSeek API key in Settings → AI writing help')
   const ctrl = new AbortController()
   const t = setTimeout(() => ctrl.abort(), opts.timeoutMs ?? 25_000)
   try {

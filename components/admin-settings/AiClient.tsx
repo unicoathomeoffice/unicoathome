@@ -28,6 +28,99 @@ type AiSettings = {
   prompts: Record<string, string>
 }
 
+/** a switch with its text beside it (the Toggle's own label is for screen readers only) */
+function Switch({ on, onChange, label, sub }: { on: boolean; onChange: (v: boolean) => void; label: string; sub?: string }) {
+  return (
+    <div className="flex items-start gap-3">
+      <Toggle on={on} onChange={onChange} label={label} />
+      <button type="button" onClick={() => onChange(!on)} className="min-w-0 flex-1 pt-1 text-left">
+        <span className="block text-[13px] font-semibold text-slate-800">{label}</span>
+        {sub && <span className="block text-[11.5px] leading-[15px] text-slate-500">{sub}</span>}
+      </button>
+    </div>
+  )
+}
+
+type KeyInfo = { source: 'env' | 'saved' | null; last4: string | null; savedAt: string | null; error?: string }
+
+/** The DeepSeek API key: paste to save or replace — stored encrypted, never shown again (only its last 4 characters). */
+export function AiKeyCard({ initial }: { initial: KeyInfo }) {
+  const router = useRouter()
+  const toast = useToast()
+  const [info, setInfo] = useState<KeyInfo>(initial)
+  const [key, setKey] = useState('')
+  const [edit, setEdit] = useState(!initial.source)
+  const [busy, setBusy] = useState(false)
+  async function save(value: string | null) {
+    setBusy(true)
+    try {
+      const r = await api<KeyInfo>('/ai/key', { method: 'PUT', body: { key: value } })
+      setInfo(r)
+      setKey('')
+      setEdit(!r.source)
+      toast(value ? 'Key saved — press Test to check it' : 'Key removed', 'ok')
+      router.refresh()
+    } catch (e: any) {
+      toast(e.message, 'err')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Card>
+      <CardHeader title="DeepSeek API key" sub="Stored encrypted. Nobody can see or copy it back — you can only replace or remove it." right={<AiTestButton disabled={!info.source} />} />
+      {info.error && <div className="mb-3 rounded-lg bg-[#FEF2F2] px-3 py-2 text-[12.5px] text-[#B91C1C]">{info.error}</div>}
+      <div className="mb-3 flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2.5 text-[13px]">
+        <span className={cx('size-2.5 flex-none rounded-full', info.source ? 'bg-[#16A34A]' : 'bg-[#DC2626]')} />
+        {info.source === 'env' ? (
+          <span>
+            Set in Vercel (<code>DEEPSEEK_API_KEY</code>) · ends with <b>••••{info.last4}</b>
+          </span>
+        ) : info.source === 'saved' ? (
+          <span>
+            Saved here · ends with <b>••••{info.last4}</b>
+            {info.savedAt && <span className="text-slate-500"> · {new Date(info.savedAt).toLocaleDateString('en-GB', { timeZone: 'Asia/Dhaka', day: 'numeric', month: 'short', year: 'numeric' })}</span>}
+          </span>
+        ) : (
+          <span className="text-[#B91C1C]">No key — AI buttons answer &ldquo;not set up&rdquo;</span>
+        )}
+      </div>
+      {info.source === 'env' ? (
+        <div className="text-[12px] text-slate-500">The Vercel variable is used. To change it, edit it in Vercel → Project → Settings → Environment Variables.</div>
+      ) : edit ? (
+        <form
+          className="flex flex-col gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (key.trim()) void save(key.trim())
+          }}
+        >
+          <input type="password" autoComplete="off" spellCheck={false} className="hc-input" value={key} onChange={(e) => setKey(e.target.value)} placeholder="sk-…  (platform.deepseek.com → API keys)" />
+          <div className="flex gap-2">
+            <button type="submit" disabled={busy || !key.trim()} className={btnClass('p')}>
+              {busy ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Save key
+            </button>
+            {info.source && (
+              <button type="button" onClick={() => { setEdit(false); setKey('') }} className={btnClass('o')}>
+                Cancel
+              </button>
+            )}
+          </div>
+        </form>
+      ) : (
+        <div className="flex gap-2">
+          <button type="button" onClick={() => setEdit(true)} className={btnClass('o')}>
+            Replace key
+          </button>
+          <button type="button" disabled={busy} onClick={() => confirm('Remove the DeepSeek key? AI stops working until a new key is saved.') && save(null)} className={btnClass('o')}>
+            <Trash2 size={16} /> Remove
+          </button>
+        </div>
+      )}
+    </Card>
+  )
+}
+
 function Num({ label, value, onChange, step = 1, suffix, hint }: { label: string; value: number; onChange: (n: number) => void; step?: number; suffix?: string; hint?: string }) {
   return (
     <label className="flex flex-col gap-1">
@@ -69,19 +162,19 @@ export function AiSettingsForm({ initial, actions }: { initial: AiSettings; acti
     <Card>
       <CardHeader title="Limits & switches" sub="Applied at once to every AI press" />
       <div className="flex flex-col gap-3">
-        <Toggle on={v.enabled} onChange={(x) => set({ enabled: x })} label="AI writing help is on" />
+        <Switch on={v.enabled} onChange={(x) => set({ enabled: x })} label="AI writing help is on" sub="Off = no AI buttons anywhere" />
         <div className="grid grid-cols-2 gap-3">
           <Num label="Monthly budget" value={v.monthlyUsd} step={0.5} suffix="US$" onChange={(n) => set({ monthlyUsd: n })} hint={`≈ ৳${Math.round(v.monthlyUsd * v.bdtPerUsd)}`} />
           <Num label="Daily budget" value={v.dailyUsd} step={0.1} suffix="US$" onChange={(n) => set({ dailyUsd: n })} hint={v.dailyUsd > 0 ? undefined : `auto: $${(v.monthlyUsd / 15).toFixed(2)} (monthly ÷ 15)`} />
           <Num label="Presses per person per day" value={v.perUserDaily} onChange={(n) => set({ perUserDaily: Math.round(n) })} hint="0 = no cap" />
           <Num label="Economy mode from" value={v.economyAtPct} suffix="% of month" onChange={(n) => set({ economyAtPct: Math.round(n) })} hint="shorter answers; visit tools for admins only" />
         </div>
-        <Toggle on={v.economy} onChange={(x) => set({ economy: x })} label="Economy mode now (shorter answers, heavy tools for admins only)" />
-        <Toggle on={v.maskPatientData} onChange={(x) => set({ maskPatientData: x })} label="Hide patient names, numbers, UHID and address from DeepSeek" />
+        <Switch on={v.economy} onChange={(x) => set({ economy: x })} label="Economy mode now" sub="Shorter answers; visit summary, handover, follow-up and reply suggestions for admins only" />
+        <Switch on={v.maskPatientData} onChange={(x) => set({ maskPatientData: x })} label="Hide patient data from DeepSeek" sub="Names, phone numbers, UHID, request number and address are replaced before sending and put back after" />
         <div className="mt-1 text-[12px] font-bold uppercase tracking-wide text-slate-500">Learning (makes it cheaper)</div>
-        <Toggle on={v.memory} onChange={(x) => set({ memory: x })} label="Remember accepted answers — the same request is free next time" />
-        <Toggle on={v.dictionary} onChange={(x) => set({ dictionary: x })} label="Learn spelling / Banglish words — 'Fix spelling only' without AI when it can" />
-        <Toggle on={v.suggestions} onChange={(x) => set({ suggestions: x })} label="'Common here' chips — the most accepted wordings per box" />
+        <Switch on={v.memory} onChange={(x) => set({ memory: x })} label="Remember accepted answers" sub="The same request next time is answered free" />
+        <Switch on={v.dictionary} onChange={(x) => set({ dictionary: x })} label="Learn spelling and Banglish words" sub="'Fix spelling only' works without AI when it knows every word" />
+        <Switch on={v.suggestions} onChange={(x) => set({ suggestions: x })} label="'Common here' suggestions" sub="The most accepted wordings for each box, one click, free" />
         <Num label="Keep learned data for" value={v.retentionMonths} suffix="months" onChange={(n) => set({ retentionMonths: Math.max(1, Math.round(n)) })} />
         <div className="mt-1 text-[12px] font-bold uppercase tracking-wide text-slate-500">Prices · US$ per 1M tokens</div>
         <div className="grid grid-cols-3 gap-2">
