@@ -10,6 +10,7 @@ import { api } from './api'
 import { useAiCfg } from './AiAssist'
 import { nearbyLandmarks, reverseGeocode, searchPlaces } from './maps'
 import { findArea, kmBetween, parseAddress, type AddressLearned, type ParsedAddress } from '@/lib/address-parse'
+import { BD_DISTRICTS } from '@/lib/dhaka-areas'
 import { cx } from '@/lib/format'
 
 type V = { road: string; house: string; flat: string; area: string; landmark: string; lat: number | null; lng: number | null }
@@ -55,15 +56,17 @@ export function SmartFill({ value: v, zones, onFill, onPin, onHints }: { value: 
     const area = v.area.trim()
     const road = v.road.split(',').slice(0, 2).join(',').trim()
     const lm = v.landmark.replace(/\([^)]*\)/g, '').trim()
-    const queries = [aiQuery.current, lm && `${lm}, ${area || 'Dhaka'}`, road && `${road}, ${area}`, area && v.house && road && `${v.house} ${road}, ${area}`, area && `${area}, Dhaka`]
+    const outside = (q: string) => BD_DISTRICTS.some((d) => d !== 'Dhaka' && new RegExp(`\\b${d.replace(/[^a-z ]/gi, '')}\\b`, 'i').test(q))
+    const queries = [aiQuery.current, lm && `${lm}, ${area || 'Dhaka'}`, road && `${road}, ${area}`, area && v.house && road && `${v.house} ${road}, ${area}`, area && (outside(area) ? area : `${area}, Dhaka`)]
       .filter((q): q is string => !!q && q.replace(/[ ,]/g, '').length > 3)
-      .map((q) => (/dhaka/i.test(q) ? q : `${q}, Dhaka`))
+      // outside Dhaka (a district named): search all Bangladesh, not "…, Dhaka"
+      .map((q) => (/dhaka|bangladesh/i.test(q) || outside(q) ? q : `${q}, Dhaka`))
     setPinBusy(true)
     setSearched(null)
     const found: Pin[] = []
     try {
       for (const [i, q] of [...new Set(queries)].entries()) {
-        const areaOnly = area && q.toLowerCase() === `${area}, dhaka`.toLowerCase()
+        const areaOnly = area && (q.toLowerCase() === `${area}, dhaka`.toLowerCase() || q.toLowerCase() === area.toLowerCase())
         for (const m of await searchPlaces(q, 3)) {
           if (found.some((f) => kmBetween(f, m) < 0.08)) continue
           found.push({ lat: m.lat, lng: m.lng, label: areaOnly ? `${area} (area centre — move the pin to the door)` : m.full, how: 'map' })
@@ -110,9 +113,11 @@ export function SmartFill({ value: v, zones, onFill, onPin, onHints }: { value: 
     aiQuery.current = ''
   }
 
+  /** the address to read: what was pasted in the smart-fill box, else what is already in the form's boxes */
+  const anyAddress = () => text.trim() || [v.house && `House ${v.house}`, v.flat && `Flat ${v.flat}`, v.road, v.area, v.landmark && `near ${v.landmark}`].filter((x) => x && String(x).trim()).join(', ')
   async function askAi() {
-    const t = text.trim()
-    if (t.length < 4) return
+    const t = anyAddress()
+    if (t.length < 4) return setNote({ tone: 'warn', text: 'Type or paste the address first' })
     setBusy('ai')
     try {
       const r = await api<{ callId: string; text: string; source: string }>('/ai/write', { body: { action: 'address_split', text: t, context: 'general' } })
@@ -123,7 +128,9 @@ export function SmartFill({ value: v, zones, onFill, onPin, onHints }: { value: 
       // "Kalabagan, Dhanmondi" → the one area name the form knows
       const rawArea = String(p.area ?? '')
       const area = findArea(rawArea, zones, aliasCache ?? {})?.area ?? rawArea.split(',')[0].trim()
-      const parsed: ParsedAddress = { house: String(p.house ?? ''), flat: String(p.flat ?? ''), road: String(p.road ?? ''), area, landmark: String(p.landmark ?? '') }
+      // a part the AI left empty comes from the free reader (e.g. the village line)
+      const rules = parseAddress(t, zones, aliasCache ?? {})
+      const parsed: ParsedAddress = { house: String(p.house || rules.house || ''), flat: String(p.flat || rules.flat || ''), road: String(p.road || rules.road || ''), area: area || rules.area, landmark: String(p.landmark || rules.landmark || '') }
       apply(parsed, 'ai')
       last.current = { text: t, area: parsed.area, leftovers: [], sent: false }
       setUnsure(false)
@@ -289,9 +296,9 @@ export function SmartFill({ value: v, zones, onFill, onPin, onHints }: { value: 
                 <button type="button" onClick={() => void findOnMap()} className="inline-flex h-8 items-center gap-1 rounded-lg bg-white px-2.5 text-[12.5px] font-semibold text-primary-700 ring-1 ring-primary/40 hover:bg-primary-50">
                   <Search size={13} /> {cands.length ? 'Search again' : 'Find on map'}
                 </button>
-                {ai.enabled && text.trim().length >= 4 && (
-                  <button type="button" disabled={!!busy} onClick={askAi} className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#F5F3FF] px-2.5 text-[12.5px] font-semibold text-[#6D28D9] ring-1 ring-[#DDD6FE] hover:bg-[#EDE9FE] disabled:opacity-50" title="The AI reads a broken or incomplete address, fixes the boxes and searches the map with a clean line">
-                    {busy === 'ai' ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} AI: read & find
+                {ai.enabled && anyAddress().length >= 4 && (
+                  <button type="button" disabled={!!busy} onClick={askAi} className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#7C3AED] px-3 text-[12.5px] font-semibold text-white hover:bg-[#6D28D9] disabled:opacity-50" title="The AI reads the address (also a broken or incomplete one), fixes the boxes and finds the place on the map">
+                    {busy === 'ai' ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} AI: find this address
                   </button>
                 )}
               </>

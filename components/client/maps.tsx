@@ -119,12 +119,20 @@ async function photonSuggest(input: string, signal: AbortSignal): Promise<Sugges
   })
 }
 
-/** Up to `n` map matches for a typed address (free OpenStreetMap search), biased to Dhaka */
+/**
+ * Up to `n` map matches for a typed address: Google Maps first (it knows villages, lanes and small places in
+ * Bangladesh) while its allowance lasts (Settings → Maps), else the free OpenStreetMap search.
+ */
 export async function searchPlaces(q: string, n = 3): Promise<(PickedPlace & { main: string })[]> {
   const ctrl = new AbortController()
-  const t = setTimeout(() => ctrl.abort(), 8000)
+  const t = setTimeout(() => ctrl.abort(), 10000)
   try {
-    const list = (await photonSuggest(q, ctrl.signal)).slice(0, n)
+    let list: Suggestion[] = []
+    if ((await googleUsable('places_autocomplete').catch(() => false)) && (await googleUsable('places_details').catch(() => false))) {
+      // each picked Google place is one Places details call — at most 2
+      list = (await googleSuggest(q).catch(() => [])).slice(0, Math.min(n, 2))
+    }
+    if (!list.length) list = (await photonSuggest(q, ctrl.signal)).slice(0, n)
     const out: (PickedPlace & { main: string })[] = []
     for (const s of list) {
       const p = await s.pick()
