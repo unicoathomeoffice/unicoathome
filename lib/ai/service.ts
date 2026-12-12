@@ -7,11 +7,11 @@ import { audit } from '../audit'
 import { ApiError, bad, forbidden } from '../api'
 import { memo } from '../memo'
 import { date as fmtDate, time as fmtTime } from '../format'
-import { AI_RULES, aiAction, capTokens, PATIENT_FACING, type AiActionId } from './actions'
+import { AI_RULES, aiAction, capTokens, EXACT_ACTIONS, PATIENT_FACING, type AiActionId } from './actions'
 import { chat, type ChatMessage } from './deepseek'
 import { mask, unmask, type Known } from './privacy'
 import { checkLimits, costOf, recordCall, AiLimit } from './usage'
-import { commonFor, dictionaryFix, learn, learnExample, learnWords, memoryRejected, memoryUsed, recall, sameText } from './memory'
+import { commonFor, dictionaryFix, learn, learnExample, learnWords, memoryRejected, memoryUsed, normText, recall, sameText } from './memory'
 import type { SessionUser } from '../auth'
 
 type Meta = Parameters<typeof audit>[5]
@@ -251,7 +251,8 @@ export async function aiWrite(user: SessionUser, input: z.infer<typeof AiWriteIn
     const cut = res.finish === 'length'
     const raw = res.text.trim()
     // "nothing to change": the model said NO_CHANGE, or gave the text back as it was
-    const same = !!act.rewrite && !!raw && (/^\W*NO[_ ]CHANGE/i.test(raw) || sameText(raw, maskedIn))
+    // ...or only capitals / punctuation changed: nothing worth replacing for a tone or shape action
+    const same = !!act.rewrite && !!raw && (/^\W*NO[_ ]?CHANGE\b/i.test(raw) || sameText(raw, maskedIn) || (!EXACT_ACTIONS.includes(act.id) && normText(raw) === normText(maskedIn)))
     const cost = costOf(used, s.prices)
     const call = await recordCall({ userId: user.id, userName: user.name, action: act.id, context: input.context, requestId: input.requestId, source: 'ai', promptTokens: used.prompt, completionTokens: used.completion, cacheHitTokens: used.cacheHit, costUsd: cost, ms: Date.now() - started, ...(raw ? {} : { ok: false, error: 'empty answer' }), ...(same ? { outcome: 'unchanged' } : {}) })
     await audit(user, 'ai.write', 'ai', String(call._id), { after: { action: act.id, box: input.context, tokens: used.prompt + used.completion, costUsd: Number(cost.toFixed(6)), ...(same ? { result: 'no change needed' } : cut ? { result: 'cut short' } : {}) }, label: act.label }, meta)

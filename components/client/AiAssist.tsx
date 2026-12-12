@@ -6,8 +6,9 @@
 import { createContext, forwardRef, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
 import { Check, CornerDownLeft, Loader2, RotateCcw, Sparkles, ThumbsDown, ThumbsUp, Undo2, X } from 'lucide-react'
 import { api } from './api'
-import { actionsFor, aiAction, estimateUsd, type AiAction, type AiContext } from '@/lib/ai/actions'
+import { actionsFor, aiAction, estimateUsd, isLabelledSheet, SHEET_OFF, type AiAction, type AiContext } from '@/lib/ai/actions'
 import { cx } from '@/lib/format'
+import { changeCount, wordDiff } from './wordDiff'
 
 type AiCfg = { enabled: boolean; prices: { input: number; output: number }; bdtPerUsd: number; off: string[]; canManage?: boolean }
 const AiCtx = createContext<AiCfg>({ enabled: false, prices: { input: 0.28, output: 0.42 }, bdtPerUsd: 120, off: [] })
@@ -61,7 +62,16 @@ export function useAiAssist({ get, put, context = 'general', requestId, patientI
   const [confirmAct, setConfirmAct] = useState<{ act: AiAction; est: number } | null>(null)
   const [instr, setInstr] = useState('')
   const [chips, setChips] = useState<string[] | null>(null)
-  const actions = useMemo(() => actionsFor(context, cfg.off), [context, cfg.off])
+  const all = useMemo(() => actionsFor(context, cfg.off), [context, cfg.off])
+  // a message of labelled lines (*Patient:* …): actions that only copy it back are hidden
+  const sheet = open && isLabelledSheet(get())
+  const actions = sheet ? all.filter((x) => !SHEET_OFF.includes(x.id)) : all
+  // the answer with what changed marked (added words green, removed struck through)
+  const diff = useMemo(() => (res && !res.unchanged && res.action.rewrite ? wordDiff(res.input, res.text) : null), [res])
+  const changes = diff ? changeCount(diff) : 0
+  // the server says so, or the answer has not one real change in it
+  const noChange = !!res && (!!res.unchanged || (diff != null && changes === 0))
+  const [showDiff, setShowDiff] = useState(true)
 
   useEffect(() => {
     if (!open || chips) return
@@ -165,6 +175,7 @@ export function useAiAssist({ get, put, context = 'general', requestId, patientI
               <X size={14} />
             </button>
           </div>
+          {sheet && <div className="mb-2 rounded-lg bg-slate-50 px-2.5 py-1.5 text-[11.5px] text-slate-500">A message of labelled lines — only the actions that can improve it are shown.</div>}
           {chips && chips.length > 0 && (
             <div className="mb-2">
               <div className="px-1 text-[10.5px] font-semibold uppercase text-slate-400">Common here · free</div>
@@ -258,7 +269,7 @@ export function useAiAssist({ get, put, context = 'general', requestId, patientI
               <X size={14} />
             </button>
           </div>
-          {res.unchanged ? (
+          {noChange ? (
             // nothing to change: no copy of the same text, no Replace — offer a different action instead
             <div className="rounded-lg bg-[#F0FDF4] px-3 py-2.5 text-[13px] text-[#166534] ring-1 ring-[#BBF7D0]">
               <div className="flex items-center gap-1.5 font-semibold">
@@ -278,10 +289,38 @@ export function useAiAssist({ get, put, context = 'general', requestId, patientI
               </div>
             </div>
           ) : (
-            <div className="max-h-[260px] overflow-y-auto whitespace-pre-wrap rounded-lg bg-white px-3 py-2 text-[13px] leading-[19px] text-slate-800 ring-1 ring-[#E9D5FF]">{res.text}</div>
+            <>
+              {diff && (
+                <div className="mb-1 flex items-center gap-2 text-[11.5px] text-slate-500">
+                  <span className="font-semibold text-slate-600">
+                    {changes} change{changes === 1 ? '' : 's'}
+                  </span>
+                  <button type="button" onClick={() => setShowDiff((x) => !x)} className="font-semibold text-[#6D28D9] hover:underline">
+                    {showDiff ? 'Show clean text' : 'Show changes'}
+                  </button>
+                </div>
+              )}
+              <div className="max-h-[260px] overflow-y-auto whitespace-pre-wrap rounded-lg bg-white px-3 py-2 text-[13px] leading-[19px] text-slate-800 ring-1 ring-[#E9D5FF]">
+                {diff && showDiff
+                  ? diff.map((p, i) =>
+                      p.k === 'same' ? (
+                        <span key={i}>{p.t}</span>
+                      ) : p.k === 'add' ? (
+                        <span key={i} className="rounded-sm bg-[#DCFCE7] text-[#166534]">
+                          {p.t}
+                        </span>
+                      ) : (
+                        <span key={i} className="text-[#B91C1C] line-through decoration-[#B91C1C]/60 opacity-70">
+                          {p.t}
+                        </span>
+                      ),
+                    )
+                  : res.text}
+              </div>
+            </>
           )}
-          {res.cut && !res.unchanged && <div className="mt-1.5 rounded-lg bg-[#FFFBEB] px-2.5 py-1.5 text-[12px] font-semibold text-[#92400E] ring-1 ring-[#FDE68A]">The answer was cut short — check the end, or Try again.</div>}
-          {!res.unchanged && (
+          {res.cut && !noChange && <div className="mt-1.5 rounded-lg bg-[#FFFBEB] px-2.5 py-1.5 text-[12px] font-semibold text-[#92400E] ring-1 ring-[#FDE68A]">The answer was cut short — check the end, or Try again.</div>}
+          {!noChange && (
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <button type="button" onClick={() => apply('replace')} className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#7C3AED] px-3 text-[12.5px] font-semibold text-white">
               <Check size={14} /> Replace

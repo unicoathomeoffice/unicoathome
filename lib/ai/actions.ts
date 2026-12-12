@@ -156,8 +156,15 @@ export const AI_ACTIONS: AiAction[] = [
 export const REWRITE: AiActionId[] = ['improve', 'spelling', 'shorter', 'longer', 'polite', 'friendly', 'urgent', 'apology', 'whatsapp', 'bullets', 'complaint', 'remarks', 'clinical', 'simple', 'bangla_to_en']
 export const REWRITE_TAIL =
   ' Make real improvements, not a copy. If the text is a message of labelled lines (like *Patient:* value), keep that layout but tidy it: consistent labels in a sensible order, no repeated words or duplicate facts (e.g. "Unico car · Unico @ Home Car · driver Driver On Call" → "Unico car · driver on call"), normal capitalisation, no empty labels; add a one-line greeting or closing only when it is a message to people. ' +
-  'If the text truly needs no change for this task, answer exactly NO_CHANGE and nothing else.'
+  'If the text truly needs no change for this task, or the task does not suit this text (e.g. "simple words" or "clinical" on a staff message of labelled facts), answer exactly NO_CHANGE and nothing else.'
 for (const x of AI_ACTIONS) if (REWRITE.includes(x.id)) Object.assign(x, { rewrite: true, prompt: x.prompt + REWRITE_TAIL })
+
+/** a message made of labelled lines (*Patient:* …) — a fact sheet for staff */
+export const isLabelledSheet = (text: string) => (text.match(/^\s*\*[^*\n]{2,30}:\*/gm) ?? []).length >= 3
+/** actions that don't fit a labelled fact sheet (hidden in the menu for one; the AI would only copy it back) */
+export const SHEET_OFF: AiActionId[] = ['simple', 'clinical', 'complaint', 'remarks', 'longer', 'bullets', 'apology', 'urgent', 'friendly']
+/** small fixes that matter for these actions even when only capitals / punctuation change */
+export const EXACT_ACTIONS: AiActionId[] = ['spelling', 'improve', 'check']
 
 /** tools / actions whose answer goes to a patient or family — the patient language rule applies */
 export const PATIENT_FACING: AiActionId[] = ['followup', 'for_patient', 'en_to_bn']
