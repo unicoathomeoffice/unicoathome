@@ -93,7 +93,7 @@ export function InvoiceTab({
   const [pay, setPay] = useState<null | { inv: Invoice; full: boolean }>(null) // mark paid / record payment
   async function rebill(inv: Invoice, mode: 'replace' | 'add' | 'dismiss') {
     const h = inv.h360Hint
-    if (!h) return
+    if (!h?.invoiceNo) return
     if (mode !== 'dismiss' && !confirm(mode === 'replace' ? `Replace ${inv.invoiceNo} with ${h.invoiceNo}?\n\n${h.invoiceNo} (${taka(h.payable)}, paid ${taka(h.paid)}) is added from H360; ${inv.invoiceNo} stays listed as "replaced" and no longer counts.` : `Add ${h.invoiceNo} from H360 as well (both count)?`)) return
     setBusy(`rebill-${inv._id}`)
     try {
@@ -280,7 +280,8 @@ export function InvoiceTab({
                         </div>
                       </td>
                     </tr>
-                    {inv.h360Hint && !inv.replacedBy && (
+                    {/* a cleared hint is kept as {} (schema minimize: false): only a hint with an invoice number is real */}
+                    {inv.h360Hint?.invoiceNo && !inv.replacedBy && (
                       <tr>
                         <td colSpan={9} className="px-3 pb-3">
                           <div className="flex flex-wrap items-center gap-2.5 rounded-lg bg-[#FFFBEB] px-3 py-2.5 text-[13px] text-[#92400E] ring-1 ring-[#FDE68A]">
