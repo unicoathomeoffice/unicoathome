@@ -44,7 +44,15 @@ const End = z
   .refine((e) => e.kind !== 'COUNT' || (e.count ?? 0) >= 1, 'How many visits?')
   .refine((e) => e.kind !== 'UNTIL' || !!e.until, 'Until which date?')
 
-export const ScheduleInput = z.object({ fromRequestId: z.string().refine(isOid, 'Invalid request'), pattern: Pattern, end: End, time: hhmm.optional(), title: z.string().trim().max(80).optional() })
+export const ScheduleInput = z.object({
+  fromRequestId: z.string().refine(isOid, 'Invalid request'),
+  pattern: Pattern,
+  end: End,
+  time: hhmm.optional(),
+  title: z.string().trim().max(80).optional(),
+  /** false: the coming visits do not take visit #1's team; each one is assigned on its own */
+  keepTeam: z.boolean().optional(),
+})
 /** "repeat" on POST /requests: the same as a schedule, made from the request in the same call (web + app) */
 export const RepeatInput = ScheduleInput.omit({ fromRequestId: true })
 export const ScheduleEdit = z.object({ pattern: Pattern.optional(), end: End.optional(), time: hhmm.optional(), title: z.string().trim().max(80).optional() })
@@ -252,7 +260,7 @@ export async function createSchedule(input: z.infer<typeof ScheduleInput>, user:
     complaint: r.clinical?.complaint,
     fee: r.billing?.estimatedFee,
     priority: r.priority,
-    team: r.assignment?.primaryStaffId ? { primaryStaffId: r.assignment.primaryStaffId, secondaryStaffIds: r.assignment.secondaryStaffIds ?? [], supportStaffIds: r.assignment.supportStaffIds ?? [] } : undefined,
+    team: input.keepTeam !== false && r.assignment?.primaryStaffId ? { primaryStaffId: r.assignment.primaryStaffId, secondaryStaffIds: r.assignment.secondaryStaffIds ?? [], supportStaffIds: r.assignment.supportStaffIds ?? [] } : undefined,
     car: { needed: !!r.transport?.needed, pickupTime: r.transport?.timesSetAt ? hm(r.transport.pickupAt) : undefined, returnTime: r.transport?.timesSetAt && r.transport.returnAt ? hm(r.transport.returnAt) : undefined, forTime: time },
     status: 'ACTIVE',
     requestIds: [r._id],
