@@ -1,32 +1,28 @@
 'use client'
-// Schedule controls: Pause · Resume · Stop · Skip a date · Change the days / end / time.
+// Schedule controls: Pause · Resume · Stop · Skip a date (or one visit of it) · Change the days / times / end.
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { CalendarX2, Loader2, Pause, Pencil, Play, Square } from 'lucide-react'
 import { api, useToast } from '@/components/client'
 import { btnClass } from '@/components/ui'
 import { isoDay } from '@/lib/format'
-import type { SchedEnd, SchedPattern } from '@/lib/schedule-dates'
-import { RepeatPicker, repeatToInput, type Repeat } from './RepeatPicker'
+import { hm12, type SchedEnd, type SchedPattern } from '@/lib/schedule-dates'
+import { RepeatPicker, repeatFrom, repeatToInput, type Repeat } from './RepeatPicker'
 import { DeleteScheduleButton } from './DeleteSchedule'
 
 const day = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
 
-export function ScheduleActions({ id, status, canManage, pattern, end, time, dates, name = 'Schedule' }: { id: string; status: string; canManage: boolean; pattern: SchedPattern; end: SchedEnd; time: string; dates: string[]; name?: string }) {
+export function ScheduleActions({ id, status, canManage, pattern, end, time, dates, visits = [], name = 'Schedule' }: { id: string; status: string; canManage: boolean; pattern: SchedPattern; end: SchedEnd; time: string; dates: string[]; /** several a day: the coming visits (YYYY-MM-DDTHH:mm), to skip just one */ visits?: string[]; name?: string }) {
   const router = useRouter()
   const toast = useToast()
   const [busy, setBusy] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
   const [skip, setSkip] = useState(dates[0] ?? '')
   const [t, setT] = useState(time)
-  const [rep, setRep] = useState<Repeat>({
-    kind: pattern.kind,
-    days: pattern.daysOfWeek ?? [],
-    every: String(pattern.everyDays ?? 2),
-    endKind: end.kind,
-    count: String(end.count ?? 10),
-    until: end.until ?? '',
-  })
+  const [rep, setRep] = useState<Repeat>(() => repeatFrom(pattern, end, time))
+  const [now, setNow] = useState('') // HH:mm in Dhaka when editing was opened: a change counts from now
+  // the days to skip, with the visits of each day when there are several
+  const skipDay = skip.slice(0, 10)
 
   async function act(body: Record<string, unknown>, ok: string, method: 'POST' | 'PATCH' = 'POST') {
     setBusy(String(body.action ?? 'edit'))
@@ -65,16 +61,26 @@ export function ScheduleActions({ id, status, canManage, pattern, end, time, dat
       )}
       {!ended && dates.length > 0 && (
         <div className="rounded-lg bg-slate-50 p-3">
-          <span className="hc-label">Skip one date</span>
+          <span className="hc-label">{visits.length ? 'Skip a day or one visit' : 'Skip one date'}</span>
           <div className="flex gap-2">
             <select className="hc-input min-w-0 flex-1" value={skip} onChange={(e) => setSkip(e.target.value)}>
-              {dates.filter((d) => d >= isoDay()).map((d) => (
-                <option key={d} value={d}>
-                  {day(d)}
-                </option>
-              ))}
+              {dates
+                .filter((d) => d >= isoDay())
+                .flatMap((d) => [
+                  <option key={d} value={d}>
+                    {day(d)}
+                    {visits.length ? ' · whole day' : ''}
+                  </option>,
+                  ...visits
+                    .filter((x) => x.startsWith(d))
+                    .map((x) => (
+                      <option key={x} value={x}>
+                        {day(d)} · {hm12(x.slice(11))} only
+                      </option>
+                    )),
+                ])}
             </select>
-            <button type="button" disabled={!!busy || !skip} className={btnClass('o', 'md', 'flex-none')} onClick={() => act({ action: 'skip', date: skip }, `Skipped ${day(skip)}`)}>
+            <button type="button" disabled={!!busy || !skip} className={btnClass('o', 'md', 'flex-none')} onClick={() => act({ action: 'skip', date: skipDay, time: skip.slice(11) || undefined }, `Skipped ${day(skipDay)}${skip.length > 10 ? ` ${hm12(skip.slice(11))}` : ''}`)}>
               {busy === 'skip' ? <Loader2 size={14} className="animate-spin" /> : <CalendarX2 size={14} />} Skip
             </button>
           </div>
@@ -83,12 +89,12 @@ export function ScheduleActions({ id, status, canManage, pattern, end, time, dat
       {!ended &&
         (editing ? (
           <div className="flex flex-col gap-3 rounded-lg bg-slate-50 p-3">
-            <RepeatPicker value={rep} onChange={setRep} start={isoDay()} time={t} />
             <label>
-              <span className="hc-label">Time</span>
+              <span className="hc-label">{rep.perDay === 'ONCE' ? 'Time' : 'First visit of the day'}</span>
               <input type="time" className="hc-input" value={t} onChange={(e) => setT(e.target.value)} />
             </label>
-            <div className="text-[12px] text-slate-500">Coming visits that have not started are replaced by ones that follow the new rule.</div>
+            <RepeatPicker value={rep} onChange={setRep} start={isoDay()} time={t || undefined} after={now} />
+            <div className="text-[12px] text-slate-500">The new rule counts from now. Coming visits that have not started are replaced; the patient is not sent a cancellation.</div>
             <div className="flex gap-2">
               <button type="button" className={btnClass('o', 'sm')} onClick={() => setEditing(false)}>
                 Cancel
@@ -98,9 +104,9 @@ export function ScheduleActions({ id, status, canManage, pattern, end, time, dat
                 disabled={!!busy}
                 className={btnClass('p', 'sm', 'ml-auto')}
                 onClick={() => {
-                  const ready = repeatToInput(rep)
+                  const ready = repeatToInput(rep, { start: isoDay(), time: t || undefined })
                   if (typeof ready === 'string') return toast(ready, 'err')
-                  act({ ...ready, time: t }, 'Schedule changed', 'PATCH')
+                  act({ ...ready, time: t || undefined }, 'Schedule changed', 'PATCH')
                 }}
               >
                 {busy === 'edit' && <Loader2 size={14} className="animate-spin" />} Save changes
@@ -108,8 +114,8 @@ export function ScheduleActions({ id, status, canManage, pattern, end, time, dat
             </div>
           </div>
         ) : (
-          <button type="button" className={btnClass('o', 'sm')} onClick={() => setEditing(true)}>
-            <Pencil size={14} /> Change days, end or time
+          <button type="button" className={btnClass('o', 'sm')} onClick={() => (setNow(new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Dhaka', hour: '2-digit', minute: '2-digit', hour12: false })), setEditing(true))}>
+            <Pencil size={14} /> Change days, times or end
           </button>
         ))}
       {ended && <div className="text-[13px] text-slate-500">This schedule has ended. Use “Book again” on a visit to start a new one.</div>}

@@ -654,6 +654,8 @@ const RequestSchema = new Schema<any>(
     ],
     feedback: { rating: Number, comment: String, at: Date },
     carePlanId: { type: ObjectId, ref: 'CarePlan' },
+    scheduleSlot: String, // YYYY-MM-DDTHH:mm: which planned visit of the schedule this is (kept when it is rescheduled)
+    scheduleReleased: Boolean, // cancelled by pausing / changing the schedule: that planned visit may be made again
     // the visit report as edited in the report editor (lib/report-blocks.ts) — none = the automatic layout
     // the visit checklist filled on screen (lib/checklist-forms.ts answers; lib/services/checklist-answers.ts):
     // answers by "form.section.item", labels = a copy of each answered item so answers survive form edits
@@ -1006,7 +1008,8 @@ const CarePlanSchema = new Schema<any>(
     services: [{ _id: false, serviceTypeId: { type: ObjectId, ref: 'ServiceType' }, code: String, name: String }],
     tests: [String],
     testItems: [{ _id: false, code: String, name: String, price: Number, dept: String }],
-    pattern: { kind: { type: String, enum: ['DAILY', 'WEEKDAYS', 'EVERY_N'] }, daysOfWeek: [Number], everyDays: Number },
+    // times (2 or more) = several visits on each of those days; everyHours = they came from "every N hours"
+    pattern: { kind: { type: String, enum: ['DAILY', 'WEEKDAYS', 'EVERY_N'] }, daysOfWeek: [Number], everyDays: Number, times: { type: [String], default: undefined }, everyHours: Number },
     end: { kind: { type: String, enum: ['COUNT', 'UNTIL', 'ONGOING'] }, count: Number, until: String },
     durationMin: Number,
     instructions: String,
@@ -1015,7 +1018,22 @@ const CarePlanSchema = new Schema<any>(
     priority: String,
     /** the team every generated visit is assigned to (set from the Assign drawer: "every visit in this schedule") */
     team: { primaryStaffId: { type: ObjectId, ref: 'User' }, secondaryStaffIds: [{ type: ObjectId, ref: 'User' }], supportStaffIds: [{ type: ObjectId, ref: 'User' }] },
-    car: { needed: Boolean, pickupTime: String, returnTime: String },
+    car: { needed: Boolean, pickupTime: String, returnTime: String, forTime: String }, // forTime: the visit time these car times belong to (others shift with their own)
+    /** several visits a day: the team of one visit time ("every 2:00 AM visit"), before the schedule's own team */
+    teams: [
+      {
+        _id: false,
+        time: String,
+        primaryStaffId: { type: ObjectId, ref: 'User' },
+        secondaryStaffIds: [{ type: ObjectId, ref: 'User' }],
+        supportStaffIds: [{ type: ObjectId, ref: 'User' }],
+        instructions: String,
+        pickupTime: String,
+        returnTime: String,
+      },
+    ],
+    ruleFrom: String, // YYYY-MM-DDTHH:mm: the rule counts from here (the first visit; moved to "now" when the rule is changed)
+    countBase: Number, // visits made under an earlier rule (a counted schedule's progress after a change)
     generatedUntil: String, // YYYY-MM-DD: visits exist up to here
     skipDates: [String],
     householdKey: String,

@@ -464,7 +464,7 @@ function RepeatDialog({ r, onClose }: { r: ReqLite; onClose: () => void }) {
   const router = useRouter()
   const { run, busy } = useAction()
   const [rep, setRep] = useState<Repeat>(REPEAT_DEFAULT)
-  const ready = repeatToInput(rep)
+  const ready = repeatToInput(rep, { start: r.date, time: r.time || undefined })
   return (
     <Drawer
       open
@@ -493,7 +493,7 @@ function RepeatDialog({ r, onClose }: { r: ReqLite; onClose: () => void }) {
       <div className="flex flex-col gap-4">
         <RepeatPicker value={rep} onChange={setRep} start={r.date} time={r.time || undefined} />
         <div className="rounded-lg bg-slate-50 px-3 py-2.5 text-[12.5px] text-slate-600">
-          Each new visit copies this one: services, tests, car, duration and notes. {r.primaryStaffName ? `They are assigned to ${r.primaryStaffName}'s team.` : 'Assign a team on any visit and tick “every visit in this schedule”.'}
+          Each new visit copies this one: services, tests, car, duration and notes. {r.primaryStaffName ? `They are assigned to ${r.primaryStaffName}'s team.` : 'Assign a team on any visit, for that visit or for the whole schedule.'}
         </div>
       </div>
     </Drawer>

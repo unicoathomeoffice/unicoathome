@@ -706,6 +706,8 @@ export const AssignInput = z.object({
   acceptNow: z.boolean().optional(),
   /** part of a repeating schedule: use this team (and car times) for every visit in it */
   applyToSeries: z.boolean().optional(),
+  /** with applyToSeries, several visits a day: 'time' = every visit at this visit's time, 'all' (default) = every visit */
+  seriesScope: z.enum(['time', 'all']).optional(),
   /** Unico car: pick-up time (HH:mm, visit day) — required when a car is needed and no admin set it yet; return time optional */
   pickupTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
   returnTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
@@ -760,7 +762,7 @@ export async function assign(r: any, input: z.infer<typeof AssignInput>, user: S
   if (input.applyToSeries && r.carePlanId) {
     const planId = r.carePlanId
     const forSeries = { ...input, pickupTime: input.pickupTime, returnTime: input.returnTime }
-    background(async () => (await import('./schedules')).applyTeamToSeries(planId, forSeries, user, meta, r._id))
+    background(async () => (await import('./schedules')).applyTeamToSeries(planId, forSeries, user, meta, r))
   }
   if (forced) {
     await AssignmentLog.create({ requestId: r._id, toStaffId: input.primaryStaffId, action: 'ACCEPT_BY_OVERRIDE', by: user.id, reason: 'Assigned and accepted by coordinator' })
@@ -834,7 +836,8 @@ export async function reschedule(r: any, input: z.infer<typeof RescheduleInput>,
 }
 
 export const CancelInput = z.object({ reason: z.string().min(2), notify: NotifyField })
-export async function cancel(r: any, input: z.infer<typeof CancelInput>, user: SessionUser, meta: Meta) {
+/** quietPatient: the visit is replaced by another one of its schedule — the patient isn't told it was cancelled */
+export async function cancel(r: any, input: z.infer<typeof CancelInput>, user: SessionUser, meta: Meta, opts: { quietPatient?: boolean } = {}) {
   const from = move(r, 'CANCELLED', 'cancelledAt')
   r.cancellation = { reason: input.reason, by: user.id, at: new Date() }
   stopTracking(r)
@@ -846,8 +849,10 @@ export async function cancel(r: any, input: z.infer<typeof CancelInput>, user: S
   background(async () => {
     await logDecision(r, ['CANCELLED'], only, user)
     await notifyUsers([r.assignment?.primaryStaffId, ...(r.assignment?.secondaryStaffIds ?? []), r.transport?.driverId], { type: 'CANCELLED', as: 'STAFF', title: `${r.requestNo} cancelled`, body: input.reason, requestId: r._id })
-    await emailPatient(r, 'patient_cancelled', user)
-    await patientWa(r, 'patient_cancelled', user, only)
+    if (!opts.quietPatient) {
+      await emailPatient(r, 'patient_cancelled', user)
+      await patientWa(r, 'patient_cancelled', user, only)
+    }
     await staffWa(r, [r.assignment?.primaryStaffId, ...(r.assignment?.secondaryStaffIds ?? []), r.transport?.driverId], 'staff_cancelled', user, only, { reason: input.reason })
     await visitAlertLazy('CANCELLED', r._id, { by: user.name, reason: input.reason }, only)
     if (r.transport?.needed) await carAlertLazy('CAR_CANCELLED', r._id, { reason: input.reason }, only)
@@ -1424,8 +1429,12 @@ const household = () => import('./household')
  *  after it. */
 function applyCarTimes(r: any, pickupTime: string, returnTime: string | undefined, user: SessionUser) {
   const day = isoDay(r.scheduledAt ?? new Date())
-  const pickup = dhakaDate(day, pickupTime)
-  const ret = returnTime ? dhakaDate(day, returnTime) : undefined
+  let pickup = dhakaDate(day, pickupTime)
+  let ret = returnTime ? dhakaDate(day, returnTime) : undefined
+  const H = 3600_000
+  // around midnight: a 12:15 AM visit is picked up at 11:30 PM the day before; a 10 PM visit comes back at 12:30 AM the day after
+  if (r.scheduledAt && pickup.getTime() > new Date(r.scheduledAt).getTime() && new Date(r.scheduledAt).getTime() - (pickup.getTime() - 24 * H) <= 4 * H) pickup = new Date(pickup.getTime() - 24 * H)
+  if (ret && ret.getTime() <= pickup.getTime() && ret.getTime() + 24 * H - pickup.getTime() <= 10 * H) ret = new Date(ret.getTime() + 24 * H)
   if (r.scheduledAt && pickup.getTime() > new Date(r.scheduledAt).getTime()) throw bad('Pick-up must be before the visit time', { pickupTime: 'After the visit' })
   if (ret && ret.getTime() <= pickup.getTime()) throw bad('Return must be after pick-up', { returnTime: 'Before pick-up' })
   r.set('transport.pickupAt', pickup)

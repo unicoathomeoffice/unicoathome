@@ -1,7 +1,7 @@
 import 'server-only'
 import { Attachment, CarePlan, HomecareRequest, LabResult, Patient } from '../models'
 import { VITALS } from '../constants'
-import { describeSchedule } from '../schedule-dates'
+import { describeSchedule, isMulti } from '../schedule-dates'
 import type { PatientSession } from '../patient-auth'
 
 // The patient's own home care module under /my — view only. Everything is limited to the patient records that are this
@@ -89,10 +89,10 @@ export async function patientModule(session: PatientSession) {
       id: String(p._id),
       title: (p.services ?? []).map((s: any) => s.name).join(', ') || p.title || 'Home care visits',
       rule: describeSchedule(p.pattern, p.end),
-      time: p.time as string | undefined,
+      time: isMulti(p.pattern) ? undefined : (p.time as string | undefined), // several a day: the rule names the times
       status: p.status as string,
       done: mine.filter((r) => ['COMPLETED', 'CLOSED'].includes(r.status)).length,
-      total: p.end?.kind === 'COUNT' ? (p.end.count as number) : null,
+      total: p.end?.kind === 'COUNT' ? (((p.countBase ?? 0) + p.end.count) as number) : null,
       next: upcoming.slice(0, 4).map((r) => ({ id: String(r._id), at: new Date(r.scheduledAt).toISOString() })),
     }
   })

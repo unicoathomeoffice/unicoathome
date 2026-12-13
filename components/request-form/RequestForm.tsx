@@ -447,7 +447,7 @@ export function RequestForm({
               }
             : undefined,
       }
-      const plan = f.repeating && kind !== 'past' ? repeatToInput(f.repeat) : null
+      const plan = f.repeating && kind !== 'past' ? repeatToInput(f.repeat, { start: f.date, time: visitHm || undefined }) : null
       if (typeof plan === 'string') {
         tab?.close()
         setStep(2)
@@ -1213,7 +1213,7 @@ function StepService({
         )}
       </SectionCard>
       {!past && (
-      <SectionCard title="Visits" right={<span className="text-[12px] text-slate-400">One visit, or repeating on a schedule</span>}>
+      <SectionCard title="Visits" right={<span className="text-[12px] text-slate-400">One visit, or repeating: every few hours, set times, days</span>}>
         <div className="grid max-w-[420px] grid-cols-2 gap-2">
           {(
             [
@@ -1228,7 +1228,7 @@ function StepService({
         </div>
         {f.repeating && (
           <div className="mt-3">
-            <RepeatPicker value={f.repeat} onChange={(v) => set('repeat', v)} start={f.date} time={f.timeMode === 'time' ? f.time : undefined} />
+            <RepeatPicker value={f.repeat} onChange={(v) => set('repeat', v)} start={f.date} time={visitHm || undefined} durationMin={f.duration ? Number(f.duration) : autoDuration} />
           </div>
         )}
       </SectionCard>

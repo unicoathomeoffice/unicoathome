@@ -7,6 +7,7 @@ import { api, useAction, Drawer, Toggle, WhatsAppButton } from '@/components/cli
 import { btnClass } from '@/components/ui'
 import { NotifyPicker } from '@/components/client/NotifyPicker'
 import { firstName, TeamPicker, type Candidate } from './TeamPicker'
+import { hm12 } from '@/lib/schedule-dates'
 
 export type { Candidate } from './TeamPicker'
 
@@ -42,8 +43,8 @@ export type AssignProps = {
   canActForExternal?: boolean
   /** Unico car on this visit: the admin must set pick-up / return times before the requisition (unless already set) */
   car?: { needed: boolean; set: boolean; pickup: string; ret: string; visitTime?: string; recent?: string[] }
-  /** part of a repeating schedule: offer "use this team for every visit" */
-  series?: { rule: string } | null
+  /** part of a repeating schedule: offer "use this team for every visit"; time = several visits a day, this one's time */
+  series?: { rule: string; time?: string | null } | null
 }
 
 export function AssignDrawer(p: AssignProps) {
@@ -67,7 +68,8 @@ export function AssignDrawer(p: AssignProps) {
   const [pickup, setPickup] = useState(CAR?.pickup ?? '')
   const [ret, setRet] = useState(CAR?.ret ?? '')
   const timesMissing = needTimes && !pickup // back at hospital is optional
-  const [series, setSeries] = useState(!!p.series)
+  // several visits a day: the safe default is "every visit at this time" — the other times may have their own team
+  const [scope, setScope] = useState<'one' | 'time' | 'all'>(!p.series ? 'one' : p.series.time ? 'time' : 'all')
   const [notify, setNotify] = useState<string[] | null>(null)
   const [paired, setPaired] = useState(true)
   const [acceptNow, setAcceptNow] = useState(!!p.canOverride)
@@ -119,7 +121,7 @@ export function AssignDrawer(p: AssignProps) {
             fee: fee === '' ? undefined : Number(fee),
             acceptNow: accepting ? true : undefined,
             ...(needTimes ? { pickupTime: pickup, returnTime: ret || undefined } : {}),
-            ...(p.series && series ? { applyToSeries: true } : {}),
+            ...(p.series && scope !== 'one' ? { applyToSeries: true, seriesScope: scope } : {}),
             notify: notify ?? undefined,
           },
         }),
@@ -239,9 +241,32 @@ export function AssignDrawer(p: AssignProps) {
             <div className="mt-1.5 text-[11.5px] text-[#92400E]/80">The vehicle requisition goes to the security supervisor with the team names and these times.</div>
           </div>
         )}
-        {p.series && (
+        {p.series?.time && (
+          <fieldset className="rounded-lg bg-[#F0F9FF] px-3 py-2.5 ring-1 ring-[#BAE6FD]">
+            <legend className="sr-only">Use this team for</legend>
+            <div className="text-[13px] font-bold">Use this team for</div>
+            <div className="mb-1.5 text-[12px] text-slate-500">{p.series.rule}</div>
+            {(
+              [
+                ['one', 'This visit only', ''],
+                ['time', `Every ${hm12(p.series.time)} visit`, 'The other times keep their own team'],
+                ['all', 'Every visit in this schedule', 'Replaces the team of every time'],
+              ] as const
+            ).map(([k, label, sub]) => (
+              <label key={k} className="flex min-h-9 cursor-pointer items-center gap-2.5 text-[13px]">
+                <input type="radio" name="series-scope" className="size-4 accent-[#0090CA]" checked={scope === k} onChange={() => setScope(k)} />
+                <span>
+                  <b>{label}</b>
+                  {sub && <span className="text-slate-500"> · {sub}</span>}
+                </span>
+              </label>
+            ))}
+            {needTimes && scope !== 'one' && <div className="mt-1 text-[12px] text-slate-500">Car times move with each visit&rsquo;s time.</div>}
+          </fieldset>
+        )}
+        {p.series && !p.series.time && (
           <label className="flex cursor-pointer items-start gap-2.5 rounded-lg bg-[#F0F9FF] px-3 py-2.5 ring-1 ring-[#BAE6FD]">
-            <input type="checkbox" className="mt-0.5 size-4 accent-[#0090CA]" checked={series} onChange={(e) => setSeries(e.target.checked)} />
+            <input type="checkbox" className="mt-0.5 size-4 accent-[#0090CA]" checked={scope === 'all'} onChange={(e) => setScope(e.target.checked ? 'all' : 'one')} />
             <span className="text-[13px]">
               <b>Use this team for every visit in this schedule</b>
               <span className="block text-[12px] text-slate-500">{p.series.rule} — the other coming visits and every new one get this team{needTimes ? ' and car times' : ''}.</span>

@@ -3,6 +3,7 @@ import { CalendarClock } from 'lucide-react'
 import { requireWebUser } from '@/lib/auth'
 import { can } from '@/lib/constants'
 import { isoDay } from '@/lib/format'
+import { hm12 } from '@/lib/schedule-dates'
 import { scheduleDetail } from '@/lib/services/schedules'
 import { AdminPage } from '@/components/admin/AdminPage'
 import { StatusChip } from '@/components/ui'
@@ -37,13 +38,23 @@ export default async function SchedulePage({ params }: { params: Promise<{ id: s
               <CalendarClock size={16} /> {s.status === 'ACTIVE' ? 'Active' : s.status === 'PAUSED' ? 'Paused' : 'Ended'} schedule
             </div>
             <div className="mt-1 text-[20px] font-bold text-slate-900">
-              {s.rule} · {s.time}
+              {s.rule}
             </div>
             <div className="mt-1 text-[13.5px] text-slate-600">
               {s.services.join(', ')}
-              {s.patient?.area ? ` · ${s.patient.area}` : ''} · Team: {s.team.length ? s.team.join(', ') : 'not set — assign one visit and tick “every visit in this schedule”'}
-              {s.car?.needed ? ` · Unico car${s.car.pickupTime ? ` (pick-up ${s.car.pickupTime})` : ''}` : ''}
+              {s.patient?.area ? ` · ${s.patient.area}` : ''} · Team: {s.team.length ? s.team.join(', ') : s.teams.some((t) => t.names.length) ? 'by time, below' : 'not set — assign one visit and choose every visit in this schedule'}
+              {s.car?.needed ? ` · Unico car${s.car.pickupTime ? ` (pick-up ${hm12(s.car.pickupTime)}${s.multi ? ', moved with each visit' : ''})` : ''}` : ''}
             </div>
+            {/* several visits a day: who goes at each time (day and night teams) */}
+            {s.multi && (
+              <ul className="mt-3 flex flex-wrap gap-2">
+                {s.teams.map((t) => (
+                  <li key={t.time} className="rounded-lg bg-white px-3 py-1.5 text-[12.5px] ring-1 ring-[#BAE6FD]">
+                    <b>{hm12(t.time)}</b> <span className={t.names.length ? 'text-slate-600' : 'font-semibold text-[#B45309]'}>{t.names.join(', ') || 'no team yet'}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
 
           <section className="rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-200/70">
@@ -63,10 +74,13 @@ export default async function SchedulePage({ params }: { params: Promise<{ id: s
                     </span>
                   </li>
                 ))}
-                {s.upcoming.map((d) => (
-                  <li key={d} className="flex items-center gap-3 py-2 text-[13.5px] text-slate-500">
-                    <span className="w-36 flex-none">{day(d)}</span>
-                    <span className="italic">planned — made 2 weeks ahead</span>
+                {s.upcoming.map((x) => (
+                  <li key={`${x.date}T${x.time}`} className="flex items-center gap-3 py-2 text-[13.5px] text-slate-500">
+                    <span className="w-36 flex-none">
+                      {day(x.date)}
+                      {s.multi ? ` ${hm12(x.time)}` : ''}
+                    </span>
+                    <span className="italic">planned — made {s.aheadDays === 14 ? '2 weeks' : `${s.aheadDays} days`} ahead</span>
                   </li>
                 ))}
               </ul>
@@ -102,7 +116,8 @@ export default async function SchedulePage({ params }: { params: Promise<{ id: s
           end={s.end}
           time={s.time}
           name={`${s.patient?.name ?? 'Patient'} · ${s.rule ?? ''}`}
-          dates={[...new Set([...coming.filter((v) => v.at && v.status !== 'CANCELLED').map((v) => isoDay(v.at!)), ...s.upcoming])].sort()}
+          dates={[...new Set([...coming.filter((v) => v.at && v.status !== 'CANCELLED').map((v) => isoDay(v.at!)), ...s.upcoming.map((x) => x.date)])].sort()}
+          visits={s.multi ? [...new Set([...coming.filter((v) => v.at && v.slot && v.status !== 'CANCELLED').map((v) => v.slot), ...s.upcoming.map((x) => `${x.date}T${x.time}`)])].sort() : []}
         />
       </div>
     </AdminPage>

@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation'
 import { activeServices } from '@/lib/cached'
-import { describeSchedule } from '@/lib/schedule-dates'
+import { describeSchedule, isMulti } from '@/lib/schedule-dates'
 import { householdView } from '@/lib/services/household'
 import { revertPreview } from '@/lib/services/requests'
 import { AdminPage } from '@/components/admin/AdminPage'
@@ -206,7 +206,8 @@ export default async function RequestDetailPage({ params, searchParams }: { para
       slots: settings.general.slots,
       canOverride: can(user, 'requests.override'),
       canActForExternal: perms.assign,
-      series: schedulePlan ? { rule: describeSchedule(schedulePlan.pattern, schedulePlan.end) } : null,
+      // several visits a day: the drawer offers "every 2:00 PM visit" (this visit's planned time)
+      series: schedulePlan ? { rule: describeSchedule(schedulePlan.pattern, schedulePlan.end), time: isMulti(schedulePlan.pattern) ? (r.scheduleSlot?.slice(11) ?? (r.scheduledAt ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Dhaka', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(r.scheduledAt)) : null)) : null } : null,
       // Unico car: the admin sets the pick-up / return time here before the requisition goes (unless already set)
       car: (() => {
         const hm = (d?: Date | string | null) => (d ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Dhaka', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(d)) : '')

@@ -19,7 +19,7 @@ export default async function SchedulesPage() {
   const items = await listSchedules(user)
   const active = items.filter((i) => i.status === 'ACTIVE').length
   return (
-    <AdminPage title="Schedules" crumbs={`${active} active · repeating visits are made 2 weeks ahead`}>
+    <AdminPage title="Schedules" crumbs={`${active} active · visits are made 2 weeks ahead (3 days when there are several a day)`}>
       {!items.length ? (
         <Empty
           icon={<CalendarClock size={24} />}
@@ -44,10 +44,10 @@ export default async function SchedulesPage() {
                   <div className="truncate text-[12.5px] text-slate-500">{[s.services.join(', '), s.patient?.area].filter(Boolean).join(' · ')}</div>
                 </div>
                 <span className={cx('flex-none rounded-full px-2 py-0.5 text-[11px] font-bold', TONE[s.status] ?? TONE.ENDED)}>{s.status === 'ACTIVE' ? 'Active' : s.status === 'PAUSED' ? 'Paused' : 'Ended'}</span>
-                {canManage && <DeleteScheduleButton id={s.id} name={`${s.patient?.name ?? 'Patient'} · ${s.rule} · ${s.time}`} active={s.status !== 'ENDED'} />}
+                {canManage && <DeleteScheduleButton id={s.id} name={`${s.patient?.name ?? 'Patient'} · ${s.rule}`} active={s.status !== 'ENDED'} />}
               </div>
               <div className="text-[13.5px] font-semibold text-[#0369A1]">
-                {s.rule} · {s.time}
+                {s.rule}
               </div>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-slate-600">
                 <span>Next: {s.nextAt ? `${relDay(s.nextAt)} ${time(s.nextAt)}` : '—'}</span>
