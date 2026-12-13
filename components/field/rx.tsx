@@ -5,7 +5,7 @@ import { AiTextarea } from '@/components/client/AiAssist'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { FileText, Loader2, Plus, ShieldCheck, Trash2 } from 'lucide-react'
-import { api, useToast, Segmented, Sheet } from '@/components/client'
+import { api, useToast, Segmented, Sheet, Overlay } from '@/components/client'
 import { Avatar, Tag, btnClass } from '@/components/ui'
 import { cx, dateTime, day, time, dayNum } from '@/lib/format'
 import { BottomBar, CHeader, Body, bigBtn } from './bar'
@@ -314,27 +314,29 @@ export function RxScreen({
       </Sheet>
 
       {sent && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/40 p-4">
-          <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl">
-            <div className="text-[17px] font-bold">Did you send it?</div>
-            <div className="mt-1 text-sm text-slate-500">WhatsApp opened with the prescription link for the patient. Confirm once you tapped Send, so it is logged on the record.</div>
-            <div className="mt-4 flex gap-2">
-              <button className={btnClass('o', 'md', 'flex-1')} onClick={() => setSent(null)}>
-                Not sent
-              </button>
-              <button
-                className={btnClass('g', 'md', 'flex-1')}
-                onClick={async () => {
-                  await api(`/messages/${sent.logId}`, { method: 'PATCH', body: { status: 'SENT_CONFIRMED' } }).catch(() => {})
-                  setSent(null)
-                  toast('WhatsApp message logged', 'ok')
-                }}
-              >
-                I sent it
-              </button>
+        <Overlay>
+          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/40 p-4">
+            <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl">
+              <div className="text-[17px] font-bold">Did you send it?</div>
+              <div className="mt-1 text-sm text-slate-500">WhatsApp opened with the prescription link for the patient. Confirm once you tapped Send, so it is logged on the record.</div>
+              <div className="mt-4 flex gap-2">
+                <button className={btnClass('o', 'md', 'flex-1')} onClick={() => setSent(null)}>
+                  Not sent
+                </button>
+                <button
+                  className={btnClass('g', 'md', 'flex-1')}
+                  onClick={async () => {
+                    await api(`/messages/${sent.logId}`, { method: 'PATCH', body: { status: 'SENT_CONFIRMED' } }).catch(() => {})
+                    setSent(null)
+                    toast('WhatsApp message logged', 'ok')
+                  }}
+                >
+                  I sent it
+                </button>
+              </div>
             </div>
           </div>
-        </div>
+        </Overlay>
       )}
     </div>
   )

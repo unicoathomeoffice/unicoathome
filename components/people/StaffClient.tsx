@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
 import { EllipsisVertical, FileUp, Link2, KeyRound, Loader2, LogOut, Pencil, Ban, UserCheck, UserPlus, Download, CircleCheck, TriangleAlert, Clock } from 'lucide-react'
-import { api, Drawer, useToast } from '@/components/client'
+import { api, Drawer, Overlay, useToast } from '@/components/client'
 import { btnClass } from '@/components/ui'
 import { ROLES, SHIFTS, type Role } from '@/lib/constants'
 import { TempPassword, UserDrawer, type StaffOptions, type StaffUser } from './UserDrawer'
@@ -121,15 +121,17 @@ export function UserRowMenu({ user, options }: { user: StaffUser & { sessions?: 
       )}
       {edit && <UserDrawer user={user} options={options} canManage onClose={() => setEdit(false)} />}
       {temp && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/40 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
-            <div className="mb-3 text-[17px] font-bold">Password reset</div>
-            <TempPassword password={temp} name={user.name} />
-            <button className={cx(btnClass('p'), 'mt-4 w-full')} onClick={() => setTemp(null)}>
-              Done
-            </button>
+        <Overlay>
+          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/40 p-4">
+            <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
+              <div className="mb-3 text-[17px] font-bold">Password reset</div>
+              <TempPassword password={temp} name={user.name} />
+              <button className={cx(btnClass('p'), 'mt-4 w-full')} onClick={() => setTemp(null)}>
+                Done
+              </button>
+            </div>
           </div>
-        </div>
+        </Overlay>
       )}
     </div>
   )

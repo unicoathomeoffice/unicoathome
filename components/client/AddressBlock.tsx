@@ -38,6 +38,10 @@ const EN = {
   pinSet: 'Pinned',
   myLocation: 'My location',
   clearPin: 'Clear pin',
+  reading: 'Finding the address…',
+  eAddr: 'Your location is saved, but the address could not be read — please type it below',
+  findOnMap: 'Find on the map',
+  notOnMap: 'Not found on the map — just type the address',
   accGood: (m: number) => `Accurate to ±${m} m`,
   accPoor: (m: number) => `Only ±${m} m accurate — go near a window or outside and tap again, or drag the pin to the door`,
   accBad: 'Could not get an accurate position on this device — type the address or drag the pin',
@@ -130,6 +134,7 @@ export function AddressBlock({
   const [tracking, setTracking] = useState<null | number>(null) // live accuracy while the GPS sharpens
   const [acc, setAcc] = useState<number | null>(null)
   const [locMsg, setLocMsg] = useState<{ tone: 'ok' | 'warn' | 'err'; text: string } | null>(null)
+  const [lookup, setLookup] = useState<null | 'busy' | 'failed'>(null) // position → address
   const root = useRef<HTMLDivElement>(null)
   const tried = useRef(false)
   const vRef = useRef(v)
@@ -168,6 +173,7 @@ export function AddressBlock({
   /** the user chose the position themselves (search / pin): stop the GPS and ignore any lookup still in flight */
   function takeOver() {
     run.current++
+    setLookup(null)
     stopTracking()
   }
   useEffect(() => () => stopTracking(), [])
@@ -176,7 +182,9 @@ export function AddressBlock({
   async function fillFrom(p: { lat: number; lng: number }) {
     geocodedAt.current = p
     const mine = run.current
-    const place = await reverseGeocode(p.lat, p.lng)
+    setLookup('busy')
+    const place = await reverseGeocode(p.lat, p.lng).catch(() => null)
+    if (mine === run.current) setLookup(place?.road || place?.area ? null : 'failed')
     // Only drop the result if the user took over or restarted. (It used to be dropped whenever tracking had ended —
     // but a ±12 m fix ends tracking at once, so on phones the best fix never filled road / area / landmark.)
     if (!place || mine !== run.current) return
@@ -287,7 +295,7 @@ export function AddressBlock({
       disabled={busy}
       className={cx(
         'flex items-center justify-center gap-2 border-[1.5px] font-semibold',
-        compact ? 'h-9 max-w-[240px] rounded-full px-3 text-[13px]' : cx('min-w-0 flex-1 rounded-lg px-3', size === 'lg' ? 'h-[52px] text-[15px]' : 'h-10 text-[13.5px]'),
+        compact ? 'h-9 max-w-[290px] rounded-full px-3 text-[13px]' : cx('min-w-0 flex-1 rounded-lg px-3', size === 'lg' ? 'h-[52px] text-[15px]' : 'h-10 text-[13.5px]'),
         gpsPinned ? 'border-[#86EFAC] bg-[#F0FDF4] text-[#15803D]' : compact ? 'border-primary/50 bg-white text-primary-700 hover:bg-primary-50' : 'border-primary/40 bg-primary-50 text-primary-700',
       )}
     >
@@ -299,6 +307,12 @@ export function AddressBlock({
     <div ref={root} className="flex flex-col gap-3.5">
       {noLocate ? null : locateInto === undefined ? <div className="flex gap-2">{locateBtn}</div> : locateInto ? createPortal(locateBtn, locateInto) : null}
       {locMsg && <div className={cx('rounded-lg px-3 py-2 text-[13px]', locMsg.tone === 'ok' ? 'bg-[#DCFCE7] text-[#15803D]' : locMsg.tone === 'warn' ? 'bg-[#FEF3C7] text-[#92400E]' : 'bg-[#FEE2E2] text-[#B91C1C]')}>{locMsg.text}</div>}
+      {lookup === 'busy' && (
+        <div className="flex items-center gap-2 px-1 text-[13px] font-medium text-slate-600">
+          <Loader2 size={15} className="animate-spin" /> {L.reading}
+        </div>
+      )}
+      {lookup === 'failed' && !v.road.trim() && <div className="rounded-lg bg-[#FEF3C7] px-3 py-2 text-[13px] text-[#92400E]">{L.eAddr}</div>}
       {smart && (
         <SmartFill
           value={v}
@@ -328,14 +342,18 @@ export function AddressBlock({
             onChange={(road) => set('road', road)}
             onPlace={(p) => {
               takeOver()
-              onChange({ road: p.full, lat: p.lat, lng: p.lng })
-              const next = [...new Set([...autoRef.current, 'road'])]
+              // an area / landmark the GPS filled in belongs to the old place: never leave it with the new road
+              const was = autoRef.current
+              const zone = was.includes('area') ? (zones.find((z) => p.full.toLowerCase().includes(z.toLowerCase())) ?? '') : ''
+              onChange({ road: p.full, lat: p.lat, lng: p.lng, ...(was.includes('area') && { area: zone }), ...(was.includes('landmark') && { landmark: '' }) })
+              const next = zone ? ['road', 'area'] : ['road']
               setAuto(next)
               setAcc(null)
               setLocMsg(null)
               setMeta({ source: 'search', autoFields: next })
             }}
             placeholder={L.roadPh}
+            labels={{ find: L.findOnMap, none: L.notOnMap }}
           />
         </div>
       </Field>

@@ -62,7 +62,7 @@ export function ActionButton({
 // Rendered into <body>: a `position: fixed` overlay inside a transformed / filtered / blurred ancestor (hover-lift cards,
 // the page enter animation, blurred bars) is trapped in that box — it dimmed only part of the page and squeezed the drawer.
 let locks = 0
-function Overlay({ children }: { children: ReactNode }) {
+export function Overlay({ children }: { children: ReactNode }) {
   const [host, setHost] = useState<HTMLElement | null>(null)
   useEffect(() => {
     setHost(document.body)
@@ -234,27 +234,29 @@ export function WhatsAppButton({
         {children ?? 'WhatsApp'}
       </button>
       {pending && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/40 p-4">
-          <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl">
-            <div className="text-[17px] font-bold">Did you send it?</div>
-            <div className="mt-1 text-sm text-slate-500">WhatsApp opened with the message filled in. Confirm once you tapped Send, so it is logged on the record.</div>
-            <div className="mt-4 flex gap-2">
-              <button className={btnClass('o', 'md', 'flex-1')} onClick={() => setPending(null)}>
-                Not sent
-              </button>
-              <button
-                className={btnClass('g', 'md', 'flex-1')}
-                onClick={async () => {
-                  await api(`/messages/${pending.logId}`, { method: 'PATCH', body: { status: 'SENT_CONFIRMED' } }).catch(() => {})
-                  setPending(null)
-                  toast('WhatsApp message logged')
-                }}
-              >
-                I sent it
-              </button>
+        <Overlay>
+          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/40 p-4">
+            <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl">
+              <div className="text-[17px] font-bold">Did you send it?</div>
+              <div className="mt-1 text-sm text-slate-500">WhatsApp opened with the message filled in. Confirm once you tapped Send, so it is logged on the record.</div>
+              <div className="mt-4 flex gap-2">
+                <button className={btnClass('o', 'md', 'flex-1')} onClick={() => setPending(null)}>
+                  Not sent
+                </button>
+                <button
+                  className={btnClass('g', 'md', 'flex-1')}
+                  onClick={async () => {
+                    await api(`/messages/${pending.logId}`, { method: 'PATCH', body: { status: 'SENT_CONFIRMED' } }).catch(() => {})
+                    setPending(null)
+                    toast('WhatsApp message logged')
+                  }}
+                >
+                  I sent it
+                </button>
+              </div>
             </div>
           </div>
-        </div>
+        </Overlay>
       )}
     </>
   )

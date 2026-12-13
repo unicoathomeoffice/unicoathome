@@ -94,6 +94,10 @@ const en = {
   eLocNone: 'This phone does not share its location — type the address instead',
   accGood: (m: number) => `Accurate to ±${m} m`,
   accPoor: (m: number) => `Only ±${m} m accurate — go near a window or outside and tap again, or drag the pin to your door`,
+  reading: 'Finding the address…',
+  eAddr: 'Your location is saved, but the address could not be read — please type it below',
+  findOnMap: 'Find on the map',
+  notOnMap: 'Not found on the map — just type the address',
   accBad: 'Could not get an accurate position on this device — type the address or drag the pin',
   // landing + patient portal
   navSignIn: 'Sign in',
@@ -367,6 +371,10 @@ const bn: typeof en = {
   eLocNone: 'এই ফোন লোকেশন শেয়ার করে না — ঠিকানা টাইপ করুন',
   accGood: (m) => `±${m} মিটার পর্যন্ত সঠিক`,
   accPoor: (m) => `মাত্র ±${m} মিটার সঠিক — জানালার কাছে বা বাইরে গিয়ে আবার চাপুন, অথবা পিনটি টেনে দরজায় রাখুন`,
+  reading: 'ঠিকানা খোঁজা হচ্ছে…',
+  eAddr: 'আপনার লোকেশন সেভ হয়েছে, কিন্তু ঠিকানা পাওয়া যায়নি — নিচে টাইপ করুন',
+  findOnMap: 'ম্যাপে খুঁজুন',
+  notOnMap: 'ম্যাপে পাওয়া যায়নি — ঠিকানাটি টাইপ করুন',
   accBad: 'এই ডিভাইসে সঠিক অবস্থান পাওয়া যায়নি — ঠিকানা টাইপ করুন বা পিন টেনে রাখুন',
   // landing + patient portal
   navSignIn: 'লগইন',

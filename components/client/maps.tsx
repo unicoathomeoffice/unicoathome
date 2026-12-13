@@ -7,6 +7,7 @@ import { Crosshair, Loader2, MapPin, X } from 'lucide-react'
 import 'leaflet/dist/leaflet.css'
 import { MAPS_KEY, DHAKA } from '@/lib/maps'
 import { cx } from '@/lib/format'
+import type { AddressParts } from '@/lib/geocode-parts'
 
 export const MAP_ID = process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID || 'DEMO_MAP_ID' // Google advanced markers need a map id
 const BD_BBOX = '88.0,20.5,92.7,26.7' // Bangladesh, for Photon
@@ -103,12 +104,41 @@ async function googleSuggest(input: string): Promise<Suggestion[]> {
     }))
 }
 
+// Photon is a free public service and is sometimes down: never wait long for it, and once it failed leave it alone for
+// a few minutes so the next lookup goes straight to our own server (/api/v1/public/geocode).
+const PHOTON_WAIT_MS = 2000
+let photonOffUntil = 0
+async function photonGet(path: string, signal?: AbortSignal): Promise<any[]> {
+  if (Date.now() < photonOffUntil) throw new Error('Photon is not answering')
+  const ctrl = new AbortController()
+  const stop = () => ctrl.abort()
+  if (signal?.aborted) stop()
+  signal?.addEventListener('abort', stop)
+  const t = setTimeout(stop, PHOTON_WAIT_MS)
+  try {
+    const res = await fetch(`https://photon.komoot.io/${path}`, { signal: ctrl.signal })
+    if (!res.ok) throw new Error(`Photon answered ${res.status}`)
+    return (await res.json()).features ?? []
+  } catch (e) {
+    if (!signal?.aborted) photonOffUntil = Date.now() + 5 * 60_000 // a failure, not the person typing on
+    throw e
+  } finally {
+    clearTimeout(t)
+    signal?.removeEventListener('abort', stop)
+  }
+}
+
+/** Typed address → places, asked by our server. Only on a press (the map's rules allow no search-as-you-type). */
+async function serverSuggest(q: string): Promise<Suggestion[]> {
+  const r = await fetch(`/api/v1/public/geocode?q=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(15000) })
+  if (!r.ok) return []
+  return ((await r.json()).items ?? []).map((g: any, i: number) => ({ id: `s${i}`, main: g.main, sub: String(g.full).split(', ').slice(1, 4).join(', '), pick: async () => ({ full: String(g.full).split(', ').slice(0, 4).join(', '), lat: g.lat, lng: g.lng }) }))
+}
+
 async function photonSuggest(input: string, signal: AbortSignal): Promise<Suggestion[]> {
-  const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(input)}&limit=6&lang=en&lat=${DHAKA.lat}&lon=${DHAKA.lng}&bbox=${BD_BBOX}`
+  const path = `api/?q=${encodeURIComponent(input)}&limit=6&lang=en&lat=${DHAKA.lat}&lon=${DHAKA.lng}&bbox=${BD_BBOX}`
   reportUsage('osm', 'photon_search')
-  const res = await fetch(url, { signal })
-  if (!res.ok) return []
-  const { features = [] } = await res.json()
+  const features = await photonGet(path, signal)
   return features.map((f: any, i: number) => {
     const p = f.properties ?? {}
     const street = [p.housenumber, p.street].filter(Boolean).join(' ')
@@ -161,9 +191,7 @@ export async function nearbyLandmarks(lat: number, lng: number): Promise<{ name:
   try {
     reportUsage('osm', 'photon_reverse')
     const tags = ['amenity', 'leisure', 'shop:mall', 'shop:supermarket', 'highway:bus_stop', 'tourism']
-    const res = await fetch(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lng}&limit=15&radius=0.3&lang=en&${tags.map((x) => `osm_tag=${x}`).join('&')}`)
-    if (!res.ok) return []
-    const { features = [] } = await res.json()
+    const features = await photonGet(`reverse?lat=${lat}&lon=${lng}&limit=15&radius=0.3&lang=en&${tags.map((x) => `osm_tag=${x}`).join('&')}`)
     const kind = (p: any) =>
       p.osm_value === 'place_of_worship' ? 'place of worship' : p.osm_value === 'fuel' ? 'petrol pump' : p.osm_value === 'bus_stop' ? 'bus stop' : String(p.osm_value ?? '').replace(/_/g, ' ')
     return features
@@ -195,15 +223,22 @@ export async function searchPlace(q: string): Promise<(PickedPlace & { main: str
  * Drop-in replacement for the address <input>: typing suggests places in Bangladesh (biased to Dhaka);
  * choosing one fills the address and its coordinates.
  */
-export function AddressSearchInput({ value, onChange, onPlace, className, placeholder }: { value: string; onChange: (text: string) => void; onPlace: (p: PickedPlace) => void; className?: string; placeholder?: string }) {
+const SEARCH_EN = { find: 'Find on the map', none: 'Not found on the map — just type the address' }
+
+export function AddressSearchInput({ value, onChange, onPlace, className, placeholder, labels = SEARCH_EN }: { labels?: typeof SEARCH_EN; value: string; onChange: (text: string) => void; onPlace: (p: PickedPlace) => void; className?: string; placeholder?: string }) {
   const [items, setItems] = useState<Suggestion[]>([])
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [active, setActive] = useState(-1)
+  const valueRef = useRef(value)
+  valueRef.current = value
   const typed = useRef(false) // only search on keystrokes, never on programmatic value changes
   const [provider, setProvider] = useState<'google' | 'osm'>('osm')
+  // the live suggestions are not answering: offer one "Find on the map" press instead ('none' = it found nothing)
+  const [ask, setAsk] = useState<null | 'ask' | 'none'>(null)
 
   useEffect(() => {
+    setAsk(null)
     if (!typed.current || value.trim().length < 3) {
       setItems([])
       return
@@ -229,7 +264,10 @@ export function AddressSearchInput({ value, onChange, onPlace, className, placeh
         setActive(-1)
         setOpen(true)
       } catch {
-        if (!ctrl.signal.aborted) setItems([])
+        if (ctrl.signal.aborted) return
+        setItems([])
+        setAsk('ask')
+        setOpen(true)
       }
     }, 400)
     return () => {
@@ -237,6 +275,20 @@ export function AddressSearchInput({ value, onChange, onPlace, className, placeh
       clearTimeout(t)
     }
   }, [value])
+
+  async function find() {
+    if (busy) return
+    setBusy(true)
+    const asked = value
+    const found = await serverSuggest(asked).catch(() => [])
+    setBusy(false)
+    if (asked !== valueRef.current) return // typed on meanwhile
+    setProvider('osm')
+    setItems(found)
+    setActive(-1)
+    setAsk(found.length ? null : 'none')
+    setOpen(true)
+  }
 
   async function choose(s: Suggestion) {
     setOpen(false)
@@ -264,9 +316,10 @@ export function AddressSearchInput({ value, onChange, onPlace, className, placeh
           typed.current = true
           onChange(e.target.value)
         }}
-        onFocus={() => items.length && setOpen(true)}
+        onFocus={() => (items.length || ask) && setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
         onKeyDown={(e) => {
+          if (open && ask === 'ask' && e.key === 'Enter') return e.preventDefault(), void find()
           if (!open || !items.length) return
           if (e.key === 'ArrowDown') (e.preventDefault(), setActive((a) => Math.min(a + 1, items.length - 1)))
           else if (e.key === 'ArrowUp') (e.preventDefault(), setActive((a) => Math.max(a - 1, 0)))
@@ -275,6 +328,17 @@ export function AddressSearchInput({ value, onChange, onPlace, className, placeh
         }}
       />
       {busy && <Loader2 size={16} className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-slate-400" />}
+      {open && ask && !items.length && (
+        <div className="absolute inset-x-0 top-full z-[1000] mt-1 overflow-hidden rounded-[10px] border border-slate-200 bg-white shadow-card">
+          {ask === 'ask' ? (
+            <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={find} disabled={busy} className="flex min-h-11 w-full items-center gap-2.5 px-3 py-2 text-left text-[13.5px] font-semibold text-primary-700 hover:bg-primary-50">
+              <MapPin size={16} className="flex-none" /> <span className="min-w-0 truncate">{labels.find}: {value}</span>
+            </button>
+          ) : (
+            <div className="px-3 py-2.5 text-[13px] text-slate-500">{labels.none}</div>
+          )}
+        </div>
+      )}
       {open && items.length > 0 && (
         <div className="absolute inset-x-0 top-full z-[1000] mt-1 overflow-hidden rounded-[10px] border border-slate-200 bg-white shadow-card">
           {items.map((s, i) => (
@@ -292,21 +356,31 @@ export function AddressSearchInput({ value, onChange, onPlace, className, placeh
               </span>
             </button>
           ))}
-          <div className="border-t border-slate-100 px-3 py-1 text-right text-[10.5px] text-slate-400">{provider === 'google' ? 'powered by Google' : 'Search © OpenStreetMap contributors · Photon'}</div>
+          <div className="border-t border-slate-100 px-3 py-1 text-right text-[10.5px] text-slate-400">{provider === 'google' ? 'powered by Google' : 'Search © OpenStreetMap contributors'}</div>
         </div>
       )}
     </div>
   )
 }
 
-/** GPS point → readable address parts (Photon / OpenStreetMap, free). Null when nothing useful is found.
+/** GPS point → readable address parts (Photon / OpenStreetMap, free; our own server when Photon does not answer or
+ *  knows nothing there). Null when nothing useful is found.
  *  landmark = the nearest named place (a shop, hospital, school…), road = street + area, area = neighbourhood. */
-export async function reverseGeocode(lat: number, lng: number): Promise<{ road: string; area: string; landmark: string; full: string } | null> {
+export async function reverseGeocode(lat: number, lng: number): Promise<AddressParts | null> {
+  reportUsage('osm', 'photon_reverse')
+  const first = await photonReverse(lat, lng)
+  if (first?.road) return first
   try {
-    reportUsage('osm', 'photon_reverse')
-    const res = await fetch(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lng}&lang=en&limit=1`)
-    if (!res.ok) return null
-    const p = (await res.json()).features?.[0]?.properties
+    const r = await fetch(`/api/v1/public/geocode?lat=${lat}&lng=${lng}`, { signal: AbortSignal.timeout(15000) })
+    return (r.ok ? ((await r.json()).place as AddressParts | null) : null) ?? first
+  } catch {
+    return first
+  }
+}
+
+async function photonReverse(lat: number, lng: number): Promise<AddressParts | null> {
+  try {
+    const p = (await photonGet(`reverse?lat=${lat}&lon=${lng}&lang=en&limit=1`))[0]?.properties
     if (!p) return null
     const isStreet = p.osm_key === 'highway' || p.type === 'street'
     const street = [p.housenumber, p.street ?? (isStreet ? p.name : undefined)].filter(Boolean).join(' ')
