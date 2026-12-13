@@ -209,6 +209,9 @@ export async function notifyUsers(userIds: unknown[], n: NotifyInput) {
   await MessageLog.insertMany(
     ids.map((userId) => ({ channel: 'PUSH', provider: 'inapp', to: userId, subject: n.title, renderedText: n.body, requestId: n.requestId, status: 'DELIVERED', events: [{ status: 'DELIVERED', at: new Date() }] })),
   )
+  // and on the phones, at once, even with the app closed (Firebase; skipped when not set up)
+  const { pushToUsers } = await import('./push-fcm')
+  await pushToUsers(ids, { type: n.type, title: n.title, body: n.body, requestId: n.requestId, url: n.url, priority: n.priority })
 }
 
 export async function notifyRoles(roles: Role[], n: NotifyInput, exceptUserId?: string) {
