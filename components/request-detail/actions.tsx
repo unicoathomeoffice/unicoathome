@@ -464,11 +464,13 @@ function RepeatDialog({ r, onClose }: { r: ReqLite; onClose: () => void }) {
   const router = useRouter()
   const { run, busy } = useAction()
   const [rep, setRep] = useState<Repeat>(REPEAT_DEFAULT)
-  const ready = repeatToInput(rep, { start: r.date, time: r.time || undefined })
+  const [t, setT] = useState(r.time || '') // asked only when the visit has no time yet
+  const ready = repeatToInput(rep, { start: r.date, time: t || undefined })
   return (
     <Drawer
       open
       onClose={onClose}
+      width={600}
       title="Repeat on a schedule"
       sub={`${r.requestNo} · ${r.patientName} becomes visit #1`}
       footer={
@@ -478,7 +480,7 @@ function RepeatDialog({ r, onClose }: { r: ReqLite; onClose: () => void }) {
             disabled={busy || typeof ready === 'string'}
             onClick={async () => {
               if (typeof ready === 'string') return
-              const res = await run(() => api<{ id: string; made: number }>('/schedules', { body: { fromRequestId: r.id, ...ready, time: r.time || undefined } }), 'Schedule made')
+              const res = await run(() => api<{ id: string; made: number }>('/schedules', { body: { fromRequestId: r.id, ...ready, time: t || undefined } }), 'Schedule made')
               if (res) {
                 onClose()
                 router.push(`/schedules/${(res as any).id}`)
@@ -491,7 +493,7 @@ function RepeatDialog({ r, onClose }: { r: ReqLite; onClose: () => void }) {
       }
     >
       <div className="flex flex-col gap-4">
-        <RepeatPicker value={rep} onChange={setRep} start={r.date} time={r.time || undefined} />
+        <RepeatPicker value={rep} onChange={setRep} start={r.date} time={t || undefined} onTime={r.time ? undefined : setT} />
         <div className="rounded-lg bg-slate-50 px-3 py-2.5 text-[12.5px] text-slate-600">
           Each new visit copies this one: services, tests, car, duration and notes. {r.primaryStaffName ? `They are assigned to ${r.primaryStaffName}'s team.` : 'Assign a team on any visit, for that visit or for the whole schedule.'}
         </div>

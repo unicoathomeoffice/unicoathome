@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { CalendarX2, Loader2, Pause, Pencil, Play, Square } from 'lucide-react'
-import { api, useToast } from '@/components/client'
+import { api, Drawer, useToast } from '@/components/client'
 import { btnClass } from '@/components/ui'
 import { isoDay } from '@/lib/format'
 import { hm12, type SchedEnd, type SchedPattern } from '@/lib/schedule-dates'
@@ -12,7 +12,7 @@ import { DeleteScheduleButton } from './DeleteSchedule'
 
 const day = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
 
-export function ScheduleActions({ id, status, canManage, pattern, end, time, dates, visits = [], name = 'Schedule' }: { id: string; status: string; canManage: boolean; pattern: SchedPattern; end: SchedEnd; time: string; dates: string[]; /** several a day: the coming visits (YYYY-MM-DDTHH:mm), to skip just one */ visits?: string[]; name?: string }) {
+export function ScheduleActions({ id, status, canManage, pattern, end, time, startsOn, dates, visits = [], name = 'Schedule' }: { id: string; status: string; canManage: boolean; pattern: SchedPattern; end: SchedEnd; time: string; /** its first visit is still to come: that day */ startsOn?: string | null; dates: string[]; /** several a day: the coming visits (YYYY-MM-DDTHH:mm), to skip just one */ visits?: string[]; name?: string }) {
   const router = useRouter()
   const toast = useToast()
   const [busy, setBusy] = useState<string | null>(null)
@@ -23,6 +23,17 @@ export function ScheduleActions({ id, status, canManage, pattern, end, time, dat
   const [now, setNow] = useState('') // HH:mm in Dhaka when editing was opened: a change counts from now
   // the days to skip, with the visits of each day when there are several
   const skipDay = skip.slice(0, 10)
+  // a schedule that has not started still starts on its first day; a running one changes from now
+  const later = !!startsOn && (startsOn > isoDay() || t > now)
+  const first = { start: later ? startsOn : isoDay(), time: t || undefined, after: later ? t : now }
+  const ready = repeatToInput(rep, first)
+
+  function openEdit() {
+    setRep(repeatFrom(pattern, end, time))
+    setT(time)
+    setNow(new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Dhaka', hour: '2-digit', minute: '2-digit', hour12: false }))
+    setEditing(true)
+  }
 
   async function act(body: Record<string, unknown>, ok: string, method: 'POST' | 'PATCH' = 'POST') {
     setBusy(String(body.action ?? 'edit'))
@@ -86,38 +97,33 @@ export function ScheduleActions({ id, status, canManage, pattern, end, time, dat
           </div>
         </div>
       )}
-      {!ended &&
-        (editing ? (
-          <div className="flex flex-col gap-3 rounded-lg bg-slate-50 p-3">
-            <label>
-              <span className="hc-label">{rep.perDay === 'ONCE' ? 'Time' : 'First visit of the day'}</span>
-              <input type="time" className="hc-input" value={t} onChange={(e) => setT(e.target.value)} />
-            </label>
-            <RepeatPicker value={rep} onChange={setRep} start={isoDay()} time={t || undefined} after={now} />
-            <div className="text-[12px] text-slate-500">The new rule counts from now. Coming visits that have not started are replaced; the patient is not sent a cancellation.</div>
-            <div className="flex gap-2">
-              <button type="button" className={btnClass('o', 'sm')} onClick={() => setEditing(false)}>
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={!!busy}
-                className={btnClass('p', 'sm', 'ml-auto')}
-                onClick={() => {
-                  const ready = repeatToInput(rep, { start: isoDay(), time: t || undefined })
-                  if (typeof ready === 'string') return toast(ready, 'err')
-                  act({ ...ready, time: t || undefined }, 'Schedule changed', 'PATCH')
-                }}
-              >
-                {busy === 'edit' && <Loader2 size={14} className="animate-spin" />} Save changes
-              </button>
-            </div>
-          </div>
-        ) : (
-          <button type="button" className={btnClass('o', 'sm')} onClick={() => (setNow(new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Dhaka', hour: '2-digit', minute: '2-digit', hour12: false })), setEditing(true))}>
-            <Pencil size={14} /> Change days, times or end
-          </button>
-        ))}
+      {!ended && (
+        <button type="button" className={btnClass('o', 'sm')} onClick={openEdit}>
+          <Pencil size={14} /> Change days, times or end
+        </button>
+      )}
+      <Drawer
+        open={editing}
+        onClose={() => setEditing(false)}
+        title="Change the schedule"
+        sub={name}
+        width={600}
+        footer={
+          <>
+            <button type="button" className={btnClass('o')} onClick={() => setEditing(false)}>
+              Cancel
+            </button>
+            <button type="button" disabled={!!busy || typeof ready === 'string'} className={btnClass('p', 'md', 'ml-auto')} onClick={() => typeof ready !== 'string' && act({ ...ready, time: t || undefined }, 'Schedule changed', 'PATCH')}>
+              {busy === 'edit' && <Loader2 size={14} className="animate-spin" />} Save changes
+            </button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-4">
+          <RepeatPicker value={rep} onChange={setRep} {...first} onTime={setT} />
+          <div className="text-[12.5px] text-slate-500">{later ? 'The schedule has not started yet: it keeps its first day.' : 'The change counts from now.'} Coming visits that have not started are replaced, and the patient is not sent a cancellation.</div>
+        </div>
+      </Drawer>
       {ended && <div className="text-[13px] text-slate-500">This schedule has ended. Use “Book again” on a visit to start a new one.</div>}
       <div className="mt-1 border-t border-slate-100 pt-3">
         <DeleteScheduleButton id={id} name={name} active={!ended} look="button" after="list" />

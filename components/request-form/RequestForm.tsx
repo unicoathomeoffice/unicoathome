@@ -6,7 +6,7 @@ import { H360TestPicker } from '@/components/client/H360TestPicker'
 import { testsTotal, type TestItem } from '@/lib/schemas'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { AlertTriangle, Check, ChevronLeft, ChevronRight, History, Loader2, MapPin, Plus, Search, X } from 'lucide-react'
+import { AlertTriangle, CalendarCheck, Check, ChevronLeft, ChevronRight, History, Loader2, MapPin, Plus, Repeat2, Search, X } from 'lucide-react'
 import { btnClass, StatusChip } from '@/components/ui'
 import { api, Segmented, Toggle, useToast } from '@/components/client'
 import { AddressBlock, ADDRESS_LABELS_EN, composeFull, roadOf } from '@/components/client/AddressBlock'
@@ -315,6 +315,10 @@ export function RequestForm({
       if (!f.serviceCodes.length && !f.otherService.trim()) e.services = 'Pick at least one service'
       if (needDate && !f.date) e.date = 'Pick the date of service to confirm'
       if (f.timeMode === 'time' && f.time && !/^\d{2}:\d{2}$/.test(f.time)) e.time = 'Use HH:mm'
+      if (f.repeating && !past) {
+        const plan = repeatToInput(f.repeat, { start: f.date, time: visitHm || undefined })
+        if (typeof plan === 'string') e.repeat = plan
+      }
       if (past) {
         if (!f.date || f.date > today) e.date = 'Pick the day of the visit (today or earlier)'
         else if (!/^\d{2}:\d{2}$/.test(f.arrived)) e.arrived = 'When did the team arrive?'
@@ -325,7 +329,7 @@ export function RequestForm({
     setErrors(e)
     const first = Object.keys(e)[0]
     if (first) {
-      const s = ['patient', 'name', 'phone', 'altPhone', 'email', 'ageYears', 'full'].includes(first) ? 1 : ['services', 'date', 'time', 'arrived', 'left'].includes(first) ? 2 : 3
+      const s = ['patient', 'name', 'phone', 'altPhone', 'email', 'ageYears', 'full'].includes(first) ? 1 : ['services', 'date', 'time', 'repeat', 'arrived', 'left'].includes(first) ? 2 : 3
       setStep(s as Step)
       toast(e[first], 'err')
       return false
@@ -464,7 +468,7 @@ export function RequestForm({
       } catch {}
       if (kind === 'confirm') await openConfirmLink(tab, r.id)
       if (plan) {
-        if (r.schedule) toast(`${r.requestNo} created · schedule made with ${r.schedule.made} more visit${r.schedule.made === 1 ? '' : 's'} in the next 2 weeks`, 'ok')
+        if (r.schedule) toast(`${r.requestNo} created · schedule made with ${r.schedule.made} more visit${r.schedule.made === 1 ? '' : 's'}${plan.end.kind === 'ONGOING' || (plan.end.count ?? 99) > r.schedule.made + 1 ? ' so far, the rest follow by themselves' : ''}`, 'ok')
         else toast(`${r.requestNo} created, but the schedule could not be made: ${r.scheduleError ?? 'error'} — use “Repeat on a schedule” on the request`, 'err')
         // assign the team next — "use this team for every visit" fills the whole schedule
         router.push(`/requests/${r.id}${kind !== 'assign' && canAssign ? '?assign=1' : ''}`)
@@ -1067,6 +1071,16 @@ function StepService({
 }) {
   const past = canPast && f.past
   const visitHm = f.timeMode === 'time' ? f.time : f.slot && /^\d{2}:\d{2}/.test(f.slot) ? f.slot.slice(0, 5) : ''
+  const setVisitTime = (t: string) => {
+    set('time', t)
+    set('timeMode', 'time')
+  }
+  // repeating asks the time itself (a slot already picked gives its start time); back to one visit, the slot is there again
+  function setRepeating(on: boolean) {
+    if (on && !f.repeating) setVisitTime(visitHm)
+    else if (!on && f.repeating && (!f.time || f.slot.startsWith(f.time))) set('timeMode', 'slot')
+    set('repeating', on)
+  }
   const toggle = (code: string) => set('serviceCodes', f.serviceCodes.includes(code) ? f.serviceCodes.filter((c) => c !== code) : [...f.serviceCodes, code])
   return (
     <>
@@ -1142,8 +1156,26 @@ function StepService({
           <PastWhen f={f} set={set} today={today} errors={errors} />
         ) : (
           <div className="mt-4">
+          <span className="hc-label">Visits</span>
+          <div className="mb-4 grid max-w-[520px] grid-cols-2 gap-2">
+            {(
+              [
+                [false, 'One visit', 'A single day and time', CalendarCheck],
+                [true, 'Repeating', 'Every few hours, or on several days', Repeat2],
+              ] as const
+            ).map(([v, l, sub, Icon]) => (
+              <button key={l} type="button" aria-pressed={f.repeating === v} onClick={() => setRepeating(v)} className={cx('flex min-h-[56px] items-center gap-2.5 rounded-xl border-[1.5px] px-3 py-2 text-left transition', f.repeating === v ? 'border-primary bg-primary-50' : 'border-slate-200 bg-white hover:border-slate-300')}>
+                <Icon size={20} className={cx('flex-none', f.repeating === v ? 'text-primary' : 'text-slate-400')} />
+                <span className="min-w-0">
+                  <span className={cx('block text-sm font-bold', f.repeating === v ? 'text-primary-700' : 'text-slate-800')}>{l}</span>
+                  <span className="block text-[12px] text-slate-500">{sub}</span>
+                </span>
+              </button>
+            ))}
+          </div>
           <div className="mb-1.5 flex items-center justify-between gap-3">
-            <span className="text-[12.5px] font-semibold text-slate-700">Day &amp; time</span>
+            <span className="text-[12.5px] font-semibold text-slate-700">{f.repeating ? 'Day of the first visit' : <>Day &amp; time</>}</span>
+            {!f.repeating && (
             <div className="w-[220px]">
               <Segmented
                 h={30}
@@ -1155,6 +1187,7 @@ function StepService({
                 ]}
               />
             </div>
+            )}
           </div>
           <SlotPicker
             booking={booking}
@@ -1164,15 +1197,21 @@ function StepService({
             slot={f.slot}
             onDate={(d) => set('date', d)}
             onSlot={(v) => set('slot', v)}
-            showSlots={f.timeMode === 'slot'}
+            showSlots={!f.repeating && f.timeMode === 'slot'}
             error={errors.date}
           />
-          {f.timeMode === 'time' && (
+          {!f.repeating && f.timeMode === 'time' && (
             <Field label="Exact time" error={errors.time} className="mt-3 max-w-[200px]">
               <input type="time" className={cx('hc-input', errCls(errors.time))} value={f.time} onChange={(e) => set('time', e.target.value)} />
             </Field>
           )}
-          <div className="mt-1.5 text-[12px] text-slate-400">{f.priority !== 'ROUTINE' && !f.slot && !f.time ? 'Leave the time empty for ASAP.' : 'Optional — the coordinator confirms the final time.'}</div>
+          {f.repeating ? (
+            <div className="mt-5">
+              <RepeatPicker value={f.repeat} onChange={(v) => set('repeat', v)} start={f.date} time={visitHm || undefined} onTime={setVisitTime} durationMin={f.duration ? Number(f.duration) : autoDuration} />
+            </div>
+          ) : (
+            <div className="mt-1.5 text-[12px] text-slate-400">{f.priority !== 'ROUTINE' && !f.slot && !f.time ? 'Leave the time empty for ASAP.' : 'Optional — the coordinator confirms the final time.'}</div>
+          )}
           </div>
         )}
 
@@ -1212,27 +1251,6 @@ function StepService({
           </>
         )}
       </SectionCard>
-      {!past && (
-      <SectionCard title="Visits" right={<span className="text-[12px] text-slate-400">One visit, or repeating: every few hours, set times, days</span>}>
-        <div className="grid max-w-[420px] grid-cols-2 gap-2">
-          {(
-            [
-              [false, 'One visit'],
-              [true, 'Repeating'],
-            ] as const
-          ).map(([v, l]) => (
-            <button key={l} type="button" onClick={() => set('repeating', v)} className={cx('h-11 rounded-lg border text-sm font-semibold', f.repeating === v ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50')}>
-              {l}
-            </button>
-          ))}
-        </div>
-        {f.repeating && (
-          <div className="mt-3">
-            <RepeatPicker value={f.repeat} onChange={(v) => set('repeat', v)} start={f.date} time={visitHm || undefined} durationMin={f.duration ? Number(f.duration) : autoDuration} />
-          </div>
-        )}
-      </SectionCard>
-      )}
     </>
   )
 }

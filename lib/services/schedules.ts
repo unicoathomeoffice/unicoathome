@@ -74,6 +74,10 @@ export function visitsToMake(plan: any, rows: any[], to: string): Slot[] {
   const covered = coveredBy(plan, rows)
   return scheduleSlots(ruleOf(plan), isoDay(), to).filter((s) => !covered(s) && slotAt(s) > Date.now())
 }
+/** this minute, as a slot key */
+const nowKey = () => `${isoDay()}T${hm(new Date())}`
+/** the first day of a schedule whose first visit is still to come, else null */
+const startsOn = (plan: any) => (plan.ruleFrom && String(plan.ruleFrom) > nowKey() && String(plan.ruleFrom).startsWith(isoDay(plan.startDate)) ? isoDay(plan.startDate) : null)
 const VISIT_KEYS = 'scheduledAt preferred scheduleSlot scheduleReleased status cancellation.reason'
 /** visits that count towards "N visits" so far: done, running or past — not the ones still to come */
 const countsAsDone = (r: any) => r.status !== 'CANCELLED' && (!OPEN.includes(r.status) || (r.scheduledAt && new Date(r.scheduledAt).getTime() <= Date.now()))
@@ -388,7 +392,9 @@ export async function editSchedule(id: string, input: z.infer<typeof ScheduleEdi
     if (input.end) plan.end = input.end
     else if (plan.end?.kind === 'COUNT') plan.end = { kind: 'COUNT', count: Math.max(1, total - done) }
     plan.countBase = done
-    plan.ruleFrom = first ? slotKey(first) : `${today}T${hm(new Date())}`
+    // not started yet: it still starts on its first day, at the new time
+    const firstDay = startsOn(plan)
+    plan.ruleFrom = firstDay && `${firstDay}T${time}` > nowKey() ? `${firstDay}T${time}` : first ? slotKey(first) : nowKey()
     plan.pattern = pattern
     plan.time = time
     // teams of times that are no longer in the rule
@@ -469,7 +475,8 @@ export async function scheduleDetail(id: string, user: SessionUser) {
     teams: multi ? [...p.pattern.times].sort().map((time: string) => ({ time, names: names(teamOf(p, time).team) })) : [],
     car: p.car ?? null,
     skipDates: p.skipDates ?? [],
-    visits: visits.map((v) => ({ id: String(v._id), requestNo: v.requestNo, status: v.status, at: v.scheduledAt ? new Date(v.scheduledAt).toISOString() : null, slot: keyOf(v) })),
+    visits: visits.map((v) => ({ id: String(v._id), requestNo: v.requestNo, status: v.status, at: v.scheduledAt ? new Date(v.scheduledAt).toISOString() : null, slot: keyOf(v), /** cancelled by a pause or a change (made again by the new rule) */ replaced: released(v) })),
     upcoming,
+    startsOn: startsOn(p),
   }
 }

@@ -20,8 +20,10 @@ export default async function SchedulePage({ params }: { params: Promise<{ id: s
   const { id } = await params
   const s = await scheduleDetail(id, user)
   const now = Date.now()
-  const past = s.visits.filter((v) => v.at && new Date(v.at).getTime() <= now)
-  const coming = s.visits.filter((v) => !v.at || new Date(v.at).getTime() > now)
+  // visits replaced by a change of the schedule (or cancelled by a pause) only confuse here; they stay in Requests
+  const visits = s.visits.filter((v) => !v.replaced)
+  const past = visits.filter((v) => v.at && new Date(v.at).getTime() <= now)
+  const coming = visits.filter((v) => !v.at || new Date(v.at).getTime() > now)
   return (
     <AdminPage
       title={s.patient?.name ?? 'Schedule'}
@@ -115,6 +117,7 @@ export default async function SchedulePage({ params }: { params: Promise<{ id: s
           pattern={s.pattern}
           end={s.end}
           time={s.time}
+          startsOn={s.startsOn}
           name={`${s.patient?.name ?? 'Patient'} · ${s.rule ?? ''}`}
           dates={[...new Set([...coming.filter((v) => v.at && v.status !== 'CANCELLED').map((v) => isoDay(v.at!)), ...s.upcoming.map((x) => x.date)])].sort()}
           visits={s.multi ? [...new Set([...coming.filter((v) => v.at && v.slot && v.status !== 'CANCELLED').map((v) => v.slot), ...s.upcoming.map((x) => `${x.date}T${x.time}`)])].sort() : []}
