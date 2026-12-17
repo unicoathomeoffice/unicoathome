@@ -464,34 +464,48 @@ export default async function RequestDetailPage({ params, searchParams }: { para
   // Invoice tab: the bill's lines against the visit's tests (shown at the top; no extra call from the browser)
   const invoiceMatch = tab === 'invoice' ? billMatch(r) : null
   const contactP = tab === 'messages' ? await Patient.findById(r.patientId).select('name email phone whatsapp').lean<any>() : null
+  // Unico car allotted, or requested (no mode yet) with a pick-up time
+  const carClock = !!((r.transport?.mode === 'UNICO_CAR' || (r.transport?.needed && !r.transport?.mode)) && r.transport?.pickupAt)
+  const uhid = patient?.uhid ?? r.patientSnapshot?.uhid
   return (
     <AdminPage
       title={
         <span className="flex min-w-0 items-center gap-x-2">
-          <span className="min-w-0 truncate text-xl leading-tight">{r.patientSnapshot?.name ?? patient?.name ?? 'Patient'}</span>
+          {/* the full name on hover; the pills next to it only show where they fit, so the name is not squeezed */}
+          <span className="min-w-0 shrink truncate text-xl leading-tight" title={r.patientSnapshot?.name ?? patient?.name ?? 'Patient'}>
+            {r.patientSnapshot?.name ?? patient?.name ?? 'Patient'}
+          </span>
+          {/* UHID and the big clocks only on very wide screens (they need ~1900 px); below that they sit in a line above the page */}
           {(patient?.uhid ?? r.patientSnapshot?.uhid) && (
-            <span className="inline-flex h-7 flex-none items-center whitespace-nowrap rounded-full bg-slate-100 px-2.5 text-[12.5px] font-bold text-slate-600">UHID {patient?.uhid ?? r.patientSnapshot?.uhid}</span>
+            <span className="hidden h-7 flex-none items-center whitespace-nowrap rounded-full bg-slate-100 px-2.5 text-[12.5px] font-bold text-slate-600 min-[1900px]:inline-flex">UHID {patient?.uhid ?? r.patientSnapshot?.uhid}</span>
           )}
           {r.scheduledAt && (
-            <span className="inline-flex h-8 flex-none items-center gap-1.5 whitespace-nowrap rounded-full bg-navy px-3 text-[13px] font-bold text-white">
+            <span className="hidden h-8 flex-none items-center gap-1.5 whitespace-nowrap rounded-full bg-navy px-3 text-[13px] font-bold text-white xl:inline-flex">
               <CalendarDays size={14} /> {dayNum(r.scheduledAt)} · {time(r.scheduledAt)}
             </span>
           )}
-          <VisitCountdown size="lg" className="hidden flex-none xl:inline-flex" at={r.scheduledAt ? new Date(r.scheduledAt).toISOString() : null} checkInAt={t.checkInAt ? new Date(t.checkInAt).toISOString() : null} status={status} />
-          <VisitCountdown className="flex-none xl:hidden" at={r.scheduledAt ? new Date(r.scheduledAt).toISOString() : null} checkInAt={t.checkInAt ? new Date(t.checkInAt).toISOString() : null} status={status} />
-          {/* Unico car allotted, or requested (no mode yet) with a pick-up time */}
-          {(r.transport?.mode === 'UNICO_CAR' || (r.transport?.needed && !r.transport?.mode)) && r.transport?.pickupAt && (
-            <>
-              <PickupCountdown size="lg" className="hidden flex-none xl:inline-flex" at={new Date(r.transport.pickupAt).toISOString()} leftAt={t.enRouteAt ? new Date(t.enRouteAt).toISOString() : null} status={status} />
-              <PickupCountdown className="flex-none xl:hidden" at={new Date(r.transport.pickupAt).toISOString()} leftAt={t.enRouteAt ? new Date(t.enRouteAt).toISOString() : null} status={status} />
-            </>
-          )}
+          {/* the clocks' own inline-flex would beat "hidden", so a wrapper does the hiding */}
+          <span className="hidden flex-none items-center gap-x-2 min-[1900px]:inline-flex">
+            <VisitCountdown size="lg" className="flex-none" at={r.scheduledAt ? new Date(r.scheduledAt).toISOString() : null} checkInAt={t.checkInAt ? new Date(t.checkInAt).toISOString() : null} status={status} />
+            {carClock && <PickupCountdown size="lg" className="flex-none" at={new Date(r.transport.pickupAt).toISOString()} leftAt={t.enRouteAt ? new Date(t.enRouteAt).toISOString() : null} status={status} />}
+          </span>
         </span>
       }
     >
       {ACTIVE_VISIT.includes(status) && <AutoRefresh seconds={45} />}
       {sp.share === '1' && sp.assign !== '1' && <GroupMessagePopup requestId={id} canEditFormat={can(user, 'templates.manage')} />}
       <div className="flex flex-col gap-4">
+        {/* below ~1900 px the top bar keeps the patient's name readable: UHID, the date (below 1280 px) and the clocks sit here */}
+        <div className="flex flex-wrap items-center gap-2 min-[1900px]:hidden">
+          {uhid && <span className="inline-flex h-7 items-center whitespace-nowrap rounded-full bg-slate-100 px-2.5 text-[12.5px] font-bold text-slate-600">UHID {uhid}</span>}
+          {r.scheduledAt && (
+            <span className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full bg-navy px-3 text-[12.5px] font-bold text-white xl:hidden">
+              <CalendarDays size={13} /> {dayNum(r.scheduledAt)} · {time(r.scheduledAt)}
+            </span>
+          )}
+          <VisitCountdown className="flex-none" at={r.scheduledAt ? new Date(r.scheduledAt).toISOString() : null} checkInAt={t.checkInAt ? new Date(t.checkInAt).toISOString() : null} status={status} />
+          {carClock && <PickupCountdown className="flex-none" at={new Date(r.transport.pickupAt).toISOString()} leftAt={t.enRouteAt ? new Date(t.enRouteAt).toISOString() : null} status={status} />}
+        </div>
         {/* main content on the left; the Visit desk as a sticky sidebar on the right (stacked above on smaller screens) */}
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px] xl:items-start">
           <aside className="flex min-w-0 flex-col gap-3 xl:sticky xl:top-0 xl:order-last xl:max-h-[calc(100dvh-5.5rem)] xl:overflow-y-auto xl:overscroll-contain xl:pb-24 xl:pr-1 hc-scroll [&>*]:shrink-0">
