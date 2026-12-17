@@ -42,17 +42,38 @@ export function hodConfig(cfg: { enabled: boolean; groups?: HodGroup[]; contacts
 
 type Recipient = { name: string; designation: string; phone: string; group: HodGroup }
 
-/** Everyone (one per phone) in an active group that hears about `event`. Car / claim events ignore services. */
-export async function groupRecipients(event: Exclude<AlertEvent, 'NEW_REQUEST'>): Promise<Recipient[]> {
+type ServiceRef = { serviceTypeId?: unknown; code?: string }
+
+/** Which of the request's service codes a group covers: '*' = every request (live, Security, Transport, "ALL");
+ *  a Doctor / Nursing / Lab / Physio group only its own category; a custom group its listed services. */
+async function serviceMatcher(services: ServiceRef[]) {
+  const codes = services.map((x) => x.code).filter(Boolean) as string[]
+  const ids = services.map((x) => x.serviceTypeId).filter(Boolean)
+  const types = await ServiceType.find(ids.length ? { _id: { $in: ids } } : { code: { $in: codes } }).select('code category').lean<any[]>()
+  return (g: HodGroup): string[] => {
+    if (g.system || g.services === 'ALL') return ['*']
+    if (g.category) return types.filter((t) => String(t.category ?? '').toLowerCase() === g.category!.toLowerCase()).map((t) => t.code)
+    return codes.filter((c) => ((g.services as string[]) ?? []).includes(c))
+  }
+}
+
+/** Everyone (one per phone) in an active group that hears about `event`. With the request's services, a group made
+ *  for some services (Physiotherapy, Lab, a custom list…) only hears about visits for those services — a physiotherapy
+ *  head was told about a sample collection being assigned. Without services (claims, car papers) nothing is narrowed. */
+export async function groupRecipients(event: Exclude<AlertEvent, 'NEW_REQUEST'>, services?: ServiceRef[]): Promise<Recipient[]> {
   const s = await getSettings()
   const { enabled, groups, contacts } = hodConfig(s.hodAlerts as any)
   if (!enabled) return []
+  const covers = services ? await serviceMatcher(services) : null
   const seen = new Set<string>()
   const out: Recipient[] = []
   for (const g of groups) {
     if (!g.active || !eventsOf(g).includes(event)) continue
+    const hits = covers ? covers(g) : ['*']
+    if (!hits.length) continue
     for (const c of contacts) {
       if (c.groupId !== g.id || !c.active) continue
+      if (c.services?.length && !hits.includes('*') && !c.services.some((x) => hits.includes(x))) continue // person limited to some services
       const n = waNumber(c.phone)
       if (!n || seen.has(n)) continue
       seen.add(n)
@@ -83,7 +104,7 @@ export async function carAlert(event: CarEvent, requestId: unknown, extra: { rea
   const r = await HomecareRequest.findById(requestId).lean<any>()
   if (!r?.transport?.needed) return 0
   if (event !== 'CAR_OWN' && r.transport.mode && r.transport.mode !== 'UNICO_CAR') return 0 // own transport: no hospital car involved
-  const to = (await groupRecipients(event)).filter((c) => picked(only, waNumber(c.phone)))
+  const to = (await groupRecipients(event, r.services ?? [])).filter((c) => picked(only, waNumber(c.phone)))
   if (!to.length || !(await canQueue())) return 0
   if ((await getTemplate(key)).isActive === false) return 0
   const [vehicle, driver] = await Promise.all([
@@ -193,11 +214,11 @@ function visitLine(event: VisitEvent, r: any, x: VisitAlertExtra, team: string, 
  */
 export async function visitAlert(event: VisitEvent, requestId: unknown, extra: VisitAlertExtra = {}, only?: NotifyOnly) {
   try {
-    const to = (await groupRecipients(event)).filter((c) => picked(only, waNumber(c.phone)))
-    if (!to.length || !(await canQueue())) return 0
-    if ((await getTemplate('visit_live')).isActive === false) return 0
     const r = await HomecareRequest.findById(requestId).select('+tracking.shareToken').lean<any>()
     if (!r) return 0
+    const to = (await groupRecipients(event, r.services ?? [])).filter((c) => picked(only, waNumber(c.phone)))
+    if (!to.length || !(await canQueue())) return 0
+    if ((await getTemplate('visit_live')).isActive === false) return 0
     const ids = [r.assignment?.primaryStaffId, ...(r.assignment?.secondaryStaffIds ?? [])].filter(Boolean)
     const staff = ids.length ? await User.find({ _id: { $in: ids } }).select('name').lean<any[]>() : []
     const team = ids.map((id) => staff.find((u) => String(u._id) === String(id))?.name).filter(Boolean).join(', ')

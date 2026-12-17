@@ -49,7 +49,7 @@ export async function notifyOptions(input: NotifyPreviewInput, r?: any) {
     } else out.set(o.key, { ...o, what: [what] })
   }
   const groups = async (event: AlertEvent, what: string) => {
-    for (const c of event === 'NEW_REQUEST' ? await hodRecipients({ services }) : await groupRecipients(event))
+    for (const c of event === 'NEW_REQUEST' ? await hodRecipients({ services }) : await groupRecipients(event, services))
       add({ key: waNumber(c.phone), kind: 'group', name: c.name, role: c.designation, phone: c.phone, group: c.group.name, defaultOn: true }, what)
   }
 
