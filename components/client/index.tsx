@@ -417,8 +417,8 @@ function CountdownTiles({ at, checkInAt, status, now, big, className }: { at: st
     >
       <span className={cx('font-bold uppercase tracking-[.06em]', big ? 'text-[11px]' : 'text-[10.5px]')}>⏱ {theme.label}</span>
       <span className="flex items-start gap-1">
-        {(d > 0 || big) && <Tile v={sec == null ? '-' : String(d)} label="days" big={big} tone={theme.tile} />}
-        {(d > 0 || big) && <span className={cx('font-bold', big ? 'pt-1 text-[13px]' : 'text-[12px] leading-6')}>d</span>}
+        {d > 0 && <Tile v={sec == null ? '-' : String(d)} label="days" big={big} tone={theme.tile} />}
+        {d > 0 && <span className={cx('font-bold', big ? 'pt-1 text-[13px]' : 'text-[12px] leading-6')}>d</span>}
         <Tile v={parts[0]} label="hrs" big={big} tone={theme.tile} />
         {colon}
         <Tile v={parts[1]} label="min" big={big} tone={theme.tile} />

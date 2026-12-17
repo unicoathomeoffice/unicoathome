@@ -22,7 +22,10 @@ export async function AdminPage({
   children,
   pad = true,
   className,
+  wrap = false,
 }: {
+  /** the title may take a second line inside the top bar (the bar grows) instead of cutting anything off */
+  wrap?: boolean
   title: ReactNode
   crumbs?: ReactNode
   actions?: ReactNode
@@ -33,10 +36,10 @@ export async function AdminPage({
   const user = (await getUser())!
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <header className="flex h-16 flex-none items-center gap-4 border-b border-slate-200 bg-white pl-16 pr-4 lg:px-8">
+      <header className={cx('flex flex-none items-center gap-4 border-b border-slate-200 bg-white pl-16 pr-4 lg:px-8', wrap ? 'min-h-16 py-2' : 'h-16')}>
         <div className="min-w-0 flex-1">
           {crumbs && <div className="truncate text-[12px] text-slate-500">{crumbs}</div>}
-          <h1 className="truncate text-xl font-bold tracking-[-.01em]">{title}</h1>
+          <h1 className={cx('text-xl font-bold tracking-[-.01em]', !wrap && 'truncate')}>{title}</h1>
         </div>
         {actions}
         {/* live AI use (tokens · cost) for people who may use AI */}
@@ -45,7 +48,8 @@ export async function AdminPage({
         <HeaderSearch />
         {can(user, 'requests.create') && (
           <Link href="/requests/new" className={btnClass('p', 'md', 'hidden sm:inline-flex')}>
-            <Plus size={16} /> New request
+            {/* a wrapping title gets the room: only the + below 1536 px */}
+            <Plus size={16} /> <span className={cx(wrap && 'hidden 2xl:inline')}>New request</span>
           </Link>
         )}
         {can(user, 'messages.approve') && (
