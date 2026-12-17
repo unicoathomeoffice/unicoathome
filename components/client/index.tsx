@@ -331,7 +331,7 @@ export function VisitCountdown({ at, checkInAt, status, size = 'md', className }
 function Tile({ v, label, big, tone }: { v: string; label: string; big: boolean; tone: string }) {
   return (
     <span className="flex flex-col items-center">
-      <span className={cx('relative overflow-hidden rounded-lg bg-white/90 font-extrabold tabular-nums shadow-[0_1px_2px_rgba(15,23,42,.08)] ring-1 ring-black/5', big ? 'min-w-[38px] px-1.5 py-0.5 text-[22px] leading-7' : 'min-w-[30px] px-1 text-[16px] leading-6', tone)}>
+      <span className={cx('relative overflow-hidden rounded-lg bg-white/90 font-extrabold tabular-nums shadow-[0_1px_2px_rgba(15,23,42,.08)] ring-1 ring-black/5', big ? 'min-w-[34px] px-1 text-[20px] leading-6' : 'min-w-[30px] px-1 text-[16px] leading-6', tone)}>
         <span key={v} className="hc-tick block text-center">
           {v}
         </span>
@@ -357,7 +357,7 @@ function CountdownTiles({ at, checkInAt, status, now, big, className }: { at: st
       : sec != null && sec < 2 * 3600
         ? { wrap: 'bg-[#FEF3C7] text-[#B45309] ring-[#FCD34D]', tile: 'text-[#92400E]', label: 'Starts in' }
         : { wrap: 'bg-primary-50 text-primary-700 ring-primary/25', tile: 'text-navy', label: 'Starts in' }
-  const colon = <span className={cx('hc-blink font-extrabold', big ? 'pb-3 text-[20px]' : 'text-[13px]')}>:</span>
+  const colon = <span className={cx('hc-blink font-extrabold', big ? 'text-[18px] leading-6' : 'text-[13px]')}>:</span>
   if (!big) {
     // board card (narrow column): a coloured glass panel — label + start time, frosted digit tiles with units
     // ("2d 17:53:41"), and a bar that fills over the last 24 h before the visit.
@@ -412,10 +412,11 @@ function CountdownTiles({ at, checkInAt, status, now, big, className }: { at: st
   }
   return (
     <span
-      className={cx('relative inline-flex items-center gap-2 rounded-xl ring-1', big ? 'px-3 py-1' : 'w-full justify-between px-2.5 py-1.5', theme.wrap, urgent && 'hc-pulse', className)}
+      // big (request page top bar): the label sits above the digits, so the clock is narrow enough for one line
+      className={cx('relative inline-flex rounded-xl ring-1', big ? 'flex-col items-center gap-0.5 px-2.5 pb-1 pt-1' : 'w-full items-center justify-between gap-2 px-2.5 py-1.5', theme.wrap, urgent && 'hc-pulse', className)}
       suppressHydrationWarning
     >
-      <span className={cx('font-bold uppercase tracking-[.06em]', big ? 'text-[11px]' : 'text-[10.5px]')}>⏱ {theme.label}</span>
+      <span className={cx('whitespace-nowrap font-bold uppercase tracking-[.06em]', big ? 'text-[10px] leading-3' : 'text-[10.5px]')}>⏱ {theme.label}</span>
       <span className="flex items-start gap-1">
         {d > 0 && <Tile v={sec == null ? '-' : String(d)} label="days" big={big} tone={theme.tile} />}
         {d > 0 && <span className={cx('font-bold', big ? 'pt-1 text-[13px]' : 'text-[12px] leading-6')}>d</span>}
@@ -452,12 +453,12 @@ export function PickupCountdown({ at, leftAt, status, size = 'md', className }: 
         🚗 {late ? `Pick-up late ${fmtCountdown(s)}` : `Pick-up ${when} · ${sec == null ? '--:--:--' : fmtCountdown(s)}`}
       </span>
     )
-  const colon = <span className="hc-blink pb-3 text-[20px] font-extrabold">:</span>
+  const colon = <span className="hc-blink text-[18px] font-extrabold leading-6">:</span>
   return (
-    <span className={cx('relative inline-flex items-center gap-2 rounded-xl px-3 py-1 ring-1', theme.wrap, (late || soon) && 'hc-pulse', className)} suppressHydrationWarning title={`Unico car pick-up at ${when}`}>
-      <span className="flex flex-col leading-tight">
-        <span className="text-[11px] font-bold uppercase tracking-[.06em]">🚗 {late ? 'Pick-up late' : 'Car pick-up'}</span>
-        <span className="text-[13px] font-extrabold">{when}</span>
+    <span className={cx('relative inline-flex flex-col items-center gap-0.5 rounded-xl px-2.5 pb-1 pt-1 ring-1', theme.wrap, (late || soon) && 'hc-pulse', className)} suppressHydrationWarning title={`Unico car pick-up at ${when}`}>
+      {/* label and pick-up time above the digits (narrow enough for one line in the top bar) */}
+      <span className="whitespace-nowrap text-[10px] font-bold uppercase leading-3 tracking-[.06em]">
+        🚗 {late ? 'Pick-up late' : 'Car pick-up'} · {when}
       </span>
       <span className="flex items-start gap-1">
         {d > 0 && <Tile v={String(d)} label="days" big tone={theme.tile} />}

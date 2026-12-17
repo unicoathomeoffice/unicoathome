@@ -473,7 +473,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
       title={
         // everything stays in the top bar: name, UHID, date and both clocks. What does not fit moves to a second line
         // inside the bar (the bar grows) — nothing is cut off and the name is never squeezed.
-        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
+        <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1.5">
           <span className="max-w-full truncate text-xl leading-tight" title={r.patientSnapshot?.name ?? patient?.name ?? 'Patient'}>
             {r.patientSnapshot?.name ?? patient?.name ?? 'Patient'}
           </span>

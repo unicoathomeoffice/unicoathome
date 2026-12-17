@@ -48,8 +48,8 @@ export async function AdminPage({
         <HeaderSearch />
         {can(user, 'requests.create') && (
           <Link href="/requests/new" className={btnClass('p', 'md', 'hidden sm:inline-flex')}>
-            {/* a wrapping title gets the room: only the + below 1536 px */}
-            <Plus size={16} /> <span className={cx(wrap && 'hidden 2xl:inline')}>New request</span>
+            {/* a wrapping title gets the room: only the + below 1900 px */}
+            <Plus size={16} /> <span className={cx(wrap && 'hidden min-[1900px]:inline')}>New request</span>
           </Link>
         )}
         {can(user, 'messages.approve') && (
