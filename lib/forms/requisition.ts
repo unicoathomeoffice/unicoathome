@@ -31,6 +31,15 @@ export type RequisitionData = {
   appendImages?: { data: Buffer; mime: string; label: string }[]
 }
 
+/** Section B's car and driver lines. The plate and the driver's name only when the admin switched them on; the car's
+ *  name and the driver's phone always — and a line is never left empty (no name → the plate, no phone → the name). */
+export function allottedLines(vehicle: { plate?: string | null; name?: string | null; model?: string | null }, driver: { name?: string | null; phone?: string | null } | null | undefined, show: { vehicleNo?: boolean; driverName?: boolean }) {
+  const label = vehicle.name || vehicle.model || ''
+  const vehicleNo = [show.vehicleNo || !label ? vehicle.plate : '', label].filter(Boolean).join(' · ')
+  const driverLine = [show.driverName || !driver?.phone ? driver?.name : '', driver?.phone].filter(Boolean).join(' · ')
+  return { vehicleNo, driver: driverLine }
+}
+
 const DETAILS_X = 226
 const DETAILS_W = 316
 const INK = rgb(0.05, 0.1, 0.35) // dark blue, reads as "filled in"

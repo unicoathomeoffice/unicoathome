@@ -160,6 +160,8 @@ export const PATCH = route(
           gatePass: z.boolean(),
           sendGatePass: z.boolean(), // older key, still accepted from an open browser tab; no longer read
           vehicleType: z.enum(['Car', 'Micro', 'Ambulance']),
+          showVehicleNo: z.boolean(),
+          showDriverName: z.boolean(),
           approverId: z.string().max(40),
           emailCopy: z.union([z.string().email(), z.literal('')]),
           supervisors: z.array(z.object({ id: z.string().min(1).max(40), name: z.string().trim().min(2).max(80), phone: z.string().trim().refine((v) => v.replace(/[^0-9]/g, '').length >= 10, 'Enter a full mobile number'), from: HM2, to: HM2, active: z.boolean() })).max(20),

@@ -9,7 +9,7 @@ import { btnClass } from '@/components/ui'
 import { cx } from '@/lib/format'
 
 type Sup = { id: string; name: string; phone: string; from: string; to: string; active: boolean }
-type Cfg = { sendRequisition: boolean; gatePass: boolean; vehicleType: 'Car' | 'Micro' | 'Ambulance'; approverId: string; emailCopy: string; supervisors: Sup[]; pettyCash: { name: string; phone: string; defaultAmount: number } }
+type Cfg = { sendRequisition: boolean; gatePass: boolean; showVehicleNo?: boolean; showDriverName?: boolean; vehicleType: 'Car' | 'Micro' | 'Ambulance'; approverId: string; emailCopy: string; supervisors: Sup[]; pettyCash: { name: string; phone: string; defaultAmount: number } }
 const newId = () => Math.random().toString(36).slice(2, 10)
 
 export function TransportDocsCard({ initial, approvers, waPaired, approverSigned }: { initial: Cfg; approvers: { id: string; name: string; sub: string }[]; waPaired: boolean; approverSigned: boolean | null }) {
@@ -24,7 +24,7 @@ export function TransportDocsCard({ initial, approvers, waPaired, approverSigned
   async function save() {
     setBusy(true)
     try {
-      await api('/settings', { method: 'PATCH', body: { key: 'transportDocs', value: { sendRequisition: v.sendRequisition, gatePass: v.gatePass === true, vehicleType: v.vehicleType, approverId: v.approverId, emailCopy: v.emailCopy.trim(), pettyCash: { name: v.pettyCash.name.trim(), phone: v.pettyCash.phone.trim(), defaultAmount: Math.round(v.pettyCash.defaultAmount || 0) }, supervisors: v.supervisors.map((s) => ({ ...s, name: s.name.trim(), phone: s.phone.trim() })) } } })
+      await api('/settings', { method: 'PATCH', body: { key: 'transportDocs', value: { sendRequisition: v.sendRequisition, gatePass: v.gatePass === true, showVehicleNo: v.showVehicleNo === true, showDriverName: v.showDriverName === true, vehicleType: v.vehicleType, approverId: v.approverId, emailCopy: v.emailCopy.trim(), pettyCash: { name: v.pettyCash.name.trim(), phone: v.pettyCash.phone.trim(), defaultAmount: Math.round(v.pettyCash.defaultAmount || 0) }, supervisors: v.supervisors.map((s) => ({ ...s, name: s.name.trim(), phone: s.phone.trim() })) } } })
       toast('Car requisition settings saved', 'ok')
       router.refresh()
     } catch (e: any) {
@@ -48,6 +48,8 @@ export function TransportDocsCard({ initial, approvers, waPaired, approverSigned
           [
             ['sendRequisition', 'Send the requisition once staff are assigned (ticked by default)'],
             ['gatePass', 'Make a gate pass when a car is allotted and send it to security (off by default)'],
+            ['showVehicleNo', 'Show the car’s number plate on the requisition (off by default)'],
+            ['showDriverName', 'Show the driver’s name on the requisition (off by default; the phone is always shown)'],
           ] as const
         ).map(([k, label]) => (
           <div key={k} className="flex items-center justify-between gap-3 py-2.5">

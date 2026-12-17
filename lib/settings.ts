@@ -144,6 +144,11 @@ export const DEFAULT_SETTINGS = {
      *  the trip details as text, never a gate pass. */
     gatePass: false,
     vehicleType: 'Car' as 'Car' | 'Micro' | 'Ambulance',
+    /** Section B of the requisition: the car's number plate and the driver's name are left out unless switched on
+     *  (the Unico car's plate is "Unknown" and the driver a shared "Driver On Call" account); the car's name and the
+     *  driver's phone always print */
+    showVehicleNo: false,
+    showDriverName: false,
     approverId: '' as string, // dept. head whose signature is stamped (only if they allowed it on their account)
     emailCopy: '' as string, // e.g. ruhul.security@unicohospitals.com
     /** on-call security supervisors; from/to = shift (HH:MM, may cross midnight); empty = always on call */
