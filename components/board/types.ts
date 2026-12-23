@@ -23,6 +23,8 @@ export type BoardRow = {
   hasSchedule: boolean
   /** visit time (ISO) — the live countdown on the cards */
   scheduledAt?: string | null
+  /** household visit (2+ patients at one address, one trip): the shared key, size, colour and the other members */
+  household?: { key: string; size: number; tone: number; others: { short: string; name: string; status: string }[] }
 }
 
 export type Option = { value: string; label: string }

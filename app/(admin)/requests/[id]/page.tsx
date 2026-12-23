@@ -602,6 +602,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
             photoCount={(r.visit?.photoIds ?? []).length}
             staffWhatsAppAt={staffWa?.at ? new Date(staffWa.at).toISOString() : null}
             historyCount={logCount}
+            household={householdMembers}
             tubes={plain(await tubesForRequest(r))}
             addTests={
               // one more test during the visit: the team or a coordinator, until closed

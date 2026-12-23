@@ -5,7 +5,7 @@ import { MScreen } from '@/components/mobile'
 import { Col } from '@/components/field/bar'
 import { AutoRefresh, UnreadBadge } from '@/components/client'
 import { Avatar, Empty, mapsUrl, telUrl } from '@/components/ui'
-import { VisitCard, SectionLabel, svcName, ageG, vHref } from '@/components/field'
+import { VisitCard, SectionLabel, svcName, ageG, vHref, houseSizes } from '@/components/field'
 import { AvailabilitySeg, InMin } from '@/components/field/home'
 import { RespondInline } from '@/components/field/visit'
 import { SyncBanner } from '@/components/field/live'
@@ -27,6 +27,7 @@ export default async function Home() {
   // Hero: the visit in progress, else the next one that is not yet started
   const hero = plain(day.hero)
   const rows = plain(day.today)
+  const houses = houseSizes(rows)
   const completed = day.completed
   const isMine = (r: any) => [r.assignment?.primaryStaffId, ...(r.assignment?.secondaryStaffIds ?? [])].map(String).includes(user.id)
 
@@ -162,6 +163,7 @@ export default async function Home() {
               r={r}
               href={vHref(r._id)}
               highlight={hero?._id === r._id}
+              house={r.household?.key ? houses[r.household.key] : undefined}
               muted={['COMPLETED', 'CLOSED'].includes(r.status)}
               footer={mineAssigned ? <RespondInline r={r} primary={String(r.assignment?.primaryStaffId) === user.id} /> : desk && r.primaryStaff ? <div className="text-[12px] text-slate-500">{r.primaryStaff.name}</div> : undefined}
             />

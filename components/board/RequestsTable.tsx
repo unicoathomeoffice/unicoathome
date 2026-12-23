@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { BOARD_COLUMNS, type Status } from '@/lib/constants'
-import { Clock, ExternalLink, MoreVertical, Trash2, UserPlus } from 'lucide-react'
+import { Clock, ExternalLink, Home, MoreVertical, Trash2, UserPlus } from 'lucide-react'
 import { Avatar, PriorityBadge, SlaPill, StatusChip } from '@/components/ui'
 import { ServiceBadges } from '@/components/ui/ServiceBadge'
 import { Elapsed, useToast, VisitCountdown, WhatsAppButton } from '@/components/client'
@@ -12,6 +12,7 @@ import { downloadCsv } from './csv'
 import { useWarm } from '@/components/client/warm'
 import { DeleteRequestsDialog, type DeleteTarget } from './DeleteRequests'
 import type { BoardRow } from './types'
+import { HOUSE_TONES } from './household'
 
 const COLS = '36px 140px minmax(0,1.3fr) minmax(0,1.2fr) 100px 130px 130px minmax(0,1.2fr) 160px 56px'
 
@@ -74,7 +75,7 @@ export function RequestsTable({ rows: loaded, canAssign, canMessage, canDelete =
           {rows.map((r) => (
             <div
               key={r.id}
-              className={cx('grid h-[52px] cursor-pointer items-center border-b border-slate-100 px-5 text-[13px] hover:bg-slate-50', sel.has(r.id) && 'bg-primary-50 hover:bg-primary-50')}
+              className={cx('relative grid h-[52px] cursor-pointer items-center border-b border-slate-100 px-5 text-[13px] hover:bg-slate-50', sel.has(r.id) && 'bg-primary-50 hover:bg-primary-50')}
               style={{ gridTemplateColumns: COLS }}
               onMouseEnter={() => warm(`/requests/${r.id}`)}
               onClick={(e) => {
@@ -82,6 +83,8 @@ export function RequestsTable({ rows: loaded, canAssign, canMessage, canDelete =
                 router.push(`/requests/${r.id}`)
               }}
             >
+              {/* household visit: a bar in the household's colour joins its rows */}
+              {r.household && <span aria-hidden className="absolute inset-y-0 left-0 w-[3px]" style={{ background: (HOUSE_TONES[r.household.tone] ?? HOUSE_TONES[0]).rail }} />}
               <div className="pr-3" data-stop>
                 <Check on={sel.has(r.id)} onClick={() => toggle(r.id)} label={`Select ${r.requestNo}`} />
               </div>
@@ -93,8 +96,19 @@ export function RequestsTable({ rows: loaded, canAssign, canMessage, canDelete =
               <div className="flex min-w-0 items-center gap-2 pr-3">
                 <Avatar name={r.patient} photo={r.patientPhoto} size={28} />
                 <div className="min-w-0">
-                  <div className="truncate font-semibold">
-                    {r.patient} <span className="font-normal text-slate-500">{r.ageGender}</span>
+                  <div className="flex min-w-0 items-center gap-1.5 font-semibold">
+                    <span className="truncate">
+                      {r.patient} <span className="font-normal text-slate-500">{r.ageGender}</span>
+                    </span>
+                    {r.household && (
+                      <span
+                        className="inline-flex h-[18px] flex-none items-center gap-0.5 rounded-md px-1.5 text-[11px] font-bold"
+                        style={{ background: (HOUSE_TONES[r.household.tone] ?? HOUSE_TONES[0]).chip, color: (HOUSE_TONES[r.household.tone] ?? HOUSE_TONES[0]).text }}
+                        title={`Household visit · same address, one trip\nAlso: ${r.household.others.map((o) => `${o.short} ${o.name}`).join(', ')}`}
+                      >
+                        <Home size={11} strokeWidth={2.6} /> {r.household.size}
+                      </span>
+                    )}
                   </div>
                   <div className="truncate text-[12px] text-slate-500">{r.area || '—'}</div>
                 </div>

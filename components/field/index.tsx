@@ -1,7 +1,7 @@
 // Field app (M03–M15) presentational pieces. Server-safe: no hooks (live bits are small client islands).
 import Link from 'next/link'
 import type { ReactNode } from 'react'
-import { Check } from 'lucide-react'
+import { Check, Home } from 'lucide-react'
 import { StatusChip, PriorityBadge, Avatar } from '@/components/ui'
 import { ContactBar } from '@/components/mobile'
 import { LiveElapsed } from './live'
@@ -15,6 +15,12 @@ export const svcName = (r: any) => (r.services ?? []).map((s: any) => s.name).jo
 export const ageG = (x: { ageYears?: number; gender?: string } | undefined) => [x?.ageYears != null ? String(x.ageYears) : '', x?.gender ?? ''].filter(Boolean).join(' ')
 export const GENDER = { M: 'Male', F: 'Female', O: 'Other' } as Record<string, string>
 export const vHref = (id: string, sub = '') => `/m/visits/${id}${sub ? `/${sub}` : ''}`
+/** Household visits in a list: how many of the listed (not cancelled) visits share each household key. */
+export function houseSizes(rows: any[]) {
+  const n: Record<string, number> = {}
+  for (const r of rows) if (r.household?.key && r.status !== 'CANCELLED') n[r.household.key] = (n[r.household.key] ?? 0) + 1
+  return n
+}
 
 export function checklistStats(r: any) {
   const list: any[] = r.visit?.checklist ?? []
@@ -38,7 +44,7 @@ export function punctuality(r: any, at?: string | Date | null) {
 export { CHeader as FHeader, TimerPill as ElapsedPill } from './bar'
 
 // ---------------------------------------------------------------- visit card (M03 / M04)
-export function VisitCard({ r, href, highlight, footer, muted }: { r: any; href: string; highlight?: boolean; footer?: ReactNode; muted?: boolean }) {
+export function VisitCard({ r, href, highlight, footer, muted, house }: { r: any; href: string; highlight?: boolean; footer?: ReactNode; muted?: boolean; /** patients on this household trip (2+ shows the tag) */ house?: number }) {
   return (
     <div className={cx('rounded-card bg-white px-3.5 py-3 shadow-card', highlight && 'outline outline-[1.5px] outline-primary')}>
       <Link href={href} className="flex items-center gap-3">
@@ -51,6 +57,11 @@ export function VisitCard({ r, href, highlight, footer, muted }: { r: any; href:
             {svcName(r)}
             {r.patientSnapshot?.area ? ` · ${r.patientSnapshot.area}` : ''}
           </div>
+          {house != null && house > 1 && (
+            <span className="mt-1 inline-flex h-6 items-center gap-1 rounded-md bg-[#FEF3C7] px-2 text-[12px] font-bold text-[#92400E]">
+              <Home size={13} strokeWidth={2.6} /> Household · {house} · one trip
+            </span>
+          )}
         </div>
         <StatusChip status={r.status} sm />
       </Link>

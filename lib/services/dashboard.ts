@@ -4,6 +4,7 @@ import { getSettings } from '../settings'
 import { ageGender, dayRange, dhakaDate, isoDay, minutesBetween, relDay, time as fmtTime, clock } from '../format'
 import { rankCandidates, slaInfo, withPeople } from './requests'
 import type { BoardRow } from '@/components/board/types'
+import { houseTone } from '@/components/board/household'
 
 /** "Sabina Akter" → "Sabina A." ; "Dr. Farida Rahman" → "Dr. Farida R." */
 export function shortName(name?: string | null) {
@@ -265,12 +266,12 @@ export async function boardRows(p: BoardFilters, limit = 400): Promise<BoardRow[
   const [s, rows] = await Promise.all([
     getSettings(),
     HomecareRequest.find(boardQuery(p))
-    .select('requestNo status priority patientId patientSnapshot services scheduledAt slot preferred expectedDurationMin timeline assignment billing.invoiceNo cancellation createdAt entry.kind')
+    .select('requestNo status priority patientId patientSnapshot services scheduledAt slot preferred expectedDurationMin timeline assignment billing.invoiceNo cancellation createdAt entry.kind household')
     .sort({ scheduledAt: 1, createdAt: -1 })
     .limit(limit)
     .lean<any[]>(),
   ])
-  await withPeople(rows)
+  await Promise.all([withPeople(rows), houseOf(rows)])
   return rows.map((r) => ({
     id: String(r._id),
     requestNo: r.requestNo,
@@ -295,7 +296,34 @@ export async function boardRows(p: BoardFilters, limit = 400): Promise<BoardRow[
     requestedAt: (r.timeline?.requestedAt ?? r.createdAt) ? new Date((r.timeline?.requestedAt ?? r.createdAt)).toISOString() : null,
     scheduledAt: r.scheduledAt ? new Date(r.scheduledAt).toISOString() : null,
     enRouteAt: r.timeline?.enRouteAt ? new Date(r.timeline?.enRouteAt).toISOString() : null,
+    ...(r._house && { household: r._house }),
   }))
+}
+
+/**
+ * Household visits on the board: for every row that is part of a household (2+ patients at one address, one trip),
+ * the size, colour and the other members — counted over the whole household, not only the rows loaded.
+ */
+async function houseOf(rows: any[]) {
+  const keys = [...new Set(rows.map((r) => r.household?.key).filter(Boolean))]
+  if (!keys.length) return
+  const groups = await HomecareRequest.aggregate([
+    { $match: { 'household.key': { $in: keys }, deletedAt: null, status: { $ne: 'CANCELLED' } } },
+    { $sort: { createdAt: 1 } },
+    { $group: { _id: '$household.key', m: { $push: { id: '$_id', no: '$requestNo', name: '$patientSnapshot.name', status: '$status' } } } },
+  ])
+  const by = new Map<string, any[]>(groups.map((g: any) => [String(g._id), g.m]))
+  for (const r of rows) {
+    const key = r.household?.key
+    const m = key ? by.get(String(key)) : null
+    if (!m || m.length < 2 || r.status === 'CANCELLED') continue
+    r._house = {
+      key: String(key),
+      size: m.length,
+      tone: houseTone(String(key)),
+      others: m.filter((x) => String(x.id) !== String(r._id)).map((x) => ({ short: `#${String(x.no ?? '').split('-').pop()}`, name: x.name ?? '', status: x.status })),
+    }
+  }
 }
 
 async function serviceMix(since: Date): Promise<[string, number][]> {

@@ -1,7 +1,7 @@
 // Server-rendered tabs of the request detail (W04): Overview · Timeline · Assignment · Visit data · Messages · Attachments · Audit.
 import Link from 'next/link'
 import type { ReactNode } from 'react'
-import { Bell, Car, CircleDot, ExternalLink, FileText, Navigation, Mail, MessageCircle, MessageSquare, Paperclip, ScrollText, Smartphone, UserX, Wallet } from 'lucide-react'
+import { Bell, Car, CircleDot, ExternalLink, FileText, Home, Link2, Navigation, Mail, MessageCircle, MessageSquare, Paperclip, ScrollText, Smartphone, UserX, Wallet } from 'lucide-react'
 import { ActionButton } from '@/components/client'
 import { Avatar, Empty, MapEmbed, StatusChip, Tag, mapsUrl, type Tone } from '@/components/ui'
 import { PAYMENT_METHOD_LABEL, ROLE_LABEL, TRANSPORT_MODE_LABEL, type Role } from '@/lib/constants'
@@ -21,6 +21,8 @@ import { ChecklistEditor, MedicationAddButton, NotesEditButton, VitalsEntryButto
 import { ComposeButton } from '@/components/comms/Compose'
 import { QuickMessageButton } from '@/components/comms/QuickMessage'
 import { billMatch } from '@/lib/services/bill-match'
+import type { HouseholdMember } from './Household'
+import { HOUSE_TONES, houseTone } from '@/components/board/household'
 
 const card = 'min-w-0 rounded-card bg-white shadow-card'
 
@@ -36,6 +38,7 @@ export function OverviewTab({
   historyCount,
   tubes,
   addTests,
+  household,
 }: {
   r: any
   patient: any
@@ -49,9 +52,13 @@ export function OverviewTab({
   tubes?: { needs: TubeNeed[]; unknown: string[]; done: Record<string, boolean>; guide?: import('@/lib/tubes').Tube[]; fresh?: string[] } | null
   /** "+ Add test" during the visit (AddTests), for the team and coordinators until closed */
   addTests?: ReactNode
+  /** household visit: every patient at this address on the same trip (lib/services/household.ts householdView) */
+  household?: HouseholdMember[] | null
 }) {
   const t = r.timeline ?? {}
   const p = patient ?? {}
+  const others = (household ?? []).filter((m) => !m.self)
+  const ht = others.length && r.household?.key ? HOUSE_TONES[houseTone(String(r.household.key))] : null
   const late = minutesBetween(r.scheduledAt, t.checkInAt)
   // hospital bills on the Invoice tab that still count (a re-billed one is replaced and left out)
   const bills: any[] = (r.billing?.invoices ?? []).filter((b: any) => !b.replacedBy)
@@ -89,6 +96,34 @@ export function OverviewTab({
               <PatientCategoryTags p={p} className="mt-1" />
             </div>
           </div>
+          {/* household visit: the other patients at this address, done on the same trip */}
+          {ht && (
+            <div className="mt-3.5 rounded-xl px-3 py-2.5" style={{ background: ht.bg, boxShadow: `inset 0 0 0 1.5px ${ht.ring}` }}>
+              <div className="flex items-center gap-1.5 text-[12px] font-bold" style={{ color: ht.text }}>
+                <Home size={14} strokeWidth={2.5} className="flex-none" /> Household visit · {others.length + 1} patients
+              </div>
+              <div className="text-[11.5px] font-medium" style={{ color: ht.text, opacity: 0.8 }}>
+                Same address, one trip
+              </div>
+              <div className="mt-2 flex flex-col gap-2 border-l-[3px] pl-2.5" style={{ borderColor: ht.rail }}>
+                {others.map((m) => (
+                  <Link key={m.id} href={`/requests/${m.id}`} className="group min-w-0">
+                    <div className="flex min-w-0 items-center gap-1.5 text-[13px]">
+                      <Link2 size={13} strokeWidth={2.5} className="flex-none" style={{ color: ht.rail }} />
+                      <span className="flex-none rounded-md bg-navy px-1.5 py-px text-[11px] font-bold text-white">#{m.requestNo.split('-').pop()}</span>
+                      <span className="min-w-0 truncate font-semibold text-slate-800 group-hover:text-primary-700 group-hover:underline" title={m.name}>
+                        {m.name}
+                      </span>
+                    </div>
+                    <div className="mt-0.5 flex min-w-0 items-center gap-1.5 pl-[19px] text-[12px] text-slate-500">
+                      <StatusChip status={m.status} sm />
+                      {m.services && <span className="min-w-0 truncate">{m.services}</span>}
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
           <div className="mt-4 grid grid-cols-2 gap-3">
             <Field k="Phone">
               {phone(p.phone ?? r.patientSnapshot?.phone)}

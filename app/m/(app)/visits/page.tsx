@@ -4,7 +4,7 @@ import { MScreen } from '@/components/mobile'
 import { Col } from '@/components/field/bar'
 import { AutoRefresh } from '@/components/client'
 import { Chips, Empty } from '@/components/ui'
-import { VisitCard, SectionLabel, SegLinks, FHeader, vHref } from '@/components/field'
+import { VisitCard, SectionLabel, SegLinks, FHeader, vHref, houseSizes } from '@/components/field'
 import { RespondInline } from '@/components/field/visit'
 import { teamFilter, isDesk } from '@/components/field/data'
 import { requireAppUser } from '@/lib/auth'
@@ -65,6 +65,7 @@ export default async function Visits({ searchParams }: { searchParams: Promise<S
     .lean<any[]>()
   await withPeople(rows)
   const list = plain(rows)
+  const houses = houseSizes(list)
 
   // group by Dhaka day
   const groups: { key: string; items: any[] }[] = []
@@ -138,6 +139,7 @@ export default async function Visits({ searchParams }: { searchParams: Promise<S
                 key={r._id}
                 r={r}
                 href={vHref(r._id)}
+                house={r.household?.key ? houses[r.household.key] : undefined}
                 muted={['COMPLETED', 'CLOSED', 'CANCELLED'].includes(r.status) || (r.status === 'ASSIGNED' && seg !== 'completed')}
                 footer={
                   r.status === 'ASSIGNED' && isMine(r) ? (

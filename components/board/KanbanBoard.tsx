@@ -2,14 +2,15 @@
 import Link from 'next/link'
 import { HoverPrefetchLink } from '@/components/client/HoverPrefetchLink'
 import { useRouter } from 'next/navigation'
-import { useState, type DragEvent } from 'react'
-import { Clock, GripVertical, Loader2, Plus } from 'lucide-react'
+import { useState, type DragEvent, type ReactNode } from 'react'
+import { Clock, GripVertical, Home, Link2, Loader2, Plus } from 'lucide-react'
 import { Avatar, PriorityBadge, SlaPill, StatusChip } from '@/components/ui'
 import { ServiceBadges } from '@/components/ui/ServiceBadge'
 import { api, Elapsed, useToast, VisitCountdown } from '@/components/client'
 import { BOARD_COLUMNS, STATUS_COLORS, STATUS_LABEL, type Status } from '@/lib/constants'
 import { cx } from '@/lib/format'
 import type { BoardRow } from './types'
+import { HOUSE_TONES } from './household'
 
 type Col = (typeof BOARD_COLUMNS)[number]
 
@@ -24,6 +25,8 @@ export function KanbanBoard({ rows, canManage, canAssign, canCreate }: { rows: B
   const [drag, setDrag] = useState<BoardRow | null>(null)
   const [over, setOver] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
+  // pointing at a household visit lights up every patient of that household on the board
+  const [hoverKey, setHoverKey] = useState<string | null>(null)
 
   async function act(r: BoardRow, action: string, body: unknown, ok: string) {
     setBusy(r.id)
@@ -114,25 +117,37 @@ export function KanbanBoard({ rows, canManage, canAssign, canCreate }: { rows: B
               <div className="rounded-full bg-white px-2 py-px text-[12px] font-bold text-slate-500">{items.length}</div>
             </div>
             <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-1 pb-1">
-              {items.map((r) => (
-                <KanbanCard
-                  key={r.id}
-                  r={r}
-                  col={col}
-                  draggable={canManage}
-                  busy={busy === r.id}
-                  dragging={drag?.id === r.id}
-                  onDragStart={(e) => {
-                    e.dataTransfer.effectAllowed = 'move'
-                    e.dataTransfer.setData('text/plain', r.id)
-                    setDrag(r)
-                  }}
-                  onDragEnd={() => {
-                    setDrag(null)
-                    setOver(null)
-                  }}
-                />
-              ))}
+              {cluster(items).map((it) => {
+                const card = (r: BoardRow, grouped = false) => (
+                  <KanbanCard
+                    key={r.id}
+                    r={r}
+                    col={col}
+                    grouped={grouped}
+                    lit={!!r.household && hoverKey === r.household.key}
+                    onHover={setHoverKey}
+                    draggable={canManage}
+                    busy={busy === r.id}
+                    dragging={drag?.id === r.id}
+                    onDragStart={(e) => {
+                      e.dataTransfer.effectAllowed = 'move'
+                      e.dataTransfer.setData('text/plain', r.id)
+                      setDrag(r)
+                    }}
+                    onDragEnd={() => {
+                      setDrag(null)
+                      setOver(null)
+                    }}
+                  />
+                )
+                return Array.isArray(it) ? (
+                  <HouseholdGroup key={`h-${it[0].household!.key}`} rows={it}>
+                    {it.map((r) => card(r, true))}
+                  </HouseholdGroup>
+                ) : (
+                  card(it)
+                )
+              })}
               {!items.length && <div className="rounded-[10px] border-[1.5px] border-dashed border-slate-300 px-2 py-5 text-center text-[12px] text-slate-400">{col.key === 'closed' || col.key === 'cancelled' ? 'Nothing in the last 3 days' : 'No requests'}</div>}
               {col.key === 'new' && canCreate && (
                 <Link href="/requests/new" className="flex h-10 flex-none items-center justify-center gap-1.5 rounded-[10px] border-[1.5px] border-dashed border-slate-300 text-[12px] font-semibold text-slate-500 hover:border-primary hover:text-primary-700">
@@ -147,12 +162,70 @@ export function KanbanBoard({ rows, canManage, canAssign, canCreate }: { rows: B
   )
 }
 
+/**
+ * A column's cards with the patients of one household (same address, one trip) pulled together at the place of the
+ * first of them, so they can be drawn as one linked group. Everything else keeps its order.
+ */
+function cluster(items: BoardRow[]): (BoardRow | BoardRow[])[] {
+  const out: (BoardRow | BoardRow[])[] = []
+  const seen = new Set<string>()
+  for (const r of items) {
+    const k = r.household?.key
+    if (!k) {
+      out.push(r)
+      continue
+    }
+    if (seen.has(k)) continue
+    seen.add(k)
+    const g = items.filter((x) => x.household?.key === k)
+    out.push(g.length > 1 ? g : r)
+  }
+  return out
+}
+
+const GAP = 10 // px between the cards of a household group (the rail spans it)
+
+/** A household's cards in one tinted frame, joined by a rail with a knot on each card and a link between them. */
+function HouseholdGroup({ rows, children }: { rows: BoardRow[]; children: ReactNode[] }) {
+  const h = rows[0].household!
+  const t = HOUSE_TONES[h.tone] ?? HOUSE_TONES[0]
+  return (
+    <div className="relative -mx-1 flex-none rounded-[14px] py-1.5 pl-4 pr-1" style={{ background: t.bg, boxShadow: `inset 0 0 0 1.5px ${t.ring}` }} title={`Household visit · ${h.size} patients at one address, one trip`}>
+      <div className="mb-1.5 flex items-center gap-1 whitespace-nowrap text-[11px] font-bold uppercase tracking-[.04em]" style={{ color: t.text }}>
+        <Home size={12} strokeWidth={2.6} className="flex-none" /> Household · {h.size}
+      </div>
+      <div className="flex flex-col" style={{ gap: GAP }}>
+        {children.map((c, i) => (
+          <div key={i} className="relative">
+            {/* the rail from this card's knot down to the next card's knot */}
+            {i < children.length - 1 && (
+              <>
+                <span aria-hidden className="absolute -left-[10px] z-10 w-[3px] rounded-full" style={{ top: 20, bottom: -(GAP + 20), background: t.rail }} />
+                <span aria-hidden className="absolute -left-[15px] z-20 grid size-[13px] place-items-center rounded-full bg-white" style={{ bottom: -(GAP / 2) - 6.5, boxShadow: `0 0 0 2px ${t.rail}`, color: t.rail }}>
+                  <Link2 size={9} strokeWidth={3} />
+                </span>
+              </>
+            )}
+            {/* the knot, overlapping the card's edge */}
+            <span aria-hidden className="absolute -left-[14px] top-[15px] z-20 size-[11px] rounded-full border-2 border-white" style={{ background: t.rail }} />
+            <span aria-hidden className="absolute -left-[7px] top-[19px] z-20 h-[3px] w-[11px] rounded-full" style={{ background: t.rail }} />
+            {c}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 /** Statuses whose card shows the live countdown (which then carries the visit time, so the SLA time pill is dropped). */
 const COUNTDOWN_STATUSES = ['NEW', 'VERIFIED', 'CONFIRMED', 'RESCHEDULED', 'ASSIGNED', 'ACCEPTED', 'EN_ROUTE']
 
 function KanbanCard({
   r,
   col,
+  grouped,
+  lit,
+  onHover,
   draggable,
   busy,
   dragging,
@@ -161,6 +234,11 @@ function KanbanCard({
 }: {
   r: BoardRow
   col: Col
+  /** drawn inside its household's linked group */
+  grouped: boolean
+  /** another patient of this household is pointed at */
+  lit: boolean
+  onHover: (key: string | null) => void
   draggable: boolean
   busy: boolean
   dragging: boolean
@@ -169,14 +247,19 @@ function KanbanCard({
 }) {
   const live = r.status === 'IN_PROGRESS' || r.status === 'EN_ROUTE'
   const showChip = r.status !== col.statuses[0] || col.key === 'progress' || col.key === 'completed'
+  const h = r.household
+  const ht = h ? (HOUSE_TONES[h.tone] ?? HOUSE_TONES[0]) : null
+  const houseTip = h ? `Household visit · same address, one trip\nAlso: ${h.others.map((o) => `${o.short} ${o.name} (${STATUS_LABEL[o.status as Status] ?? o.status})`).join(', ')}` : undefined
   return (
     <HoverPrefetchLink
       href={`/requests/${r.id}`}
       draggable={draggable}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
+      onMouseEnter={h ? () => onHover(h.key) : undefined}
+      onMouseLeave={h ? () => onHover(null) : undefined}
       className={cx('relative isolate block flex-none overflow-hidden rounded-xl bg-white p-3 pl-3.5 shadow-card ring-1 ring-slate-200/70 transition hover:-translate-y-0.5 hover:shadow-md', live && 'border-[1.5px]', dragging && 'opacity-40', busy && 'pointer-events-none opacity-60')}
-      style={live ? { borderColor: STATUS_COLORS[r.status as Status][2] } : undefined}
+      style={{ ...(live && { borderColor: STATUS_COLORS[r.status as Status][2] }), ...(lit && ht && { boxShadow: `0 0 0 2.5px ${ht.rail}, 0 10px 22px -10px ${ht.rail}` }) }}
     >
       {/* status colour bar + a large see-through status watermark */}
       <span aria-hidden className="absolute inset-y-0 left-0 w-1" style={{ background: STATUS_COLORS[r.status as Status]?.[2] ?? '#94A3B8' }} />
@@ -189,7 +272,8 @@ function KanbanCard({
       </span>
       <div className="relative flex items-center justify-between gap-1.5">
         <div className="flex items-center gap-1">
-          {draggable && <GripVertical size={12} className="-ml-0.5 cursor-grab text-slate-300" aria-hidden />}
+          {/* (inside a household frame the grip is left out for room — the whole card still drags) */}
+          {draggable && !grouped && <GripVertical size={12} className="-ml-0.5 cursor-grab text-slate-300" aria-hidden />}
           <span className="rounded-md bg-navy px-1.5 py-0.5 text-[11px] font-bold tracking-wide text-white">{r.short}</span>
         </div>
         <PriorityBadge priority={r.priority} />
@@ -204,6 +288,13 @@ function KanbanCard({
         {/* the kind of visit at a glance (doctor, nursing, physio…) */}
         <ServiceBadges services={r.serviceList} size="md" />
       </div>
+      {/* the rest of the household is in another column: name them, so the link is not lost */}
+      {h && ht && !grouped && (
+        <div className="mt-2 flex max-w-full items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-bold" style={{ background: ht.chip, color: ht.text, boxShadow: `inset 3px 0 0 ${ht.rail}` }} title={houseTip}>
+          <Home size={12} strokeWidth={2.6} className="flex-none" />
+          <span className="truncate">With {h.others.map((o) => `${o.short} ${o.name.split(' ')[0]}`).join(', ')}</span>
+        </div>
+      )}
       <div className="mt-2.5 flex flex-col items-start gap-1.5">
         <div className="flex min-w-0 max-w-full items-center gap-1.5 text-[12px] text-slate-700">
           {r.staff ? (
