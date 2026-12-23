@@ -28,8 +28,10 @@ export async function buildVisitUpdate(requestId: unknown, opts: { forPatient?: 
   const vit = v.vitals ?? {}
   const lines: string[] = []
   const services = (r.services ?? []).map((s: any) => s.name).join(', ')
+  // the patient's version is in Bangla like every patient message; the team's stays English
+  const L = (en: string, bn: string) => (opts.forPatient ? bn : en)
   if (opts.forPatient) {
-    lines.push(`Respected Sir/Madam, here is a summary of today's home visit.`)
+    lines.push('সম্মানিত স্যার/ম্যাডাম, আজকের হোম ভিজিটের সারসংক্ষেপ নিচে দেওয়া হলো।')
   } else {
     lines.push(`${['COMPLETED', 'CLOSED'].includes(r.status) ? '✅' : 'ℹ️'} ${services}`)
     const tests = requestTests(r)
@@ -37,7 +39,7 @@ export async function buildVisitUpdate(requestId: unknown, opts: { forPatient?: 
     lines.push(`Patient: ${r.patientSnapshot?.name}${r.patientSnapshot?.uhid ? ` · UHID ${r.patientSnapshot.uhid}` : ''}${r.patientSnapshot?.ageYears != null ? ` (${ageGender(r.patientSnapshot.ageYears, r.patientSnapshot.gender)})` : ''}${r.patientSnapshot?.area ? ` · ${r.patientSnapshot.area}` : ''}`)
   }
   const team = [r.primaryStaff, ...(r.secondaryStaff ?? [])].filter(Boolean)
-  if (team.length) lines.push(`${opts.forPatient ? 'Seen by' : 'Team'}: ${team.map((p: any) => `${p.name}${p.designation ? ` (${p.designation})` : ''}`).join(', ')}`)
+  if (team.length) lines.push(`${L('Team', 'দেখেছেন')}: ${team.map((p: any) => `${p.name}${p.designation ? ` (${p.designation})` : ''}`).join(', ')}`)
 
   if (!opts.forPatient) {
     const times: string[] = []
@@ -48,7 +50,7 @@ export async function buildVisitUpdate(requestId: unknown, opts: { forPatient?: 
     if (times.length) lines.push(times.join(' · '))
     if (t.enRouteAt && r.returnTrip?.reachedAt) lines.push(`Total time out: ${Math.round((+new Date(r.returnTrip.reachedAt) - +new Date(t.enRouteAt)) / 60000)} min`)
   } else if (t.checkInAt) {
-    lines.push(`Date: ${fmtDate(t.checkInAt)} · ${fmtTime(t.checkInAt)}${t.checkOutAt ? `–${fmtTime(t.checkOutAt)}` : ''}`)
+    lines.push(`তারিখ: ${fmtDate(t.checkInAt)} · ${fmtTime(t.checkInAt)}${t.checkOutAt ? `–${fmtTime(t.checkOutAt)}` : ''}`)
   }
 
   // vitals: BP as one value, out-of-range values marked
@@ -59,17 +61,17 @@ export async function buildVisitUpdate(requestId: unknown, opts: { forPatient?: 
   }
   if (vit.bpSys != null && vit.bpDia != null) vs.push(`BP ${vit.bpSys}/${vit.bpDia}${flag('bpSys', vit.bpSys) || flag('bpDia', vit.bpDia)}`)
   for (const k of ['pulse', 'spo2', 'tempC', 'rbs', 'painScore'] as const) if (vit[k] != null) vs.push(`${LABEL[k]} ${fmtV(k, vit[k])}${opts.forPatient ? '' : flag(k, vit[k])}`)
-  if (vs.length) lines.push(`Vitals: ${vs.join(' · ')}`)
+  if (vs.length) lines.push(`${L('Vitals', 'ভাইটালস')}: ${vs.join(' · ')}`)
 
   if (!opts.forPatient) {
     const ck = v.checklist ?? []
     if (ck.length) lines.push(`Checklist ${ck.filter((c: any) => c.done).length}/${ck.length}`)
   }
   const meds = (v.medications ?? []).map((m: any) => [m.drug, m.dose].filter(Boolean).join(' ')).filter(Boolean)
-  if (meds.length) lines.push(`${opts.forPatient ? 'Medicines given' : 'Meds given'}: ${meds.join(', ')}`)
-  if (r.tests?.length) lines.push(`Tests: ${r.tests.join(', ')}`)
+  if (meds.length) lines.push(`${L('Meds given', 'দেওয়া ওষুধ')}: ${meds.join(', ')}`)
+  if (r.tests?.length) lines.push(`${L('Tests', 'টেস্ট')}: ${r.tests.join(', ')}`)
   const note = opts.forPatient ? v.remarks : v.notes?.clinical || v.remarks
-  if (note) lines.push(`${opts.forPatient ? 'Advice' : 'Note'}: ${String(note).slice(0, 200)}`)
+  if (note) lines.push(`${L('Note', 'পরামর্শ')}: ${String(note).slice(0, 200)}`)
 
   if (!opts.forPatient) {
     const b = r.billing ?? {}
@@ -82,7 +84,7 @@ export async function buildVisitUpdate(requestId: unknown, opts: { forPatient?: 
     .sort({ scheduledAt: 1 })
     .select('scheduledAt services')
     .lean<any>()
-  if (next) lines.push(`Next: ${(next.services ?? []).map((s: any) => s.name).join(', ')} ${fmtDate(next.scheduledAt)} ${fmtTime(next.scheduledAt)}`)
+  if (next) lines.push(`${L('Next', 'পরবর্তী ভিজিট')}: ${(next.services ?? []).map((s: any) => s.name).join(', ')} ${fmtDate(next.scheduledAt)} ${fmtTime(next.scheduledAt)}`)
   return { r, text: lines.join('\n') }
 }
 

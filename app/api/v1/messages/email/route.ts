@@ -4,6 +4,7 @@ import { Patient } from '@/lib/models'
 import { loadRequest, templateVars } from '@/lib/services/requests'
 import { queueEmail, renderTemplate, emailConfigured } from '@/lib/messaging'
 import { audit } from '@/lib/audit'
+import { billSummary } from '@/lib/bill-summary'
 
 const Input = z.object({
   requestId: z.string().optional(),
@@ -11,6 +12,8 @@ const Input = z.object({
   to: z.string().email().optional(),
   subject: z.string().optional(),
   text: z.string().optional(),
+  /** "Bill details": add the bKash payment line (otherwise the staff collects cash) */
+  bkash: z.boolean().optional(),
 })
 
 /** POST /api/v1/messages/email — send a template (or free text) email, logged in message_logs. */
@@ -31,7 +34,9 @@ export const POST = route(
     let subject = input.subject
     let text = input.text
     if (input.templateKey && r) {
-      const t = await renderTemplate(input.templateKey, await templateVars(r, r.assignment?.primaryStaffId))
+      const vars: Record<string, unknown> = await templateVars(r, r.assignment?.primaryStaffId)
+      if (input.templateKey === 'patient_bill_details') vars.billSummary = billSummary(r, { bkash: input.bkash }).text
+      const t = await renderTemplate(input.templateKey, vars)
       subject ??= t.subject
       text ??= t.text
     }

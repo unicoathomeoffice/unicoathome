@@ -1,5 +1,5 @@
 import 'server-only'
-import { HomecareRequest, MessageLog, Patient, WaAuth } from '../models'
+import { HomecareRequest, MessageLog, Patient, User, WaAuth } from '../models'
 import { requestTests, withVisitDetails } from '../visit-details'
 import { audit, type Meta } from '../audit'
 import type { SessionUser } from '../auth'
@@ -31,6 +31,8 @@ export type OutboxItem = {
   batch: string | null
   at: string
   urgent: boolean
+  /** still says "Sir/Madam" (gender known nowhere) — the Outbox asks Sir or Madam */
+  salute: boolean
 }
 
 /**
@@ -91,11 +93,61 @@ export async function listPending(filter: { batch?: string | null; requestId?: s
       batch: r.batch ?? null,
       at: new Date(r.at).toISOString(),
       urgent: (r.priority ?? 0) >= 10,
+      salute: !isGroup(r.to) && needsSaluteText(r.renderedText),
     }
   })
 }
 
 const cleanText = (t: string) => stripRequestNo(t).slice(0, 1500)
+const isGroup = (to?: string | null) => /^(g|lid):/i.test(String(to ?? '')) || /@g\.us$/i.test(String(to ?? ''))
+const needsSaluteText = (t?: string | null) => !!t && (/Sir\s*\/\s*Madam/.test(t) || /স্যার\s*\/\s*ম্যাডাম/.test(t))
+const last10 = (p?: string | null) => String(p ?? '').replace(/\D/g, '').slice(-10)
+
+/**
+ * The admin picked Sir or Madam for a number whose gender is known nowhere. Fixes this message and every other waiting
+ * message to the same number, and remembers it on the person: the staff account, the department-head contact or the
+ * "Send a message" person in Settings — otherwise the greeting book (Settings saluteBook, by the last 10 digits).
+ */
+export async function setSalute(id: string, gender: 'M' | 'F', user: SessionUser, meta: Meta = {}) {
+  const m = await MessageLog.findOne({ _id: id, ...PENDING }).select('to toName').lean<any>()
+  if (!m) return null
+  const d = last10(m.to)
+  if (isGroup(m.to) || d.length < 10) return { fixed: 0, savedOn: null as string | null }
+  const { salute } = await import('../salutation')
+  const { getSettings, saveSetting } = await import('../settings')
+  const { forget } = await import('../memo')
+  const re = new RegExp(`${d}$`)
+  // 1) the person
+  let savedOn = 'greeting book'
+  const u = await User.findOne({ $or: [{ phone: re }, { whatsapp: re }], deletedAt: null }).select('name gender').lean<any>()
+  const s: any = await getSettings()
+  const contacts: any[] = s.hodAlerts?.contacts ?? []
+  const types: any[] = s.quickMessages?.types ?? []
+  if (u) {
+    await User.updateOne({ _id: u._id }, { $set: { gender } })
+    savedOn = `staff account ${u.name}`
+  } else if (contacts.some((c) => last10(c.phone) === d)) {
+    await saveSetting('hodAlerts', { ...s.hodAlerts, contacts: contacts.map((c) => (last10(c.phone) === d ? { ...c, gender } : c)) }, user.id)
+    savedOn = 'department-head contact'
+  } else if (types.some((t) => (t.people ?? []).some((p: any) => last10(p.phone) === d))) {
+    await saveSetting('quickMessages', { ...s.quickMessages, types: types.map((t) => ({ ...t, people: (t.people ?? []).map((p: any) => (last10(p.phone) === d ? { ...p, gender } : p)) })) }, user.id)
+    savedOn = '"Send a message" person'
+  } else {
+    await saveSetting('saluteBook', { ...(s.saluteBook ?? {}), [d]: gender }, user.id)
+  }
+  forget('salute:')
+  // 2) every waiting message to this number (edited ones too — only the greeting changes)
+  const rows = await MessageLog.find({ ...PENDING, to: m.to }).select('renderedText').lean<any[]>()
+  let fixed = 0
+  for (const r of rows) {
+    const next = salute(r.renderedText ?? '', gender)
+    if (next === r.renderedText) continue
+    const ok = await MessageLog.updateOne({ _id: r._id, ...PENDING }, { $set: { renderedText: next }, $push: { events: { status: 'PENDING', at: new Date(), note: `Greeting set to ${gender === 'M' ? 'Sir' : 'Madam'} by ${user.name}` } } })
+    fixed += ok.modifiedCount
+  }
+  await audit(user, 'message.salute', 'message', m._id, { after: { gender, savedOn, fixed }, label: m.toName ?? m.to }, meta)
+  return { fixed, savedOn }
+}
 
 /** Change the text of a waiting message (the generated text is kept in originalText). */
 export async function editPending(id: string, text: string, user: SessionUser, meta: Meta = {}) {

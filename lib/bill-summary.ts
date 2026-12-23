@@ -1,7 +1,9 @@
-// The patient's bill as plain message text (template variable {billSummary}, template "patient_bill_details"):
-// each billed test / service with its price (and what it was before the discount), Total · Discount · Payable,
-// Paid · Due, and a bKash line when something is due. Before the hospital bill exists, the visit's tests with their
-// catalogue prices and an estimated total. Pure — used by templateVars() and the WhatsApp send route.
+// The patient's bill as message text, in Bangla like every patient message (template variable {billSummary}, template
+// "patient_bill_details"): each billed test / service with its price and the price before the discount crossed out
+// (WhatsApp ~strikethrough~; e-mail shows it as <s>), মোট · ছাড় · প্রদেয়, পরিশোধিত · বাকি, then how to pay — bKash only
+// when the sender picks it, otherwise "the staff collects cash at the visit". Before the hospital bill exists, the
+// visit's tests with their catalogue prices and an estimated total. Test names stay as the bill writes them; digits
+// stay English (matches the printed bill). Pure — used by templateVars() and the send routes.
 import { date as fmtDate, taka } from './format'
 
 /** Unico Hospitals PLC bKash merchant number (lib/services/billing.ts uses it for the QR card too). */
@@ -11,17 +13,21 @@ const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
 
 export type BillSummary = { text: string; due: number; files: { attachmentId: string; fileName: string; invoiceNo: string }[] }
 
-/** A bill line: "• TSH — ৳ 900 (was ৳ 1,500)" — the same maths as the request page's billed list. */
+/** A bill line: "• TSH — ৳ 900 ~৳ 1,500~" — the same maths as the request page's billed list. */
 function line(it: any) {
   const qty = n(it.qty) || 1
   const gross = it.rate != null ? n(it.rate) * qty : null
   const net = it.amount != null ? n(it.amount) : gross != null ? gross - n(it.discount) : null
   const name = `${it.name ?? 'Item'}${qty > 1 ? ` × ${qty}` : ''}`
   if (net == null) return `• ${name}`
-  return `• ${name} — ${taka(net)}${n(it.discount) > 0 && gross != null && gross > net ? ` (was ${taka(gross)})` : ''}`
+  return `• ${name} — ${taka(net)}${n(it.discount) > 0 && gross != null && gross > net ? ` ${strike(taka(gross))}` : ''}`
 }
 
-export function billSummary(r: any): BillSummary {
+/** WhatsApp strikethrough: ~text~ (no spaces just inside the tildes, so "৳ 1,400" works). */
+const strike = (s: string) => `~${s.trim()}~`
+
+/** `bkash`: add the bKash payment line (merchant number, bill no as reference); otherwise the staff collects cash. */
+export function billSummary(r: any, opts: { bkash?: boolean } = {}): BillSummary {
   const bills: any[] = (r?.billing?.invoices ?? []).filter((b: any) => !b.replacedBy)
   const files = bills.filter((b) => b.attachmentId).map((b) => ({ attachmentId: String(b.attachmentId), fileName: `Unico-Bill-${b.invoiceNo || 'visit'}.pdf`, invoiceNo: String(b.invoiceNo ?? '') }))
 
@@ -46,23 +52,27 @@ export function billSummary(r: any): BillSummary {
       payable += bPayable
       paid += bPaid
       due += bDue
-      out.push([`Bill ${b.invoiceNo || ''}`.trim(), b.date && fmtDate(b.date)].filter(Boolean).join(' · '))
+      out.push([`বিল নং ${b.invoiceNo || ''}`.trim(), b.date && fmtDate(b.date)].filter(Boolean).join(' · '))
       for (const it of items) out.push(line(it))
       // the lines read from the bill can miss one: show the rest so the message adds up to the hospital's total
       const lineNet = lineGross - lineDisc
       if (items.length && bPayable - lineNet > 0.5) {
         const restGross = bTotal - lineGross
         const restNet = bPayable - lineNet
-        out.push(`• Other charges — ${taka(restNet)}${restGross - restNet > 0.5 ? ` (was ${taka(restGross)})` : ''}`)
+        out.push(`• অন্যান্য চার্জ — ${taka(restNet)}${restGross - restNet > 0.5 ? ` ${strike(taka(restGross))}` : ''}`)
       }
-      if (bills.length > 1) out.push(`Payable ${taka(bPayable)} · Paid ${taka(bPaid)} · Due ${taka(bDue)}`)
+      if (bills.length > 1) out.push(`প্রদেয় ${taka(bPayable)} · পরিশোধিত ${taka(bPaid)} · বাকি ${taka(bDue)}`)
     }
-    if (bills.length > 1) out.push('All bills:')
-    out.push([`Total ${taka(total)}`, discount > 0 && `Discount ${taka(discount)}`, `Payable ${taka(payable)}`].filter(Boolean).join(' · '))
-    out.push(due > 0 ? `Paid ${taka(paid)} · Due ${taka(due)}` : `Paid ${taka(paid)} · Nothing due, thank you`)
+    if (bills.length > 1) out.push('সব বিল মিলিয়ে:')
+    out.push([`মোট ${taka(total)}`, discount > 0 && `ছাড় ${taka(discount)}`, `প্রদেয় ${taka(payable)}`].filter(Boolean).join(' · '))
+    out.push(due > 0 ? `পরিশোধিত ${taka(paid)} · বাকি ${taka(due)}` : `পরিশোধিত ${taka(paid)} · কোনো বাকি নেই, ধন্যবাদ`)
     if (due > 0) {
       const ref = bills.filter((b) => n(b.due) > 0 || b.due == null).map((b) => b.invoiceNo).filter(Boolean).join(', ')
-      out.push(`Pay with bKash: Make Payment to merchant ${BKASH_NUMBER} (Unico Hospitals PLC)${ref ? `, reference ${ref}` : ''}. Then send the TrxID on this WhatsApp.`)
+      out.push(
+        opts.bkash
+          ? `বিকাশে পরিশোধ: মার্চেন্ট নম্বর ${BKASH_NUMBER} (Unico Hospitals PLC)-এ Make Payment করুন${ref ? `, রেফারেন্স ${ref}` : ''}। এরপর TrxID এই হোয়াটসঅ্যাপে পাঠান।`
+          : 'পরিশোধ: আমাদের স্টাফ ভিজিটের সময় নগদে বিল গ্রহণ করবেন।',
+      )
     }
     return { text: out.join('\n'), due, files }
   }
@@ -73,9 +83,9 @@ export function billSummary(r: any): BillSummary {
   const typed = n(r?.billing?.billAmount) || n(r?.billing?.estimatedFee)
   if (priced.length && est > 0) {
     const out = priced.map((t) => `• ${t.name}${t.price != null ? ` — ${taka(n(t.price))}` : ''}`)
-    out.push(`Estimated total ${taka(typed || est)} (the final bill comes from the hospital)`)
+    out.push(`আনুমানিক মোট ${taka(typed || est)} (চূড়ান্ত বিল হাসপাতাল থেকে দেওয়া হবে)`)
     return { text: out.join('\n'), due: 0, files }
   }
-  if (typed > 0) return { text: `Bill amount ${taka(typed)} (the final bill comes from the hospital)`, due: 0, files }
-  return { text: 'The bill is being prepared — we will send it to you soon.', due: 0, files }
+  if (typed > 0) return { text: `বিলের পরিমাণ ${taka(typed)} (চূড়ান্ত বিল হাসপাতাল থেকে দেওয়া হবে)`, due: 0, files }
+  return { text: 'আপনার বিল তৈরি হচ্ছে — শিগগিরই পাঠানো হবে।', due: 0, files }
 }

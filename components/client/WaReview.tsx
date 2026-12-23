@@ -30,10 +30,55 @@ export type OutboxItem = {
   batch: string | null
   at: string
   urgent: boolean
+  salute?: boolean
 }
 
 /** tell every badge / list on the page that the Outbox changed */
 export const outboxChanged = () => typeof window !== 'undefined' && window.dispatchEvent(new Event('hc:outbox'))
+
+/** WhatsApp formatting the phone shows: ~text~ crossed out (the old price before a discount). Display only. */
+export function WaText({ text }: { text: string }) {
+  const parts = text.split(/(~[^~\n]+~)/g)
+  return <>{parts.map((s, i) => (/^~[^~\n]+~$/.test(s) ? <s key={i} className="text-slate-500">{s.slice(1, -1)}</s> : s))}</>
+}
+
+/** the text still greets "Sir/Madam" (English) or "স্যার/ম্যাডাম" (Bangla) */
+export const needsSalute = (t?: string | null) => !!t && (/Sir\s*\/\s*Madam/.test(t) || /স্যার\s*\/\s*ম্যাডাম/.test(t))
+const saluteText = (t: string, g: 'M' | 'F') => t.replace(/Sir\s*\/\s*Madam/g, g === 'M' ? 'Sir' : 'Madam').replace(/স্যার\s*\/\s*ম্যাডাম/g, g === 'M' ? 'স্যার' : 'ম্যাডাম')
+
+/**
+ * "Greeting not known — Sir · Madam": shown on a waiting message whose recipient's gender is known nowhere. The pick
+ * fixes every waiting message to that number and is remembered for the next ones (lib/wa/outbox.ts setSalute).
+ */
+export function SalutePick({ id, text, edited, onText }: { id: string; text: string; edited: boolean; onText: (t: string) => void }) {
+  const toast = useToast()
+  const [busy, setBusy] = useState<null | 'M' | 'F'>(null)
+  async function pick(g: 'M' | 'F') {
+    setBusy(g)
+    try {
+      const r = await api<{ fixed: number; savedOn: string | null }>(`/outbox/${id}/salute`, { body: { gender: g } })
+      if (edited) onText(saluteText(text, g)) // an unsaved edit in this card gets the greeting too
+      toast(`“Respected ${g === 'M' ? 'Sir' : 'Madam'}” — ${r.fixed > 1 ? `${r.fixed} waiting messages fixed, ` : ''}remembered${r.savedOn ? ` on the ${r.savedOn}` : ''}`, 'ok')
+      outboxChanged()
+    } catch (e: any) {
+      toast(e.message, 'err')
+    } finally {
+      setBusy(null)
+    }
+  }
+  return (
+    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 rounded-lg border border-[#FCD34D] bg-[#FFFBEB] px-2 py-1.5 text-[12px] text-[#92400E]">
+      <span className="font-semibold">Greeting not known —</span>
+      {(['M', 'F'] as const).map((g) => (
+        <button key={g} type="button" disabled={!!busy} onClick={() => pick(g)} className="inline-flex h-7 items-center gap-1 rounded-full bg-white px-2.5 font-bold text-[#B45309] shadow-sm ring-1 ring-[#FCD34D] hover:bg-[#FEF3C7] disabled:opacity-50">
+          {busy === g && <Loader2 size={12} className="animate-spin" />}
+          {g === 'M' ? 'Sir' : 'Madam'}
+        </button>
+      ))}
+      <span className="text-[11px] text-[#B45309]/80">remembered for this number</span>
+    </div>
+  )
+}
 
 let reviewOn = false
 /** true while the review window takes care of approvals (the old "Send this?" window then steps aside) */
@@ -119,9 +164,10 @@ function Bubble({ m, fresh, text, onText, onDone }: { m: OutboxItem; fresh: bool
           </>
         ) : (
           <button type="button" onClick={() => setEditing(true)} className="block w-full whitespace-pre-wrap text-left text-[13.5px] leading-[19px] text-[#111B21]" title="Tap to edit">
-            {text}
+            <WaText text={text} />
           </button>
         )}
+        {m.salute && needsSalute(text) && <SalutePick id={m.id} text={text} edited={changed} onText={(t) => onText(t)} />}
         {m.file && (
           <div className="mt-1.5 flex items-center gap-1.5 rounded-lg bg-white/70 px-2 py-1.5 text-[12.5px]">
             <FileText size={14} className="text-[#B91C1C]" />

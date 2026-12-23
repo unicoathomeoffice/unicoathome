@@ -74,8 +74,8 @@ export const DEFAULT_TEMPLATES: TemplateDef[] = [
     name: 'Request received (website)',
     channel: ['EMAIL', 'WHATSAPP'],
     audience: 'Patient',
-    subject: 'We received your home care request · {requestNo}',
-    body: 'Respected Sir/Madam, thank you — we received your home care request.\nService: {serviceType}\nPreferred time: {date}, {slot}\nAddress: {address}\nOur Home Care coordinator will call you shortly to confirm. Need help sooner? Call {hospitalPhone}.\n— Unico Hospitals, Family Medicine',
+    subject: 'আপনার হোম কেয়ার অনুরোধ পেয়েছি · {requestNo}',
+    body: 'সম্মানিত স্যার/ম্যাডাম, ধন্যবাদ — আপনার হোম কেয়ার অনুরোধটি আমরা পেয়েছি।\nসেবা: {serviceType}\nপছন্দের সময়: {date}, {slot}\nঠিকানা: {address}\nআমাদের হোম কেয়ার কো-অর্ডিনেটর শিগগিরই ফোন করে নিশ্চিত করবেন। জরুরি প্রয়োজনে কল করুন {hospitalPhone}।\n— Unico Hospitals, Family Medicine',
   },
   {
     key: 'staff_approved',
@@ -90,16 +90,16 @@ export const DEFAULT_TEMPLATES: TemplateDef[] = [
     name: 'Request confirmed',
     channel: ['WHATSAPP', 'EMAIL'],
     audience: 'Patient',
-    subject: 'Your home care visit is confirmed · {requestNo}',
-    body: 'Respected Sir/Madam, your home care request is confirmed.\nService: {serviceType}\nTests: {tests}\nTime: {date}, {slot}\nOur team will arrive at the scheduled time. Need help? Call {hospitalPhone}.\n— Unico Hospitals, Family Medicine',
+    subject: 'আপনার হোম কেয়ার ভিজিট নিশ্চিত হয়েছে · {requestNo}',
+    body: 'সম্মানিত স্যার/ম্যাডাম, আপনার হোম কেয়ার ভিজিট নিশ্চিত করা হয়েছে।\nসেবা: {serviceType}\nটেস্ট: {tests}\nসময়: {date}, {slot}\nআমাদের টিম নির্ধারিত সময়ে পৌঁছাবে। প্রয়োজনে কল করুন {hospitalPhone}।\n— Unico Hospitals, Family Medicine',
   },
   {
     key: 'patient_assigned',
     name: 'Team assigned (patient)',
     channel: ['WHATSAPP', 'EMAIL'],
     audience: 'Patient',
-    subject: 'Your care team for {requestNo}',
-    body: 'Respected Sir/Madam, {staffName} ({designation}) has been assigned to your visit.\nTime: {date}, {slot}.\n— Unico Hospitals, Family Medicine',
+    subject: 'আপনার কেয়ার টিম · {requestNo}',
+    body: 'সম্মানিত স্যার/ম্যাডাম, আপনার ভিজিটের জন্য {staffName} ({designation}) কে দায়িত্ব দেওয়া হয়েছে।\nসময়: {date}, {slot}\n— Unico Hospitals, Family Medicine',
   },
   {
     key: 'staff_assigned',
@@ -130,40 +130,40 @@ export const DEFAULT_TEMPLATES: TemplateDef[] = [
     name: 'Staff on the way',
     channel: ['WHATSAPP'],
     audience: 'Patient',
-    subject: 'Your care team is on the way',
-    body: '{staffName} ({designation}) is on the way to your home.\nTrack live: {trackLink}\n— Unico Hospitals',
+    subject: 'আপনার কেয়ার টিম পথে আছে',
+    body: '{staffName} ({designation}) আপনার বাসার পথে রওনা দিয়েছেন।\nলাইভ লোকেশন দেখুন: {trackLink}\n— Unico Hospitals',
   },
   {
     key: 'patient_arrived',
     name: 'Staff arrived',
     channel: ['WHATSAPP'],
     audience: 'Patient',
-    subject: 'Your care team has arrived',
-    body: '{staffName} ({designation}) has arrived at your home. — Unico Hospitals',
+    subject: 'আপনার কেয়ার টিম পৌঁছেছে',
+    body: '{staffName} ({designation}) আপনার বাসায় পৌঁছেছেন। — Unico Hospitals',
   },
   {
     key: 'patient_completed',
     name: 'Visit completed · thank you',
     channel: ['WHATSAPP', 'EMAIL'],
     audience: 'Patient',
-    subject: 'Thank you · your home care visit is complete',
-    body: 'Respected Sir/Madam, your home care visit is complete. Thank you for choosing Unico Hospitals.\nShare your feedback: {feedbackLink}',
+    subject: 'ধন্যবাদ · আপনার হোম কেয়ার ভিজিট সম্পন্ন হয়েছে',
+    body: 'সম্মানিত স্যার/ম্যাডাম, আপনার হোম কেয়ার ভিজিট সম্পন্ন হয়েছে। Unico Hospitals বেছে নেওয়ার জন্য ধন্যবাদ।\nআপনার মতামত জানান: {feedbackLink}',
   },
   {
     key: 'patient_rescheduled',
     name: 'Visit rescheduled',
     channel: ['WHATSAPP', 'EMAIL'],
     audience: 'Patient',
-    subject: 'Your visit has been rescheduled · {requestNo}',
-    body: 'Respected Sir/Madam, your home care visit has been rescheduled to {date}, {slot}. Call {hospitalPhone} if this time does not suit you.',
+    subject: 'আপনার ভিজিটের সময় পরিবর্তন হয়েছে · {requestNo}',
+    body: 'সম্মানিত স্যার/ম্যাডাম, আপনার হোম কেয়ার ভিজিটের সময় পরিবর্তন করে {date}, {slot} করা হয়েছে। এই সময় সুবিধাজনক না হলে কল করুন {hospitalPhone}।',
   },
   {
     key: 'patient_cancelled',
     name: 'Request cancelled',
     channel: ['WHATSAPP', 'EMAIL'],
     audience: 'Patient',
-    subject: 'Your home care request was cancelled · {requestNo}',
-    body: 'Respected Sir/Madam, your home care request has been cancelled. Call {hospitalPhone} if you need help.',
+    subject: 'আপনার হোম কেয়ার অনুরোধ বাতিল হয়েছে · {requestNo}',
+    body: 'সম্মানিত স্যার/ম্যাডাম, আপনার হোম কেয়ার অনুরোধটি বাতিল করা হয়েছে। কোনো সহায়তা লাগলে কল করুন {hospitalPhone}।',
   },
   {
     key: 'dept_visit_report',
@@ -290,8 +290,8 @@ export const DEFAULT_TEMPLATES: TemplateDef[] = [
     name: 'Visit summary for the patient',
     channel: ['WHATSAPP'],
     audience: 'Patient',
-    subject: 'Your home visit summary · {requestNo}',
-    body: '{summary}\nQuestions? Call {hospitalPhone}.\n— Unico Hospitals, Family Medicine',
+    subject: 'আপনার হোম ভিজিটের সারসংক্ষেপ · {requestNo}',
+    body: '{summary}\nকোনো প্রশ্ন থাকলে কল করুন {hospitalPhone}।\n— Unico Hospitals, Family Medicine',
   },
   {
     key: 'daily_summary',
@@ -306,24 +306,24 @@ export const DEFAULT_TEMPLATES: TemplateDef[] = [
     name: 'Bill copy to patient',
     channel: ['WHATSAPP'],
     audience: 'Patient',
-    subject: 'Your bill · {invoiceNo}',
-    body: 'Respected Sir/Madam, here is your bill for your home care visit (invoice {invoiceNo}).\nUHID: {uhid}\nTotal {total} · Paid {paid} · Due {due}\nQuestions? Call {hospitalPhone}.\n— Unico Hospitals',
+    subject: 'আপনার বিল · {invoiceNo}',
+    body: 'সম্মানিত স্যার/ম্যাডাম, আপনার হোম কেয়ার ভিজিটের বিল সংযুক্ত করা হলো (বিল নং {invoiceNo})।\nUHID: {uhid}\nমোট {total} · পরিশোধিত {paid} · বাকি {due}\nকোনো প্রশ্ন থাকলে কল করুন {hospitalPhone}।\n— Unico Hospitals',
   },
   {
     key: 'patient_bill_details',
     name: 'Bill details to patient',
     channel: ['WHATSAPP', 'EMAIL'],
     audience: 'Patient',
-    subject: 'Your home care bill · {patientName}',
-    body: 'Respected Sir/Madam, here are the bill details for your home care visit.\nPatient: {patientName}{uhidTag}\n{billSummary}\nQuestions? Call {hospitalPhone}.\n— Unico Hospitals',
+    subject: 'আপনার হোম কেয়ার বিল · {patientName}',
+    body: 'সম্মানিত স্যার/ম্যাডাম, আপনার হোম কেয়ার ভিজিটের বিলের বিবরণ নিচে দেওয়া হলো।\nরোগী: {patientName}{uhidTag}\n{billSummary}\nকোনো প্রশ্ন থাকলে কল করুন {hospitalPhone}।\n— Unico Hospitals',
   },
   {
     key: 'patient_bkash',
     name: 'Pay with bKash (QR picture)',
     channel: ['WHATSAPP'],
     audience: 'Patient',
-    subject: 'Pay with bKash · {due}',
-    body: 'Respected Sir/Madam, you can pay your home care bill with bKash.\nPatient: {patientName}{uhidTag}\nAmount to pay: {due}\nInvoice: {invoiceNo}\nScan the QR in this picture with the bKash app (or any bank app), or use Make Payment to merchant {bkashNumber} (Unico Hospitals PLC). Please write {invoiceNo} as the reference.\nAfter paying, send us the payment screenshot or the TrxID on this WhatsApp.\nQuestions? Call {hospitalPhone}.\n— Unico Hospitals',
+    subject: 'বিকাশে পরিশোধ · {due}',
+    body: 'সম্মানিত স্যার/ম্যাডাম, আপনি বিকাশে হোম কেয়ার বিল পরিশোধ করতে পারেন।\nরোগী: {patientName}{uhidTag}\nপরিশোধের পরিমাণ: {due}\nবিল নং: {invoiceNo}\nছবির QR কোডটি বিকাশ অ্যাপ (বা যেকোনো ব্যাংক অ্যাপ) দিয়ে স্ক্যান করুন, অথবা মার্চেন্ট নম্বর {bkashNumber} (Unico Hospitals PLC)-এ Make Payment করুন। রেফারেন্সে {invoiceNo} লিখুন।\nপরিশোধের পর পেমেন্টের স্ক্রিনশট বা TrxID এই হোয়াটসঅ্যাপে পাঠান।\nকোনো প্রশ্ন থাকলে কল করুন {hospitalPhone}।\n— Unico Hospitals',
   },
   {
     key: 'staff_bill',
@@ -362,7 +362,7 @@ export function emailShell(opts: { title: string; bodyText: string; cta?: { labe
   const base = (process.env.APP_BASE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : '')).replace(/\/+$/, '')
   const paragraphs = esc(opts.bodyText)
     .split(/\n{2,}/)
-    .map((p) => `<p style="margin:0 0 14px;font-size:15px;line-height:24px;color:#334155">${p.replace(/\n/g, '<br>')}</p>`)
+    .map((p) => `<p style="margin:0 0 14px;font-size:15px;line-height:24px;color:#334155">${p.replace(/~([^~\n]+)~/g, '<s style="color:#94A3B8">$1</s>').replace(/\n/g, '<br>')}</p>`)
     .join('')
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head>
 <body style="margin:0;background:#F1F5F9;font-family:'DM Sans',Arial,sans-serif">

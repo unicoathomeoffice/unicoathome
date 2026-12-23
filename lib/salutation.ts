@@ -17,12 +17,14 @@ export function normGender(v: unknown): G {
 }
 
 const SIR_MADAM = /Sir\s*\/\s*Madam/g
+// Bangla patient messages: "সম্মানিত স্যার/ম্যাডাম"
+const SIR_MADAM_BN = /স্যার\s*\/\s*ম্যাডাম/g
 
-export const needsSalute = (text?: string | null) => !!text && /Sir\s*\/\s*Madam/.test(text)
+export const needsSalute = (text?: string | null) => !!text && (/Sir\s*\/\s*Madam/.test(text) || /স্যার\s*\/\s*ম্যাডাম/.test(text))
 
 export function salute(text: string, g: G) {
   if (!g) return text
-  return text.replace(SIR_MADAM, g === 'M' ? 'Sir' : 'Madam')
+  return text.replace(SIR_MADAM, g === 'M' ? 'Sir' : 'Madam').replace(SIR_MADAM_BN, g === 'M' ? 'স্যার' : 'ম্যাডাম')
 }
 
 const last10 = (p?: string | null) => String(p ?? '').replace(/\D/g, '').slice(-10)
@@ -32,6 +34,10 @@ async function byPhone(phone: string, patientId?: unknown): Promise<G> {
   const d = last10(phone)
   if (d.length < 10) return null
   const re = new RegExp(`${d}$`)
+  // 0) picked by an admin in the Outbox for a number known nowhere else ("greeting book")
+  const { getSettings } = await import('./settings')
+  const book = ((await getSettings()) as any).saluteBook?.[d]
+  if (book === 'M' || book === 'F') return book
   // 1) one of our staff: their own gender, else the hospital roster's (same employee ID)
   const u = await User.findOne({ $or: [{ phone: re }, { whatsapp: re }], deletedAt: null }).select('gender employeeId').lean<any>()
   if (u) {
@@ -41,7 +47,6 @@ async function byPhone(phone: string, patientId?: unknown): Promise<G> {
     if (normGender(his?.gender)) return normGender(his?.gender)
   }
   // 2) a department head / alert-group contact with Sir or Madam set (Settings → Notification rules)
-  const { getSettings } = await import('./settings')
   const s = await getSettings()
   const hc = (s.hodAlerts?.contacts ?? []).find((c: any) => c.gender && last10(c.phone) === d)
   if (hc) return normGender(hc.gender)

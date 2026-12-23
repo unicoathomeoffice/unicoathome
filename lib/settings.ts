@@ -192,6 +192,8 @@ export const DEFAULT_SETTINGS = {
   quietHours: { from: '22:00', to: '07:00' },
   /** "Send a message" types (empty = the built-in ones: staff request to HOD, bill request) */
   quickMessages: { types: [] as QuickType[] },
+  /** "Respected Sir" / "Madam" picked in the Outbox for numbers whose gender is known nowhere else (last 10 digits) */
+  saluteBook: {} as Record<string, 'M' | 'F'>,
   /** group message (copied to the team's WhatsApp group): optional ready lines the sender can tick */
   groupMessage: {
     lines: [

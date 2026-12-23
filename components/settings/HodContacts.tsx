@@ -261,8 +261,8 @@ export function HodContacts({ initial, services, wa }: { initial: { enabled: boo
                         <input className={cx('hc-input h-9', bad === 'name' && 'border-[#DC2626]')} placeholder="Name" value={c.name} onChange={(e) => upd(c.id, { name: e.target.value })} aria-label="Name" />
                         <input className={cx('hc-input h-9', bad === 'designation' && 'border-[#DC2626]')} placeholder="Designation" value={c.designation} onChange={(e) => upd(c.id, { designation: e.target.value })} aria-label="Designation" />
                         <input className={cx('hc-input h-9', bad === 'phone' && 'border-[#DC2626]')} placeholder="WhatsApp 01XXXXXXXXX" inputMode="tel" value={c.phone} onChange={(e) => upd(c.id, { phone: e.target.value })} aria-label="WhatsApp number" />
-                        <select className="hc-input h-9 px-2" value={c.gender ?? ''} onChange={(e) => upd(c.id, { gender: (e.target.value || undefined) as Contact['gender'] })} aria-label="Respected Sir or Madam" title="How messages greet this person">
-                          <option value="">Sir/Madam</option>
+                        <select className={cx('hc-input h-9 px-2', !c.gender && 'border-[#F59E0B] bg-[#FFFBEB] text-[#B45309]')} value={c.gender ?? ''} onChange={(e) => upd(c.id, { gender: (e.target.value || undefined) as Contact['gender'] })} aria-label="Respected Sir or Madam" title="How messages greet this person">
+                          <option value="">Set Sir / Madam</option>
                           <option value="M">Sir</option>
                           <option value="F">Madam</option>
                         </select>

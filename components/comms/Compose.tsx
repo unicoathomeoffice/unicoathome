@@ -17,7 +17,7 @@ export function ComposeButton({ requestId, contact, whatsappLive }: { requestId:
   const [open, setOpen] = useState(false)
   const [channel, setChannel] = useState<'WHATSAPP' | 'EMAIL'>(contact.phone ? 'WHATSAPP' : 'EMAIL')
   const [subject, setSubject] = useState('')
-  const [text, setText] = useState(`Respected Sir/Madam,\n\n`)
+  const [text, setText] = useState(`সম্মানিত স্যার/ম্যাডাম,\n\n`)
   const [busy, setBusy] = useState(false)
 
   async function send() {
@@ -29,7 +29,7 @@ export function ComposeButton({ requestId, contact, whatsappLive }: { requestId:
         toast('WhatsApp opened with your message — tap Send there', 'ok')
       } else toast(r.channel === 'EMAIL' ? 'Email queued' : 'WhatsApp message queued', 'ok')
       setOpen(false)
-      setText(`Respected Sir/Madam,\n\n`)
+      setText(`সম্মানিত স্যার/ম্যাডাম,\n\n`)
       setSubject('')
       router.refresh()
     } catch (e: any) {

@@ -64,7 +64,9 @@ type EmailInput = {
 /** Log the email, then deliver after the response. Every send lands in message_logs. */
 export async function queueEmail(input: EmailInput) {
   input = { ...input, text: await saluteFor(input.text, { email: input.to, patientId: input.patientId }) }
-  const html = input.html ?? emailShell({ title: input.subject, bodyText: input.text, cta: input.cta, preheader: input.text.slice(0, 90) })
+  // WhatsApp ~strikethrough~ (old prices on a bill): crossed out in the HTML, plain in the text part
+  const html = input.html ?? emailShell({ title: input.subject, bodyText: input.text, cta: input.cta, preheader: input.text.replace(/~([^~\n]+)~/g, '$1').slice(0, 90) })
+  input = { ...input, text: input.text.replace(/~([^~\n]+)~/g, '$1') }
   const log = await MessageLog.create({
     channel: 'EMAIL',
     provider: 'gmail',

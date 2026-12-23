@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Zap, AlertCircle, ArrowLeft, Ban, Check, CheckCheck, ChevronDown, ChevronUp, Clock3, ExternalLink, FileText, Info, Loader2, MessageCircle, Pencil, RefreshCw, RotateCcw, Search, Send, Sparkles, ShieldCheck, Smartphone, Trash2, UserRound, Users, X } from 'lucide-react'
 import { api, useToast } from '@/components/client'
-import { outboxChanged } from '@/components/client/WaReview'
+import { needsSalute, outboxChanged, SalutePick, WaText } from '@/components/client/WaReview'
 import { cx, phone as fmtPhone } from '@/lib/format'
 
 export type ChatRow = {
@@ -219,7 +219,7 @@ function InBubble({ m, group }: { m: Msg; group: boolean }) {
 }
 
 // ================================================================ one message
-function Bubble({ m, requestHref, edit, onEdit, onAct, busy }: { m: Msg; requestHref: (id: string) => string; edit: string | undefined; onEdit: (t: string | null) => void; onAct: (a: 'send' | 'discard' | 'retry' | 'force') => void; busy: string | null }) {
+function Bubble({ m, requestHref, edit, onEdit, onAct, busy, group }: { m: Msg; requestHref: (id: string) => string; edit: string | undefined; onEdit: (t: string | null) => void; onAct: (a: 'send' | 'discard' | 'retry' | 'force') => void; busy: string | null; group?: boolean }) {
   const [info, setInfo] = useState(false)
   const [editing, setEditing] = useState(false)
   const waiting = m.status === 'PENDING'
@@ -287,9 +287,10 @@ function Bubble({ m, requestHref, edit, onEdit, onAct, busy }: { m: Msg; request
           </div>
         ) : (
           <div className={cx('whitespace-pre-wrap break-words text-[14px] leading-[19px]', skipped && 'line-through decoration-slate-300', waiting && 'cursor-text')} onClick={() => waiting && setEditing(true)} title={waiting ? 'Click to edit before sending' : undefined}>
-            {text}
+            <WaText text={text} />
           </div>
         )}
+        {waiting && !group && needsSalute(text) && <SalutePick id={m.id} text={text} edited={changed} onText={(t) => onEdit(t)} />}
         {m.file && !m.kind && (
           <div className="mt-1.5 flex items-center gap-2 rounded-md bg-black/[.05] px-2 py-2 text-[12.5px]">
             <span className="flex size-8 items-center justify-center rounded bg-[#DC2626] text-white">
@@ -689,7 +690,7 @@ export function WaInbox({
     m.incoming ? (
       <InBubble key={m.id} m={m} group={isGroup} />
     ) : (
-      <Bubble key={m.id} m={m} requestHref={requestHref} busy={busy} edit={edits[m.id]} onEdit={(t) => setEdits((x) => (t == null ? Object.fromEntries(Object.entries(x).filter(([k]) => k !== m.id)) : { ...x, [m.id]: t }))} onAct={(a) => act(a, [m])} />
+      <Bubble key={m.id} m={m} group={isGroup} requestHref={requestHref} busy={busy} edit={edits[m.id]} onEdit={(t) => setEdits((x) => (t == null ? Object.fromEntries(Object.entries(x).filter(([k]) => k !== m.id)) : { ...x, [m.id]: t }))} onAct={(a) => act(a, [m])} />
     )
   // "Hide not sent" (default on): consecutive not-sent messages become one foldable row
   const runs = (items: Msg[]): (Msg | Msg[])[] => {

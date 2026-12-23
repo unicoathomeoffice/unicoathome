@@ -14,17 +14,19 @@ export function requestTests(r: { testItems?: { name?: string | null }[] | null;
 export function withVisitDetails(text: string, v: { tests: string[]; uhid?: string | null }): string {
   const lines = text.split('\n')
   const tests = v.tests.join(', ')
-  const ti = lines.findIndex((l) => /^Tests:/.test(l))
+  // patient messages are in Bangla ("সেবা:" / "টেস্ট:" / "রোগী:"), staff ones in English: keep the text's language
+  const ti = lines.findIndex((l) => /^(Tests|টেস্ট):/.test(l))
   if (ti >= 0) {
-    if (tests) lines[ti] = `Tests: ${tests}`
+    const label = lines[ti].startsWith('টেস্ট') ? 'টেস্ট' : 'Tests'
+    if (tests) lines[ti] = `${label}: ${tests}`
     else lines.splice(ti, 1)
   } else if (tests) {
-    const si = lines.findIndex((l) => /^Service:/.test(l))
-    if (si >= 0) lines.splice(si + 1, 0, `Tests: ${tests}`)
+    const si = lines.findIndex((l) => /^(Service|সেবা):/.test(l))
+    if (si >= 0) lines.splice(si + 1, 0, `${lines[si].startsWith('সেবা') ? 'টেস্ট' : 'Tests'}: ${tests}`)
   }
   const uhid = String(v.uhid ?? '').trim()
   if (uhid && !/UHID/i.test(text)) {
-    const pi = lines.findIndex((l) => /^Patient:/.test(l))
+    const pi = lines.findIndex((l) => /^(Patient|রোগী):/.test(l))
     if (pi >= 0) lines.splice(pi + 1, 0, `UHID: ${uhid}`)
   }
   return lines.join('\n')

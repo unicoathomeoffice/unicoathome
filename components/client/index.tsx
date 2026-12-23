@@ -198,6 +198,7 @@ export function WhatsAppButton({
   staffId,
   phone,
   text,
+  extra,
   children,
   kind = 'o',
   size = 'md',
@@ -210,6 +211,8 @@ export function WhatsAppButton({
   staffId?: string
   phone?: string
   text?: string
+  /** more fields for /messages/whatsapp (e.g. { bkash: true }) */
+  extra?: Record<string, unknown>
   children?: ReactNode
   kind?: BtnKind
   size?: 'sm' | 'md' | 'lg' | 'xl'
@@ -224,7 +227,7 @@ export function WhatsAppButton({
         disabled={busy}
         className={btnClass(kind, size, className)}
         onClick={async () => {
-          const r = await run(() => api<{ url: string; logId: string }>('/messages/whatsapp', { body: { requestId, patientId, templateKey, to, staffId, phone, text } }), undefined, { refresh: false })
+          const r = await run(() => api<{ url: string; logId: string }>('/messages/whatsapp', { body: { ...extra, requestId, patientId, templateKey, to, staffId, phone, text } }), undefined, { refresh: false })
           if (!r) return
           window.open(r.url, '_blank')
           setPending({ logId: r.logId })

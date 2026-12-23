@@ -805,6 +805,7 @@ function EmailDialog({ r, onClose }: { r: ReqLite; onClose: () => void }) {
   const { run, busy } = useAction()
   const [templateKey, setT] = useState(defaultTemplate(r))
   const [to, setTo] = useState(r.patientEmail ?? '')
+  const [bkash, setBkash] = useState(false)
   return (
     <Drawer
       open
@@ -818,7 +819,7 @@ function EmailDialog({ r, onClose }: { r: ReqLite; onClose: () => void }) {
             disabled={busy || !to.includes('@')}
             onClick={async () => {
               const ok = await run(
-                () => api<{ configured: boolean }>('/messages/email', { body: { requestId: r.id, templateKey, to: to.trim() || undefined } }),
+                () => api<{ configured: boolean }>('/messages/email', { body: { requestId: r.id, templateKey, to: to.trim() || undefined, ...(templateKey === 'patient_bill_details' ? { bkash } : {}) } }),
                 (x) => (x.configured ? 'Email queued' : 'Email logged (SMTP not configured)'),
               )
               if (ok) onClose()
@@ -839,6 +840,13 @@ function EmailDialog({ r, onClose }: { r: ReqLite; onClose: () => void }) {
             ))}
           </select>
         </F>
+        {templateKey === 'patient_bill_details' && (
+          <label className="flex cursor-pointer items-center gap-3">
+            <Toggle on={bkash} onChange={setBkash} label="Add bKash payment option" />
+            <span className="text-[14px] font-semibold">Add bKash payment option</span>
+            <span className="text-[12px] text-slate-500">{bkash ? '' : 'Off: staff collect cash at the visit'}</span>
+          </label>
+        )}
         <F label="To" req>
           <input type="email" className="hc-input" value={to} onChange={(e) => setTo(e.target.value)} placeholder="patient@example.com" />
         </F>
@@ -852,6 +860,7 @@ function EmailDialog({ r, onClose }: { r: ReqLite; onClose: () => void }) {
 // ---------------------------------------------------------------- WhatsApp with template picker
 function WhatsAppDialog({ r, onClose }: { r: ReqLite; onClose: () => void }) {
   const [key, setKey] = useState(defaultTemplate(r))
+  const [bkash, setBkash] = useState(false)
   const { confirmSend, confirmDialog } = useConfirmSend()
   const { run, busy } = useAction()
   const opts = [...PATIENT_TEMPLATES.map((t) => ({ ...t, to: 'patient' as const })), ...(r.primaryStaffId ? [{ key: 'staff_assigned', label: `Staff · ${r.primaryStaffName}`, to: 'staff' as const }] : [])]
@@ -878,13 +887,22 @@ function WhatsAppDialog({ r, onClose }: { r: ReqLite; onClose: () => void }) {
             </div>
           </button>
         ))}
+        {sel.key === 'patient_bill_details' && (
+          <label className="mt-1 flex cursor-pointer items-center gap-3 rounded-card border border-slate-200 px-3.5 py-3">
+            <Toggle on={bkash} onChange={setBkash} label="Add bKash payment option" />
+            <div className="min-w-0 flex-1">
+              <div className="text-[14px] font-semibold">Add bKash payment option</div>
+              <div className="text-[12px] text-slate-500">{bkash ? 'The message gives the bKash merchant number and the bill no as reference.' : 'Off: the message says our staff will collect the bill in cash at the visit.'}</div>
+            </div>
+          </label>
+        )}
         {r.wa.paired && (
           <button
             type="button"
             disabled={busy}
             className={btnClass('g', 'lg', 'mt-3 w-full')}
             onClick={async () => {
-              const body = { requestId: r.id, templateKey: sel.key, to: sel.to, staffId: sel.to === 'staff' ? r.primaryStaffId ?? undefined : undefined }
+              const body = { requestId: r.id, templateKey: sel.key, to: sel.to, staffId: sel.to === 'staff' ? r.primaryStaffId ?? undefined : undefined, ...(sel.key === 'patient_bill_details' ? { bkash } : {}) }
               const ok = await confirmSend({
                 title: `Send “${sel.label}” on WhatsApp?`,
                 to: [sel.to === 'staff' ? { name: r.primaryStaffName ?? 'Staff' } : { name: r.patientName, phone: r.wa.phone }],
@@ -901,7 +919,7 @@ function WhatsAppDialog({ r, onClose }: { r: ReqLite; onClose: () => void }) {
           </button>
         )}
         {confirmDialog}
-        <WhatsAppButton requestId={r.id} templateKey={sel.key} to={sel.to} staffId={sel.to === 'staff' ? r.primaryStaffId ?? undefined : undefined} kind={r.wa.paired ? 'o' : 'g'} size="lg" className={cx('w-full', !r.wa.paired && 'mt-3')}>
+        <WhatsAppButton requestId={r.id} templateKey={sel.key} to={sel.to} extra={sel.key === 'patient_bill_details' ? { bkash } : undefined} staffId={sel.to === 'staff' ? r.primaryStaffId ?? undefined : undefined} kind={r.wa.paired ? 'o' : 'g'} size="lg" className={cx('w-full', !r.wa.paired && 'mt-3')}>
           Open WhatsApp
         </WhatsAppButton>
         <div className="mt-1 text-center text-[12px] text-slate-500">

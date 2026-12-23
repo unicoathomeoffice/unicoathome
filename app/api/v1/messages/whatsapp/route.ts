@@ -7,6 +7,7 @@ import { isPaired } from '@/lib/wa/status'
 import { date as fmtDate, dhakaDate, waOf } from '@/lib/format'
 import { audit } from '@/lib/audit'
 import { billSummary } from '@/lib/bill-summary'
+import { saluteFor } from '@/lib/salutation'
 
 const Input = z.object({
   requestId: z.string().optional(),
@@ -22,6 +23,8 @@ const Input = z.object({
   preview: z.boolean().optional(),
   date: z.string().optional(),
   slot: z.string().optional(),
+  /** "Bill details": add the bKash payment line (otherwise the message says the staff collects cash) */
+  bkash: z.boolean().optional(),
 })
 
 /**
@@ -56,13 +59,15 @@ export const POST = route(
       const vars: Record<string, unknown> = await templateVars(r, r.assignment?.primaryStaffId)
       if (input.date) vars.date = fmtDate(dhakaDate(input.date))
       if (input.slot) vars.slot = input.slot
+      if (input.templateKey === 'patient_bill_details') vars.billSummary = billSummary(r, { bkash: input.bkash }).text
       text = (await renderTemplate(input.templateKey, vars)).text
     }
     text = stripRequestNo(text) // what WhatsApp will actually carry (no request number)
     // bill details to the patient: the uploaded bill PDF(s) go with it (only from the hospital number — a wa.me link
     // carries text only)
     const files = !input.text && input.templateKey === 'patient_bill_details' && r ? billSummary(r).files : []
-    if (input.preview) return { text, to: waNumber(phone), toName, files: files.map((f) => f.fileName) }
+    // the preview shows the greeting the message will carry ("Sir/Madam" → Sir or Madam, done again when it is logged)
+    if (input.preview) return { text: await saluteFor(text, { phone, patientId: input.to === 'patient' ? patient?._id : undefined }), to: waNumber(phone), toName, files: files.map((f) => f.fileName) }
     if (input.mode === 'auto' && (await isPaired())) {
       const { queueWhatsApp } = await import('@/lib/wa/service') // Baileys loads only when actually sending
       const [first, ...more] = files
