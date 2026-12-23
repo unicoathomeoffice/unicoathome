@@ -2,6 +2,8 @@ import { notFound } from 'next/navigation'
 import { activeServices } from '@/lib/cached'
 import { describeSchedule, isMulti } from '@/lib/schedule-dates'
 import { householdView } from '@/lib/services/household'
+import { listNotes, canWriteVisitNotes } from '@/lib/services/notes'
+import { VisitNotes } from '@/components/request-detail/VisitNotes'
 import { revertPreview } from '@/lib/services/requests'
 import { AdminPage } from '@/components/admin/AdminPage'
 import { AutoRefresh, PickupCountdown, VisitCountdown } from '@/components/client'
@@ -129,7 +131,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
   }
 
   // everything that only needs the request, all at once (these used to wait for each other)
-  const [[serviceCatalog, undoInfo], settings, [patient, msgCount, attCount, auditCount, logCount, waPaired, confirmMsg], , todays, supportPeople, [carList, driverList], recentPickupDocs, schedulePlan, householdMembers] = await Promise.all([
+  const [[serviceCatalog, undoInfo], settings, [patient, msgCount, attCount, auditCount, logCount, waPaired, confirmMsg], , todays, supportPeople, [carList, driverList], recentPickupDocs, schedulePlan, householdMembers, visitNotes] = await Promise.all([
     withPeople([r]).then(() => Promise.all([activeServices(), revertPreview(r)] as const)), // catalog for "add a service" · "Undo last step"
     getSettings(),
     Promise.all([
@@ -163,6 +165,8 @@ export default async function RequestDetailPage({ params, searchParams }: { para
     r.carePlanId ? CarePlan.findOne({ _id: r.carePlanId, 'pattern.kind': { $exists: true }, deletedAt: null }).select('pattern end').lean<any>() : Promise.resolve(null),
     // household visit: the other patients at this address on the same trip
     householdView(r),
+    // notes on this visit the user may read (office-only ones for coordinators, team ones, their own)
+    listNotes(user, { requestId: id, limit: 50 }),
   ])
   const sla = settings.sla
 
@@ -518,6 +522,8 @@ export default async function RequestDetailPage({ params, searchParams }: { para
                 <ActionBar layout="panel" r={lite} perms={perms} slots={settings.general.slots} assign={assign} assignOpen={sp.assign === '1' && !!assign} reportHref={reportHref} />
               </div>
             </section>
+            {/* notes on this visit: office only or office + care team, picked per note */}
+            <VisitNotes requestId={id} notes={plain(visitNotes) as any} canAdd={canWriteVisitNotes(user)} />
             {/* ② needs attention (shown only when there is something) */}
             {status === 'ASSIGNED' && r.assignment?.timedOutAt && (
               <TimeoutBanner

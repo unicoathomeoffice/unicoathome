@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { Note, User, Designation, Patient, HomecareRequest, isOid } from '../models'
 import { audit } from '../audit'
 import { bad, forbidden, notFound } from '../api'
-import { NOTE_TYPES, NOTE_VISIBILITY, isCoordinator } from '../constants'
+import { NOTE_TYPES, NOTE_VISIBILITY, isCoordinator, hasRole, rolesOf } from '../constants'
 import type { SessionUser } from '../auth'
 
 type Meta = { ip?: string; userAgent?: string; client?: string }
@@ -96,8 +96,12 @@ export async function decorate(rows: any[], user: SessionUser) {
   })
 }
 
+/** Management (read-only, VIEWER as the only role) reads visit notes but does not write them. */
+export const canWriteVisitNotes = (user: SessionUser) => !(hasRole(user, 'VIEWER') && rolesOf(user).length === 1)
+
 export async function createNote(input: z.infer<typeof NoteInput>, user: SessionUser, meta: Meta = {}) {
   let patientId = input.patientId
+  if (input.requestId && !canWriteVisitNotes(user)) throw forbidden('Read-only access: you cannot add notes to a visit')
   if (input.requestId) {
     const r = await HomecareRequest.findOne({ _id: input.requestId, deletedAt: null }).select('patientId requestNo').lean<any>()
     if (!r) throw notFound('Visit')
