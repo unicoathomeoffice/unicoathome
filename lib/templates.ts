@@ -65,6 +65,7 @@ export const PLACEHOLDERS = [
   'transport',
   'senderName', // "Send a message": the person sending it
   'billItems', // "Send a message": one line per test with its H360 code
+  'billSummary', // the bill: each line with its price, Total · Discount · Payable, Paid · Due, bKash line
 ] as const
 
 export const DEFAULT_TEMPLATES: TemplateDef[] = [
@@ -307,6 +308,14 @@ export const DEFAULT_TEMPLATES: TemplateDef[] = [
     audience: 'Patient',
     subject: 'Your bill · {invoiceNo}',
     body: 'Respected Sir/Madam, here is your bill for your home care visit (invoice {invoiceNo}).\nUHID: {uhid}\nTotal {total} · Paid {paid} · Due {due}\nQuestions? Call {hospitalPhone}.\n— Unico Hospitals',
+  },
+  {
+    key: 'patient_bill_details',
+    name: 'Bill details to patient',
+    channel: ['WHATSAPP', 'EMAIL'],
+    audience: 'Patient',
+    subject: 'Your home care bill · {patientName}',
+    body: 'Respected Sir/Madam, here are the bill details for your home care visit.\nPatient: {patientName}{uhidTag}\n{billSummary}\nQuestions? Call {hospitalPhone}.\n— Unico Hospitals',
   },
   {
     key: 'patient_bkash',

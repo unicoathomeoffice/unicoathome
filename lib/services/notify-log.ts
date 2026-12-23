@@ -85,6 +85,7 @@ const TEMPLATE_STEP: Record<string, string> = {
   dept_visit_report: 'VISIT_SUMMARY',
   admin_escalation: 'NO_RESPONSE',
   patient_bill: 'BILL',
+  patient_bill_details: 'BILL',
   staff_bill: 'BILL',
 }
 /** in-app notification types that are named differently from the step */

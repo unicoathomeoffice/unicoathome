@@ -8,6 +8,7 @@ import { renderTemplate } from '../messaging'
 import { canQueue } from '../wa/status'
 import { date as fmtDate, taka } from '../format'
 import { templateVars } from './requests'
+import { BKASH_NUMBER } from '../bill-summary'
 import { afterMatch, followBill } from './bill-sync'
 import type { SessionUser } from '../auth'
 
@@ -185,7 +186,6 @@ export async function setBillingStatus(r: any, status: 'PAID' | 'PARTIAL' | 'DUE
 
 /** WhatsApp the chosen bill files to the patient and/or care team (as documents, from the paired number). */
 // ---------------------------------------------------------------- bKash QR
-const BKASH_NUMBER = '01805 955 105'
 const BD_MOBILE = /^(?:\+?88)?0?(1[3-9]\d{8})$/
 
 export const SendBkashInput = z.object({

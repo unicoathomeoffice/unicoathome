@@ -53,6 +53,9 @@ export type ReqLite = {
   patientEmail: string | null
   /** patient's WhatsApp number, opt-out and whether the hospital number is paired (auto-send) */
   wa: WaInfo
+  /** still due on the hospital bills (Invoice tab) and how many bill PDFs are uploaded — "Bill details" message */
+  billDue?: number
+  billFiles?: number
   primaryStaffId: string | null
   primaryStaffName: string | null
   complaint: string
@@ -785,10 +788,13 @@ const PATIENT_TEMPLATES = [
   { key: 'patient_rescheduled', label: 'Visit rescheduled' },
   { key: 'patient_cancelled', label: 'Visit cancelled' },
   { key: 'patient_completed', label: 'Visit completed · thank you' },
+  { key: 'patient_bill_details', label: 'Bill details · amount & due' },
 ]
 
 function defaultTemplate(r: ReqLite) {
   if (r.status === 'CANCELLED') return 'patient_cancelled'
+  // the visit is done and the bill still has something due: the bill is what the patient needs next
+  if ((r.status === 'COMPLETED' || r.status === 'CLOSED') && (r.billDue ?? 0) > 0) return 'patient_bill_details'
   if (r.status === 'COMPLETED' || r.status === 'CLOSED') return 'patient_completed'
   if (['ASSIGNED', 'ACCEPTED', 'EN_ROUTE', 'IN_PROGRESS'].includes(r.status)) return 'patient_assigned'
   if (r.rescheduled) return 'patient_rescheduled'
@@ -866,6 +872,8 @@ function WhatsAppDialog({ r, onClose }: { r: ReqLite; onClose: () => void }) {
               <div className="text-[14px] font-semibold">{o.label}</div>
               <div className="text-[12px] text-slate-500">
                 {o.key} · to {o.to === 'staff' ? 'staff' : r.patientName}
+                {o.key === 'patient_bill_details' && ((r.billDue ?? 0) > 0 ? ` · due ৳ ${Math.round(r.billDue!).toLocaleString('en-IN')}` : '')}
+                {o.key === 'patient_bill_details' && (r.billFiles ?? 0) > 0 && ` · bill PDF${r.billFiles! > 1 ? 's' : ''} attached`}
               </div>
             </div>
           </button>
@@ -882,7 +890,7 @@ function WhatsAppDialog({ r, onClose }: { r: ReqLite; onClose: () => void }) {
                 to: [sel.to === 'staff' ? { name: r.primaryStaffName ?? 'Staff' } : { name: r.patientName, phone: r.wa.phone }],
                 message: () => api<{ text: string }>('/messages/whatsapp', { body: { ...body, preview: true } }).then((x) => x.text),
                 linked: r.wa.paired,
-                note: 'Sent from the hospital WhatsApp number.',
+                note: sel.key === 'patient_bill_details' && (r.billFiles ?? 0) > 0 ? `Sent from the hospital WhatsApp number. The bill PDF${r.billFiles! > 1 ? 's go' : ' goes'} with it.` : 'Sent from the hospital WhatsApp number.',
               })
               if (!ok) return
               const res = await run(() => api('/messages/whatsapp', { body: { ...body, mode: 'auto' } }), 'Sent from the hospital WhatsApp number')
@@ -896,7 +904,10 @@ function WhatsAppDialog({ r, onClose }: { r: ReqLite; onClose: () => void }) {
         <WhatsAppButton requestId={r.id} templateKey={sel.key} to={sel.to} staffId={sel.to === 'staff' ? r.primaryStaffId ?? undefined : undefined} kind={r.wa.paired ? 'o' : 'g'} size="lg" className={cx('w-full', !r.wa.paired && 'mt-3')}>
           Open WhatsApp
         </WhatsAppButton>
-        <div className="mt-1 text-center text-[12px] text-slate-500">{r.wa.paired ? 'Send now goes straight from the hospital number. ' : ''}After sending in WhatsApp, confirm so it is logged on the record.</div>
+        <div className="mt-1 text-center text-[12px] text-slate-500">
+          {r.wa.paired ? 'Send now goes straight from the hospital number. ' : ''}After sending in WhatsApp, confirm so it is logged on the record.
+          {sel.key === 'patient_bill_details' && (r.billFiles ?? 0) > 0 && ' Open WhatsApp carries the text only — the bill PDF goes with Send now.'}
+        </div>
       </div>
     </Drawer>
   )

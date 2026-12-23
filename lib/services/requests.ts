@@ -1,5 +1,6 @@
 import 'server-only'
 import { requestTests } from '../visit-details'
+import { billSummary } from '../bill-summary'
 import { revertTarget, STATUS_WORD } from '../revert'
 import { z } from 'zod'
 import {
@@ -175,6 +176,8 @@ export async function templateVars(r: any, staffId?: unknown) {
     uhidTag: uhid ? ` · UHID ${uhid}` : '',
     // the tests (H360 picks and typed ones), e.g. "CBC, S. Creatinine"
     tests: requestTests(r).join(', '),
+    // the bill: lines, Total · Discount · Payable, Paid · Due, bKash line (lib/bill-summary.ts)
+    billSummary: billSummary(r).text,
     requestNo: r.requestNo,
     serviceType: (r.services ?? []).map((x: any) => x.name).join(', '),
     date: r.scheduledAt ? fmtDate(r.scheduledAt) : r.preferred?.date ?? '',

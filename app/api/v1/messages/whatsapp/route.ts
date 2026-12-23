@@ -6,6 +6,7 @@ import { prepareWhatsApp, renderTemplate, stripRequestNo, waNumber } from '@/lib
 import { isPaired } from '@/lib/wa/status'
 import { date as fmtDate, dhakaDate, waOf } from '@/lib/format'
 import { audit } from '@/lib/audit'
+import { billSummary } from '@/lib/bill-summary'
 
 const Input = z.object({
   requestId: z.string().optional(),
@@ -58,11 +59,16 @@ export const POST = route(
       text = (await renderTemplate(input.templateKey, vars)).text
     }
     text = stripRequestNo(text) // what WhatsApp will actually carry (no request number)
-    if (input.preview) return { text, to: waNumber(phone), toName }
+    // bill details to the patient: the uploaded bill PDF(s) go with it (only from the hospital number — a wa.me link
+    // carries text only)
+    const files = !input.text && input.templateKey === 'patient_bill_details' && r ? billSummary(r).files : []
+    if (input.preview) return { text, to: waNumber(phone), toName, files: files.map((f) => f.fileName) }
     if (input.mode === 'auto' && (await isPaired())) {
       const { queueWhatsApp } = await import('@/lib/wa/service') // Baileys loads only when actually sending
-      const log = await queueWhatsApp({ to: phone, toName, text, templateKey: input.templateKey, requestId: r?._id, patientId: patient?._id, initiatedBy: user.id })
-      await audit(user, 'message.whatsapp_send', 'message', log._id, { after: { to: log.to, templateKey: input.templateKey, requestNo: r?.requestNo }, label: toName }, clientMeta(req, user))
+      const [first, ...more] = files
+      const log = await queueWhatsApp({ to: phone, toName, text, templateKey: input.templateKey, requestId: r?._id, patientId: patient?._id, initiatedBy: user.id, ...(first && { attachmentId: first.attachmentId, fileName: first.fileName }) })
+      for (const f of more) await queueWhatsApp({ to: phone, toName, text: `Bill ${f.invoiceNo}`.trim(), templateKey: input.templateKey, requestId: r?._id, patientId: patient?._id, initiatedBy: user.id, attachmentId: f.attachmentId, fileName: f.fileName })
+      await audit(user, 'message.whatsapp_send', 'message', log._id, { after: { to: log.to, templateKey: input.templateKey, requestNo: r?.requestNo, ...(files.length && { files: files.map((f) => f.fileName) }) }, label: toName }, clientMeta(req, user))
       return { auto: true, logId: String(log._id), to: log.to, text }
     }
     const out = await prepareWhatsApp({ to: phone, toName, text, templateKey: input.templateKey, requestId: r?._id, patientId: patient?._id, initiatedBy: user.id })

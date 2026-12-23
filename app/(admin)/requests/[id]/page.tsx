@@ -118,7 +118,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
       for (const a of atts) extraIds.push(a.uploadedBy)
     } else if (tab === 'invoice') {
       ;[billSent, h360On] = await Promise.all([
-        MessageLog.find({ requestId: r._id, channel: 'WHATSAPP', templateKey: { $in: ['patient_bill', 'staff_bill'] } }).sort({ at: -1 }).limit(50).select('at toName to status error fileName').lean<any[]>(),
+        MessageLog.find({ requestId: r._id, channel: 'WHATSAPP', templateKey: { $in: ['patient_bill', 'patient_bill_details', 'staff_bill'] } }).sort({ at: -1 }).limit(50).select('at toName to status error fileName').lean<any[]>(),
         h360Status().then((s) => s.configured),
       ])
     } else if (tab === 'notified') {
@@ -280,6 +280,9 @@ export default async function RequestDetailPage({ params, searchParams }: { para
     instructions: r.assignment?.instructions ?? '',
     remarks: r.remarks ?? '',
     rescheduled: (r.reschedules ?? []).length > 0,
+    // "Bill details" in Send WhatsApp: what is still due on the hospital bills and how many bill PDFs go with it
+    billDue: (r.billing?.invoices ?? []).filter((b: any) => !b.replacedBy).reduce((a: number, b: any) => a + (b.due ?? 0), 0),
+    billFiles: (r.billing?.invoices ?? []).filter((b: any) => !b.replacedBy && b.attachmentId).length,
     billing: {
       billAmount: r.billing?.billAmount ?? null,
       status: r.billing?.status ?? null,
