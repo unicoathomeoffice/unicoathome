@@ -31,7 +31,9 @@ export function DeleteRequestsDialog({ items, onClose, onDone, redirect }: { ite
       toast(`Deleted ${r.deleted.join(', ')}`, 'ok')
       onDone?.()
       onClose()
-      if (redirect) router.push(redirect)
+      // the page that was open no longer exists: leave it with a full load (a background refresh of the old page could
+      // win the race and show "not found"), and replace it in the history so Back does not return to it
+      if (redirect) window.location.replace(redirect)
       else router.refresh()
     } catch (e: any) {
       toast(e.message, 'err')

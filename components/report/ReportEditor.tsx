@@ -316,7 +316,7 @@ export function ReportEditor({ requestId, requestNo, data, initial, saved, statu
   return (
     <ReportReq.Provider value={requestId}>
     <PhraseCtx.Provider value={{ phrases, append: appendLine }}>
-    <div className="hc-scroll min-h-0 min-w-0 flex-1 overflow-y-auto bg-slate-100 print:overflow-visible">
+    <div className="hc-scroll relative min-h-0 min-w-0 flex-1 overflow-y-auto bg-slate-100 lg:mb-3.5 lg:rounded-l-[24px] print:m-0 print:rounded-none print:overflow-visible">
       <style>{`@page { size: A4; margin: 0 } @media print { html, body { background: #fff } .sheet { box-shadow: none !important; margin: 0 !important } .hc-edit-ui, .no-print { display: none !important } } .hc-exporting .hc-edit-ui, .hc-exporting [data-hidden="1"] { display: none !important } .hc-exporting [data-blk] { box-shadow: none !important; background: transparent !important; opacity: 1 !important } @media print { [data-hidden="1"] { display: none !important } [data-blk] { box-shadow: none !important; background: transparent !important } } @media print { body * { visibility: hidden !important } .sheet, .sheet * { visibility: visible !important } .sheet { position: absolute; left: 0; top: 0 } .hc-edit-ui { display: none !important } }`}</style>
       {/* top bar */}
       <div className="no-print sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
