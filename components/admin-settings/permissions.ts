@@ -26,6 +26,7 @@ export const PERMISSION_LABEL: Record<Permission, string> = {
   'messages.approve': 'Approve WhatsApp (Outbox: preview, edit, send)',
   'store.manage': 'Store: receive, count, consume by hand, match with H360',
   'reports.view': 'Reports & export',
+  'reviews.manage': 'Patient reviews: follow up, resend link, show on booking page',
   'audit.view': 'Audit log',
   'approvals.decide': 'Approvals (petty cash, reschedules, new users)',
 }

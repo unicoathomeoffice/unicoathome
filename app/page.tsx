@@ -6,6 +6,7 @@ import { availability } from '@/lib/booking'
 import { activeServices, activeZones } from '@/lib/cached'
 import { PublicHome } from '@/components/public/PublicHome'
 import { clock } from '@/lib/format'
+import { publicReviews } from '@/lib/services/reviews'
 
 // Bangla glyphs for the public page's বাংলা mode only (the staff app stays English)
 const bn = Noto_Sans_Bengali({ subsets: ['bengali'], weight: ['400', '600', '700'], display: 'swap', variable: '--font-bn' })
@@ -30,7 +31,8 @@ export const revalidate = 30
 
 export default async function Home() {
   await db()
-  const [s, services, zones] = await Promise.all([getSettings(), activeServices(), activeZones()])
+  // reviews picked on the Reviews page (first name only); a failure never blocks the page
+  const [s, services, zones, reviews] = await Promise.all([getSettings(), activeServices(), activeZones(), publicReviews().catch(() => [])])
   const g = s.general
   const days = s.booking.enabled ? await availability(s.booking) : []
   const b = s.booking.enabled ? s.booking : null
@@ -61,6 +63,7 @@ export default async function Home() {
         booking={{ enabled: !!b, days }}
         legacySlots={g.slots}
         bnFont={bn.variable}
+        reviews={reviews}
       />
     </>
   )

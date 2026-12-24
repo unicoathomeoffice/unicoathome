@@ -5,19 +5,19 @@ const Bar = ({ className = '' }: { className?: string }) => <div className={`hc-
 
 function Frame({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col" role="status" aria-live="polite" aria-busy="true">
+    <div className="hc-panel relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden lg:mb-3.5 lg:rounded-l-[24px]" role="status" aria-live="polite" aria-busy="true">
       <span className="sr-only">Loading page…</span>
       {/* same height as the real top bar (components/admin/AdminPage.tsx) */}
-      <header className="flex h-16 flex-none items-center gap-4 border-b border-slate-200 bg-white pl-16 pr-4 lg:px-8">
+      <header className="flex h-[58px] flex-none items-center gap-4 pl-16 pr-4 lg:pl-[18px] lg:pr-3.5">
         <div className="flex-1 space-y-1.5">
           <Bar className="h-2.5 w-40" />
           <Bar className="h-5 w-32" />
         </div>
         <Bar className="hidden h-10 w-[360px] rounded-lg xl:block" />
-        <Bar className="size-10 rounded-lg" />
-        <Bar className="size-10 rounded-full" />
+        <Bar className="size-[38px] rounded-full" />
+        <Bar className="size-[38px] rounded-full" />
       </header>
-      <main aria-hidden className="min-h-0 flex-1 overflow-hidden px-4 py-6 lg:px-8">
+      <main aria-hidden className="min-h-0 flex-1 overflow-hidden px-4 pb-5 pt-1.5 lg:pl-[18px] lg:pr-3.5">
         {children}
       </main>
     </div>
@@ -92,9 +92,9 @@ export function StoreSkeleton() {
 
 export function ChatSkeleton() {
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col" role="status" aria-live="polite" aria-busy="true">
+    <div className="hc-panel relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden lg:mb-3.5 lg:rounded-l-[24px]" role="status" aria-live="polite" aria-busy="true">
       <span className="sr-only">Loading page…</span>
-      <header className="flex h-16 flex-none items-center border-b border-slate-200 bg-white pl-16 pr-4 lg:px-8">
+      <header className="flex h-[58px] flex-none items-center pl-16 pr-4 lg:pl-[18px] lg:pr-3.5">
         <div className="space-y-1.5">
           <Bar className="h-2.5 w-48" />
           <Bar className="h-5 w-28" />

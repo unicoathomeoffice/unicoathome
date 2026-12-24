@@ -20,6 +20,10 @@ export type FeedbackRowData = {
   /** the same for the thank-you after the feedback */
   thanksSent?: string | null
   canSend: boolean
+  /** the office's follow-up on the Reviews page (low ratings) */
+  followUp?: { status: string; note?: string; by?: string } | null
+  /** shown on the public booking page */
+  isPublic?: boolean
 }
 
 export function Stars({ n, size = 16 }: { n: number; size?: number }) {
@@ -102,6 +106,20 @@ export function FeedbackRow({ requestId, d }: { requestId: string; d: FeedbackRo
         )}
       </div>
       <div className="mt-2 text-slate-600">Thank-you to the patient: {d.thanksSent ?? <span className="text-slate-400">not sent (no WhatsApp / email, or switched off in Templates)</span>}</div>
+      {(d.followUp || d.rating <= 2) && (
+        <div className="mt-1 text-slate-600">
+          Follow-up:{' '}
+          <span className={cx('font-semibold', d.followUp?.status === 'RESOLVED' ? 'text-[#15803D]' : d.followUp?.status === 'CONTACTED' ? 'text-[#B45309]' : 'text-[#B91C1C]')}>
+            {d.followUp?.status === 'RESOLVED' ? 'Resolved' : d.followUp?.status === 'CONTACTED' ? 'Contacted' : 'Not handled yet'}
+          </span>
+          {d.followUp?.by && <span className="text-slate-500"> · {d.followUp.by}</span>}
+          {d.followUp?.note && <div className="mt-0.5 whitespace-pre-line text-[12.5px] text-slate-500">{d.followUp.note}</div>}
+        </div>
+      )}
+      {d.isPublic && <div className="mt-1 text-slate-600">Shown on the booking page (first name only)</div>}
+      <a href="/reviews" className="mt-1.5 inline-block text-[12.5px] font-semibold text-primary-700 hover:underline">
+        Manage in Reviews →
+      </a>
     </div>
   )
 }

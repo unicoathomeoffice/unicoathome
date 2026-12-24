@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { STATUS_COLORS, STATUS_LABEL, type Status, type Priority } from '@/lib/constants'
 import { cx, initialsOf } from '@/lib/format'
 import { embedUrl, type Place } from '@/lib/maps'
+import { TabBar, type TabItem } from '@/components/client/TabBar'
 
 // ---------------------------------------------------------------- chips & badges
 export function StatusChip({ status, sm, label }: { status: Status | string; sm?: boolean; label?: string }) {
@@ -230,22 +231,9 @@ export function IconLink({ href, children, title, className }: { href: string; c
 }
 
 // ---------------------------------------------------------------- tabs (link based)
-export function Tabs({ items, active, className }: { items: { key: string; label: ReactNode; href: string; count?: number }[]; active: string; className?: string }) {
-  return (
-    <div className={cx('no-scrollbar flex gap-1 overflow-x-auto border-b border-slate-200', className)}>
-      {items.map((t) => (
-        <Link
-          key={t.key}
-          href={t.href}
-          scroll={false}
-          className={cx('-mb-px flex h-10 items-center gap-1.5 whitespace-nowrap px-3.5 text-sm font-semibold', t.key === active ? 'border-b-2 border-primary text-primary-700' : 'text-slate-500 hover:text-slate-700')}
-        >
-          {t.label}
-          {t.count != null && <span className="rounded-full bg-slate-100 px-1.5 text-[11px] text-slate-600">{t.count}</span>}
-        </Link>
-      ))}
-    </div>
-  )
+/** Link tabs. The pressed tab lights up at once (components/client/TabBar.tsx). look 'pill' = the filled bar with icons. */
+export function Tabs(props: { items: TabItem[]; active: string; className?: string; look?: 'line' | 'pill' }) {
+  return <TabBar {...props} />
 }
 
 /** Pill filter chips (dark = active) */

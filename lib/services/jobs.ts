@@ -125,6 +125,8 @@ export async function sweep(force = false) {
     const { pumpWhatsApp } = await import('../wa/service')
     await pumpWhatsApp().catch(() => {})
   }
+  // visit reminders that are due (throttled and cheap when nothing is switched on: lib/services/reminders.ts)
+  await (await import('./reminders')).runReminders().catch((e) => console.error('[reminders]', e))
   // WhatsApp Outbox: messages nobody approved for 48 h are discarded
   await (await import('../wa/outbox')).expirePending().catch(() => 0)
   // Family Medicine store vs H360: compared every 30 minutes in the background (alerts on new differences)
@@ -139,19 +141,9 @@ export async function sweep(force = false) {
 }
 
 /** Reminders T-2h and T-30min to the assigned staff (in-app). */
+/** Visit reminders (lib/services/reminders.ts): every person's reminder that is due now. */
 export async function reminders() {
-  const now = Date.now()
-  let sent = 0
-  for (const before of [120, 30]) {
-    const from = new Date(now + (before - 5) * 60_000)
-    const to = new Date(now + before * 60_000)
-    const due = await HomecareRequest.find({ status: { $in: ['ASSIGNED', 'ACCEPTED'] }, scheduledAt: { $gte: from, $lt: to }, deletedAt: null }).lean<any[]>()
-    for (const r of due) {
-      await notifyUsers([r.assignment?.primaryStaffId, ...(r.assignment?.secondaryStaffIds ?? [])], { type: 'REMINDER', as: 'STAFF', title: `Visit in ${before === 120 ? '2 hours' : '30 min'} · ${r.patientSnapshot?.name}`, body: `${r.requestNo} · ${r.patientSnapshot?.area ?? ''}`, requestId: r._id, url: `/m/visits/${r._id}` })
-      sent++
-    }
-  }
-  return { sent }
+  return (await import('./reminders')).runReminders({ force: true })
 }
 
 /** Daily digest email 20:00 to HC_ADMIN and VIEWER. */

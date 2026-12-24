@@ -67,6 +67,13 @@ export const PLACEHOLDERS = [
   'transport',
   'senderName', // "Send a message": the person sending it
   'billItems', // "Send a message": one line per test with its H360 code
+  // visit reminders (lib/services/reminders.ts)
+  'personName',
+  'timeLeft', // "in 2 hours" · "tomorrow" ("2 ঘণ্টা পর" for the patient)
+  'dayGreeting', // "Good morning" · "Good afternoon" · "Good evening" by the Dhaka clock when it goes ("শুভ সকাল" … for the patient)
+  'visitTime',
+  'teamNames', // a line with an empty {teamNames} / {vehicle} / {mapLink} is left out
+  'mapLink',
   'billSummary', // the bill: each line with its price, Total · Discount · Payable, Paid · Due, bKash line
 ] as const
 
@@ -343,6 +350,40 @@ export const DEFAULT_TEMPLATES: TemplateDef[] = [
     subject: 'Bill copy · {requestNo}',
     body: 'Bill copy · {patientName}{uhidTag}\nInvoice {invoiceNo} · Total {total} · Paid {paid} · Due {due}\n— Unico HomeCare',
   },
+  // ---- visit automation (lib/services/reminders.ts): a soft (gentle) reminder to each person before the visit.
+  //      {timeLeft} = "in 2 hours" / "tomorrow" — for the patient in Bangla: "2 ঘণ্টা পর" / "আগামীকাল"
+  {
+    key: 'reminder_patient',
+    name: 'Soft reminder before the visit (patient)',
+    channel: ['WHATSAPP'],
+    audience: 'Patient',
+    subject: 'হোম কেয়ার ভিজিটের রিমাইন্ডার',
+    body: '{dayGreeting}, সম্মানিত স্যার/ম্যাডাম {patientGreetName},\nএটি একটি সৌজন্যমূলক রিমাইন্ডার 🌸\nআপনার হোম কেয়ার ভিজিট {timeLeft} — {date}, {visitTime}।\nসেবা: {serviceType}\nআমাদের টিম: {teamNames}\nঠিকানা: {address}\n\nঅনুগ্রহ করে প্রস্তুত থাকবেন। সময় পরিবর্তন বা যেকোনো প্রয়োজনে কল করুন: {hospitalPhone}\nধন্যবাদ 🙏\n— Unico Hospitals, Family Medicine',
+  },
+  {
+    key: 'reminder_staff',
+    name: 'Soft reminder before the visit (care team)',
+    channel: ['WHATSAPP', 'PUSH'],
+    audience: 'Staff',
+    subject: 'Visit {timeLeft} · {patientName}',
+    body: '{dayGreeting}, respected Sir/Madam 🌸\nA gentle reminder: your home visit is {timeLeft}.\nPatient: {patientName}{uhidTag}\nService: {serviceType}\nTests: {tests}\nTime: {date}, {visitTime}\nAddress: {address}\nMap: {mapLink}\nPatient phone: {patientPhone}\nCar: {vehicle} · pick-up {pickupTime}\nKindly be ready on time. Thank you 🙏\n— Unico HomeCare',
+  },
+  {
+    key: 'reminder_driver',
+    name: 'Soft reminder before the visit (driver)',
+    channel: ['WHATSAPP', 'PUSH'],
+    audience: 'Staff',
+    subject: 'Pick-up {timeLeft} · {patientName}',
+    body: '{dayGreeting}, respected Sir/Madam 🌸\nA gentle reminder: the car pick-up is {timeLeft} ({pickupTime}).\nCar: {vehicle}\nTeam: {teamNames}\nGoing to: {address}\nMap: {mapLink}\nVisit time: {date}, {visitTime}\nKindly have the car ready. Thank you 🙏\n— Unico HomeCare',
+  },
+  {
+    key: 'reminder_supervisor',
+    name: 'Soft reminder before the visit (supervisors / coordinators)',
+    channel: ['WHATSAPP', 'PUSH'],
+    audience: 'Admin',
+    subject: 'Visit {timeLeft} · {patientName}',
+    body: '{dayGreeting}, respected Sir/Madam 🌸\nA gentle reminder: a home visit is {timeLeft}.\nPatient: {patientName} · {serviceType}\nTime: {date}, {visitTime}\nTeam: {teamNames}\nCar: {vehicle} · driver {driverName} · pick-up {pickupTime}\nAddress: {address}\nThank you 🙏\n— Unico HomeCare',
+  },
   {
     key: 'auth_code',
     name: 'Sign-in / reset code',
@@ -355,7 +396,7 @@ export const DEFAULT_TEMPLATES: TemplateDef[] = [
 
 const empty = (v: unknown) => v == null || v === ''
 /** Fill {placeholders}. Optional ones: a line with an empty {uhid} / {tests} is left out; an empty {uhidTag} / {patientGreetName} is nothing. */
-const LINE_OPTIONAL = ['uhid', 'tests', 'visitLink', 'ratingStars']
+const LINE_OPTIONAL = ['uhid', 'tests', 'visitLink', 'ratingStars', 'vehicle', 'teamNames', 'mapLink']
 export function renderText(tpl: string, vars: Record<string, unknown>) {
   return tpl
     .split('\n')

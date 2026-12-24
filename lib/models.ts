@@ -653,7 +653,45 @@ const RequestSchema = new Schema<any>(
       },
     ],
     // patient feedback (lib/feedback.ts): token = the visit's own public link /feedback/:token (shows the patient's name)
-    feedback: { rating: Number, comment: String, tags: [String], at: Date, token: String },
+    feedback: {
+      rating: Number,
+      comment: String,
+      tags: [String],
+      at: Date,
+      token: String,
+      // Reviews page: the office's follow-up (missing = NEW) and "show on the booking page" (first name only)
+      followUp: { status: { type: String, enum: ['NEW', 'CONTACTED', 'RESOLVED'] }, note: String, byId: { type: ObjectId, ref: 'User' }, byName: String, at: Date },
+      public: Boolean,
+      publicAt: Date,
+      publicById: { type: ObjectId, ref: 'User' },
+      publicName: String,
+    },
+    // visit automation (lib/services/reminders.ts): reminders to each person before the visit. Only the choices are
+    // kept; who is on the visit is worked out fresh. A person's unset fields follow the template / built-in plan.
+    automation: {
+      on: Boolean,
+      onAt: Date,
+      onBy: { type: ObjectId, ref: 'User' },
+      offAt: Date,
+      autoChecked: Boolean, // auto-start looked at this visit (or a person decided): never started by itself again
+      templateId: { type: ObjectId, ref: 'AutomationTemplate' },
+      templateName: String,
+      directOk: Boolean, // the template was applied by someone who may approve WhatsApp: its "send directly" counts
+      people: [
+        {
+          _id: false,
+          key: String, // PATIENT · STAFF:<id> · DRIVER:<id> · CARSUP:<id> · SEC:<number> · COORD:<id> · CUSTOM:<number>
+          on: Boolean,
+          direct: Boolean,
+          app: Boolean,
+          wa: Boolean,
+          text: String,
+          times: { type: [Number], default: undefined },
+          sent: [{ _id: false, t: Number, forAt: Date, at: Date, state: String, note: String, logId: { type: ObjectId, ref: 'MessageLog' } }],
+        },
+      ],
+      extra: [{ _id: false, key: String, name: String, phone: String, role: String }],
+    },
     carePlanId: { type: ObjectId, ref: 'CarePlan' },
     scheduleSlot: String, // YYYY-MM-DDTHH:mm: which planned visit of the schedule this is (kept when it is rescheduled)
     scheduleReleased: Boolean, // cancelled by pausing / changing the schedule: that planned visit may be made again
@@ -736,6 +774,8 @@ RequestSchema.index({ 'tracking.active': 1, 'tracking.userId': 1 }, { partialFil
 RequestSchema.index({ 'tracking.shareToken': 1 }, { sparse: true })
 RequestSchema.index({ 'feedback.token': 1 }, { sparse: true })
 RequestSchema.index({ 'feedback.at': -1 }, { sparse: true })
+RequestSchema.index({ 'feedback.public': 1, 'feedback.at': -1 }, { sparse: true })
+RequestSchema.index({ 'automation.on': 1, scheduledAt: 1 }, { sparse: true })
 RequestSchema.index({ 'assignment.primaryStaffId': 1, status: 1, scheduledAt: 1 })
 RequestSchema.index({ 'assignment.secondaryStaffIds': 1, scheduledAt: 1 })
 RequestSchema.index({ patientId: 1, createdAt: -1 })
@@ -910,6 +950,26 @@ const TemplateSchema = new Schema<any>(
   opts,
 )
 export const Template = model('Template', TemplateSchema, 'templates')
+
+// Automation templates (lib/services/reminders.ts): a named reminder setup per role (who, when, how, the message),
+// applied to any visit; `services` + autoStart = new visits of those services start reminders by themselves.
+const roleSetup = { _id: false, on: Boolean, times: [Number], app: Boolean, wa: Boolean, direct: Boolean, text: String }
+const AutomationTemplateSchema = new Schema<any>(
+  {
+    name: { type: String, required: true },
+    note: String,
+    isDefault: { type: Boolean, default: false },
+    services: [String], // ServiceType.code
+    autoStart: { type: Boolean, default: false },
+    roles: { PATIENT: roleSetup, STAFF: roleSetup, DRIVER: roleSetup, CAR_SUPERVISOR: roleSetup, SECURITY: roleSetup, COORDINATOR: roleSetup },
+    createdBy: { type: ObjectId, ref: 'User' },
+    updatedBy: { type: ObjectId, ref: 'User' },
+    updatedByName: String,
+    deletedAt: Date,
+  },
+  opts,
+)
+export const AutomationTemplate = model('AutomationTemplate', AutomationTemplateSchema, 'automation_templates')
 
 // ---------------------------------------------------------------- audit (append-only)
 const AuditLogSchema = new Schema<any>(

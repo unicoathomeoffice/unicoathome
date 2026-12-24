@@ -11,6 +11,7 @@ import { cx } from '@/lib/format'
 import { useLang } from './i18n'
 import { LoginCards, staffLoginHref, type PublicSession } from './LoginSheet'
 import { serviceMeta } from './services-meta'
+import { ReviewsStrip, type PublicReview } from './PatientReviews'
 import styles from './PublicHome.module.css'
 
 export type Hospital = { name: string; department: string; phone: string; address: string; hours: string }
@@ -92,7 +93,7 @@ export function MobileHero() {
   )
 }
 
-export function MobileLanding({ hospital: h, services, session, onBook, onLogin }: { hospital: Hospital; services: Service[]; session: PublicSession; onBook: (serviceCode?: string) => void; onLogin: () => void }) {
+export function MobileLanding({ hospital: h, services, session, reviews = [], onBook, onLogin }: { hospital: Hospital; services: Service[]; session: PublicSession; reviews?: PublicReview[]; onBook: (serviceCode?: string) => void; onLogin: () => void }) {
   const { t, lang } = useLang()
   const { patient } = session
   const quick = [
@@ -189,6 +190,16 @@ export function MobileLanding({ hospital: h, services, session, onBook, onLogin 
               </ol>
             </section>
           </Reveal>
+
+          {/* ---------------------------------------------------------- what patients say (picked on the Reviews page) */}
+          {reviews.length > 0 && (
+            <Reveal className="mt-7">
+              <section id="m-reviews" className="scroll-mt-20">
+                <Head title={t.revTitle} sub={t.revSub} />
+                <ReviewsStrip reviews={reviews} />
+              </section>
+            </Reveal>
+          )}
 
           {/* ---------------------------------------------------------- why us */}
           <Reveal className="mt-7">

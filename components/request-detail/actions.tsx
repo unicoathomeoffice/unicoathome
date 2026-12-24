@@ -148,7 +148,7 @@ export function ActionBar({
   }
   return (
     <>
-      <div className={panel ? 'grid grid-cols-2 gap-2 [&>*]:h-10 [&>*]:w-full [&>*]:min-w-0 [&>*]:justify-start [&>*]:overflow-hidden [&>*]:px-3 [&>*]:text-[13px]' : 'flex flex-wrap justify-end gap-2'}>
+      <div className={panel ? 'hc-actions grid grid-cols-2 gap-1.5 [&>*]:h-10 [&>*]:w-full [&>*]:min-w-0 [&>*]:justify-start [&>*]:overflow-hidden [&>*]:px-3 [&>*]:text-[13px]' : 'flex flex-wrap justify-end gap-2'}>
         {perms.manage && a.verify && (
           <ActionButton path={`/requests/${r.id}/verify`} kind="o" className={cx('h-9', wide)} success="Request verified">
             <ShieldCheck size={16} /> Verify

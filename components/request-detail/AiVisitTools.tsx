@@ -22,6 +22,9 @@ const TOOLS = [
 
 type Res = { id: string; label: string; to: 'patient' | 'team'; text: string; original: string; costUsd: number; callId: string }
 
+// text / fill of the pills, in the design's order: violet, blue, green, orange, blue
+const PILLS: [string, string][] = [['#5A17C4', '#E0D8FB'], ['#0A55C4', '#C6DFFC'], ['#0A6B34', '#D2F4DD'], ['#A83800', '#FDE0D0'], ['#0A55C4', '#C6DFFC']]
+
 export function AiVisitTools({ requestId, team = [], patient }: { requestId: string; team?: ToolPerson[]; patient?: { name: string; consent: boolean; hasWhatsApp: boolean } }) {
   const cfg = useAiCfg()
   const toast = useToast()
@@ -81,21 +84,23 @@ export function AiVisitTools({ requestId, team = [], patient }: { requestId: str
   const money = (usd: number) => (usd > 0 ? `৳${(usd * cfg.bdtPerUsd).toFixed(2)}` : 'free')
 
   return (
-    <div className="rounded-card bg-white px-4 py-3 shadow-card">
+    <div>
+      {/* the design's row of coloured pills: one press = one AI draft for this visit */}
       <div className="flex flex-wrap items-center gap-2">
-        <span className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[#6D28D9]">
-          <Sparkles size={15} /> AI for this visit
-        </span>
-        {TOOLS.filter((t) => !cfg.off.includes(t.id) && (t.to !== 'patient' || patient)).map((t) => (
-          <button key={t.id} type="button" disabled={!!busy} onClick={() => run(t.id, t.label, t.to)} className={cx('inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold ring-1 transition disabled:opacity-60', res?.id === t.id ? 'bg-[#7C3AED] text-white ring-[#7C3AED]' : 'bg-[#F5F3FF] text-[#6D28D9] ring-[#DDD6FE] hover:bg-[#EDE9FE]')}>
-            {busy === t.id ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} {t.label}
-          </button>
-        ))}
-        <span className="ml-auto text-[11.5px] text-slate-400">runs only when pressed · patient name hidden from AI · patient messages in বাংলা first</span>
+        {TOOLS.filter((t) => !cfg.off.includes(t.id) && (t.to !== 'patient' || patient)).map((t, i) => {
+          const [fg, bg] = PILLS[i % PILLS.length]
+          const on = res?.id === t.id
+          return (
+            <button key={t.id} type="button" disabled={!!busy} onClick={() => run(t.id, t.label, t.to)} title="AI draft · runs only when pressed" style={on ? { background: fg, color: '#fff' } : { background: bg, color: fg }} className="inline-flex h-[34px] items-center gap-1.5 rounded-full px-3 text-[13px] font-bold shadow-[0_2px_6px_rgba(40,90,160,0.10)] transition hover:brightness-[.97] disabled:opacity-60">
+              {busy === t.id ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />} {t.label}
+            </button>
+          )
+        })}
+        <span className="ml-auto max-w-[300px] text-right text-[11.5px] leading-[14px] text-[#48608A]">AI · runs only when pressed · patient name hidden from AI · patient messages in বাংলা first</span>
       </div>
       {err && <div className="mt-2 rounded-lg bg-[#FEF2F2] px-3 py-2 text-[12.5px] text-[#B91C1C]">{err}</div>}
       {res && (
-        <div className="mt-2.5 rounded-xl bg-[#FAF5FF] p-3 ring-1 ring-[#E9D5FF]">
+        <div className="mt-2.5 rounded-[13px] bg-[#FAF5FF] p-3 shadow-[0_5px_16px_rgba(40,90,160,0.16)] ring-1 ring-[#E9D5FF]">
           <div className="mb-1.5 flex items-center gap-2 text-[12px] font-semibold text-[#6D28D9]">
             {res.label}
             <span className="rounded-full bg-white px-1.5 py-0.5 text-[10.5px] font-bold text-slate-500 ring-1 ring-slate-200">{money(res.costUsd)}</span>

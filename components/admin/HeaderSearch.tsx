@@ -35,7 +35,7 @@ export function HeaderSearch() {
 
   return (
     <div className="relative flex-none">
-      <button type="button" onClick={() => setOpen(true)} className={cx('flex size-10 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50', open && 'invisible')} aria-label="Search" title="Search phone, UHID or request no ( / )">
+      <button type="button" onClick={() => setOpen(true)} className={cx('flex size-[38px] items-center justify-center rounded-full bg-[#F7FAFF] text-[#14305F] shadow-[0_3px_10px_rgba(11,58,124,0.10)] hover:bg-white', open && 'invisible')} aria-label="Search" title="Search phone, UHID or request no ( / )">
         <Search size={18} />
       </button>
       {open && (
@@ -47,7 +47,7 @@ export function HeaderSearch() {
             router.push(`/search?q=${encodeURIComponent(v)}`)
             close()
           }}
-          className="absolute right-0 top-0 z-40 flex h-10 w-[min(360px,calc(100vw-96px))] items-center gap-2 rounded-lg border border-primary bg-white px-3 text-sm shadow-[0_8px_24px_rgba(15,23,42,.12)]"
+          className="absolute right-0 top-0 z-40 flex h-[38px] w-[min(360px,calc(100vw-96px))] items-center gap-2 rounded-full border border-[#0561D2] bg-white px-4 text-sm shadow-[0_8px_24px_rgba(15,23,42,.12)]"
         >
           <Search size={18} className="flex-none text-slate-500" />
           <input

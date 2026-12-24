@@ -176,15 +176,14 @@ export function VisitNotes({ requestId, notes, canAdd }: { requestId: string; no
   }
 
   return (
-    <section className="overflow-hidden rounded-card bg-white shadow-card ring-1 ring-slate-200/60">
-      <div className="flex items-center gap-2.5 border-b border-slate-100 bg-gradient-to-r from-primary-50 to-white px-4 py-3">
-        <span className="flex size-8 flex-none items-center justify-center rounded-lg bg-white text-primary-700 shadow-[0_1px_2px_rgba(15,23,42,.08)] ring-1 ring-primary/15">
-          <NotebookPen size={16} />
-        </span>
-        <h3 className="text-[15px] font-bold text-slate-900">Visit notes</h3>
-        {notes.length > 0 && <span className="rounded-full bg-primary px-2 py-0.5 text-[11.5px] font-bold text-white">{notes.length}</span>}
+    <section className="min-w-0 overflow-hidden rounded-[13px] bg-[#F8FBFF] shadow-[0_5px_16px_rgba(40,90,160,0.16)]">
+      {/* the design's teal title bar */}
+      <div className="hc-head-teal flex min-h-[36px] items-center gap-2 px-3.5 py-1">
+        <NotebookPen size={16} className="flex-none" />
+        <h3 className="text-[15px] font-bold">Visit Notes</h3>
+        {notes.length > 0 && <span className="rounded-full bg-white/25 px-2 py-px text-[11.5px] font-bold text-white">{notes.length}</span>}
         {notes.length > 0 && (
-          <span className="ml-auto flex items-center gap-2 text-[11.5px] font-semibold text-slate-500">
+          <span className="ml-auto flex items-center gap-2 text-[11.5px] font-semibold text-white/90">
             {officeN > 0 && (
               <span className="inline-flex items-center gap-1">
                 <span className="size-2 rounded-full bg-[#38BDF8]" /> {officeN} office

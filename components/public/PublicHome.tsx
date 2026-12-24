@@ -15,6 +15,7 @@ import { BookingForm, type BookingDay, type BookingPrefill } from './BookingForm
 import { LangProvider, LangSwitch, useLang } from './i18n'
 import { LoginSheet, staffLoginHref, type PublicSession } from './LoginSheet'
 import { MobileHero, MobileLanding, type Hospital } from './MobileLanding'
+import { ReviewQuote, type PublicReview } from './PatientReviews'
 import styles from './PublicHome.module.css'
 
 type Props = {
@@ -24,6 +25,7 @@ type Props = {
   booking: { enabled: boolean; days: BookingDay[] }
   legacySlots: string[]
   bnFont: string
+  reviews: PublicReview[]
 }
 
 export function PublicHome(p: Props) {
@@ -41,7 +43,7 @@ const PHONE = '(max-width: 1023px)' // below lg: the phone page
 
 type Session = PublicSession & { prefill: BookingPrefill | null }
 
-function Page({ hospital: h, services, zones, booking, legacySlots, bnFont }: Props) {
+function Page({ hospital: h, services, zones, booking, legacySlots, bnFont, reviews }: Props) {
   // The page is cached for everyone; who is signed in arrives right after first paint.
   const [session, setSession] = useState<Session>({ staff: { href: '/login', signedIn: false }, patient: null, prefill: null })
   useEffect(() => {
@@ -225,6 +227,13 @@ function Page({ hospital: h, services, zones, booking, legacySlots, bnFont }: Pr
               </li>
             ))}
           </ol>
+
+          {/* patient reviews picked on the Reviews page: one at a time, only where the screen is tall enough */}
+          {reviews.length > 0 && (
+            <div className="mt-5 hidden [@media(min-height:880px)]:block">
+              <ReviewQuote reviews={reviews} />
+            </div>
+          )}
         </div>
 
         <button type="button" onClick={() => openBooking()} className={cx(styles.hint, 'relative z-10 mx-auto mb-3.5 flex flex-col items-center gap-0.5 text-[13px] font-semibold text-slate-500 hover:text-navy')}>
@@ -288,7 +297,7 @@ function Page({ hospital: h, services, zones, booking, legacySlots, bnFont }: Pr
       </section>
 
       {/* ------------------------------------------------------------ phones / tablets: everything after the form */}
-      <MobileLanding hospital={h} services={services} session={session} onBook={openBooking} onLogin={() => setLogin(true)} />
+      <MobileLanding hospital={h} services={services} session={session} reviews={reviews} onBook={openBooking} onLogin={() => setLogin(true)} />
 
       {/* ------------------------------------------------------------ phones: bottom tab bar (Book raised in the middle) + "More" menu + Login sheet */}
       <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 rounded-t-[26px] border-t border-white/70 bg-white/90 pb-[env(safe-area-inset-bottom)] text-[11.5px] font-semibold text-slate-500 shadow-[0_-8px_30px_rgba(31,56,100,.12)] backdrop-blur-xl lg:hidden" aria-label={t.menu}>

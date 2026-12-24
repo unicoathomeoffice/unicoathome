@@ -25,6 +25,12 @@ lib/services/requests.ts  the lifecycle: create, confirm, assign, accept/decline
                           reschedule, cancel, petty cash, transport, staff change requests, rankCandidates,
                           withPeople(rows) (joins staff/driver/vehicle), slaInfo(r)
 lib/services/jobs.ts sweep() (accept timeouts + overdue), reminders(), dailyDigest()
+lib/reminders.ts · lib/services/reminders.ts  visit automation: per-person reminders before a visit (patient, care team, driver,
+                     supervisors, coordinators, people added by hand), switched on per visit (request page → Automation tab, or
+                     /automation for many visits). resolvePlan(r) works out the people fresh each time; runReminders() is the
+                     timer (called by /health every 5 min, sweep() and the open tab's tick; claims each reminder atomically).
+                     Outbox by default; "Send directly" per person only from `messages.approve`. Templates: AutomationTemplate
+lib/services/reviews.ts  /reviews: follow-up of 1-2 star feedback, waiting for feedback, staff ratings, reviews shown on `/`
 lib/messaging.ts     queueEmail (Gmail SMTP, logged), prepareWhatsApp (wa.me deep link, logged), notifyUsers/notifyRoles, renderTemplate
 lib/templates.ts     default message templates + emailShell()
 lib/settings.ts      getSettings()/saveSetting() — non-secret config with defaults
@@ -49,7 +55,10 @@ components/ui        server-safe primitives: StatusChip, PriorityBadge, SlaPill,
                      Bars, HBars, Progress, btnClass, LinkButton, IconLink, Tabs, Chips, Table/Tr, Empty, KV, ToggleView, MapBox, MapPin, mapsUrl, telUrl
 components/client    'use client': api(), useAction(), stamp(), ActionButton, Drawer, Sheet, Toggle, Segmented, ChipPicker,
                      WhatsAppButton, Elapsed, Countdown, AutoRefresh, UnreadBadge, compressImage, uploadFile, useToast
-components/admin     Sidebar, AdminPage (top bar + content frame for every web page)
+components/admin     Sidebar, AdminPage (top bar + content frame for every web page; AdminFrame = the same for a given user).
+                     New look (design: "request detail redesign", made compact on the user's wish): navy gradient shell + light
+                     rounded panel, `.hc-x` ink colour (type = the app's DM Sans), `.hc-card2` / `.hc-head-navy|teal` / `.hc-frame` /
+                     `.hc-actions` in app/globals.css; `Tabs look="pill"` (components/client/TabBar.tsx: pressed tab lights up at once)
 components/mobile    MScreen (top bar / body / sticky bottom bar / tab bar), MCard, MList, MRow, ContactBar, MSection, tabsFor(role)
 app/(admin)/...      web pages (layout enforces web access)
 app/m/(app)/...      field app pages (layout enforces app access); app/m/login is public
@@ -66,6 +75,8 @@ app/api/v1/...       REST endpoints (see below)
 - `GET/POST /master/:kind` · `PATCH/DELETE /master/:kind/:id` (departments, designations, zones, service-types, vehicles)
 - `GET/POST(read-all) /notifications` · `PATCH /notifications/:id`
 - `GET /messages` · `GET/PATCH /messages/:id` · `POST /messages/whatsapp` · `POST /messages/email`
+- `PUT /requests/:id/automation` (reminder plan: on, templateId, people[], extra[]) · `POST /requests/:id/automation/send {key, text?}` · `POST /requests/:id/automation/tick` · `POST /automation/bulk {ids, on, templateId?}` · `GET/POST /automation-templates` · `PATCH/DELETE /automation-templates/:id`
+- `PATCH /reviews/:id {followUp?, public?}` · `GET /reviews/:id/link`
 - `POST /attachments` (multipart) · `GET/DELETE /attachments/:id` · `GET /audit` (`format=csv`) · `GET/PATCH/POST /settings` · `GET /jobs/:job` (cron)
 
 ## Rules

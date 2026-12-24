@@ -72,6 +72,8 @@ export const PERMISSIONS = {
   'messages.approve': ['SUPER_ADMIN'],
   'store.manage': ['SUPER_ADMIN', 'HC_ADMIN'], // the Family Medicine store: receive, count, consume by hand, match with H360 // WhatsApp Outbox: preview, edit and send what waits for approval
   'reports.view': ['SUPER_ADMIN', 'HC_ADMIN', 'VIEWER'],
+  // Reviews page: follow up low ratings, resend the feedback link, show good reviews on the booking page
+  'reviews.manage': ['SUPER_ADMIN', 'HC_ADMIN'],
   'audit.view': ['SUPER_ADMIN', 'HC_ADMIN'],
   'approvals.decide': ['SUPER_ADMIN', 'HC_ADMIN'],
   // AI writing help (DeepSeek) on text boxes — only when the person presses an AI button (Settings → AI)

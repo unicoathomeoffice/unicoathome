@@ -329,3 +329,163 @@ button, a, summary, [role='button'] {
   .hc-draw { animation: none; stroke-dashoffset: 0; }
   .hc-beat, .hc-wave, .hc-rise { animation: none; }
 }
+
+/* Sidebar → Automation: a soft pulsing halo behind the icon and a light sweep across the label. Cosmetic; still
+   under prefers-reduced-motion. */
+.hc-glow-icon { position: relative; }
+.hc-glow-icon::before {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(250, 204, 21, 0.6), rgba(56, 189, 248, 0.32) 55%, transparent 72%);
+  animation: hc-glow 2.2s ease-in-out infinite;
+}
+@keyframes hc-glow {
+  0%, 100% { opacity: 0.4; transform: scale(0.82); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+.hc-glow-text {
+  background: linear-gradient(100deg, #fff 0%, #fff 42%, #fde68a 50%, #fff 58%, #fff 100%);
+  background-size: 260% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: hc-glow-sweep 3.4s linear infinite;
+}
+@keyframes hc-glow-sweep {
+  from { background-position: 125% 0; }
+  to { background-position: -135% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hc-glow-icon::before { animation: none; opacity: 0.6; }
+  .hc-glow-text { animation: none; background: none; color: #fff; }
+}
+
+/* ============================================================================================================
+   New look (design "Unico HomeCare request detail redesign"): the admin shell and the request page.
+   .hc-x = the design's ink colour for a subtree (the type is the app's own DM Sans).                           */
+/* ink colour, except where the block is drawn on the navy shell (white text) */
+.hc-x:not(.text-white) {
+  color: #0c1b3f;
+}
+.hc-shell-bg {
+  /* deep navy, top to bottom — calm, no bright cyan */
+  background: linear-gradient(180deg, #06183a 0%, #081f49 55%, #0b2a5e 100%);
+}
+.hc-panel {
+  background: linear-gradient(180deg, #f1f6fe 0%, #eaf3fe 100%);
+}
+/* cards with a gradient title bar */
+.hc-card2 {
+  min-width: 0;
+  border-radius: 13px;
+  background: #f8fbff;
+  box-shadow: 0 5px 16px rgba(40, 90, 160, 0.16);
+}
+.hc-head-navy,
+.hc-head-teal {
+  border-radius: 13px 13px 0 0;
+}
+.hc-head-navy {
+  background: linear-gradient(90deg, #032c67, #02509c);
+  color: #fff;
+}
+.hc-head-teal {
+  background: linear-gradient(90deg, #056a7c, #047795);
+  color: #fff;
+}
+/* the two framed cards of the right rail (actions, wrap-up) */
+.hc-frame {
+  box-sizing: border-box;
+  border: 2px solid #14acc2;
+  border-radius: 14px;
+  background: linear-gradient(100deg, #0774a8 0%, #0a9bb5 50%, #62cdb4 100%);
+  box-shadow: 0 8px 20px rgba(10, 130, 170, 0.22);
+}
+/* blue gradient scrollbar of the right rail */
+.hc-scroll2 {
+  scrollbar-width: thin;
+  scrollbar-color: #0e88c8 #d3e6f8;
+}
+.hc-scroll2::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+.hc-scroll2::-webkit-scrollbar-track {
+  background: #d3e6f8;
+  border-radius: 10px;
+}
+.hc-scroll2::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #14acc2, #0561d2);
+  border-radius: 10px;
+  border: 2px solid #d3e6f8;
+}
+/* the request page's action grid: every button in the design's soft blue, the main step stays solid */
+.hc-actions > :is(a, button) {
+  height: auto;
+  min-height: 36px;
+  border-radius: 10px;
+  padding-inline: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  gap: 6px;
+  white-space: nowrap;
+}
+.hc-actions > .border-slate-300 {
+  border: 1px solid #c9dcf6;
+  background: #eaf2fe;
+  color: #14284f;
+}
+.hc-actions > .border-slate-300:hover {
+  background: #dce9fc;
+}
+.hc-actions > .border-slate-300 > svg {
+  color: #0a5bc4;
+  flex: none;
+}
+.hc-actions > .border-\[\#FCA5A5\] {
+  border: 1px solid #f0a3aa;
+  background: #fde8ea;
+  color: #b30f1d;
+}
+.hc-actions > .bg-primary {
+  background: #0561d2;
+}
+.hc-actions > .bg-primary:hover {
+  background: #0a4fb0;
+}
+
+/* what sits on the right of a gradient card title (a link, an Edit button): a soft white pill */
+.hc-head-right > :is(a, button),
+.hc-head-right > span > :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 25px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.17);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.hc-head-right > :is(a, button):hover,
+.hc-head-right > span > :is(a, button):hover {
+  background: rgba(255, 255, 255, 0.28);
+  text-decoration: none;
+}
+.hc-head-right .text-slate-500,
+.hc-head-right .text-primary-700 {
+  color: rgba(255, 255, 255, 0.9);
+}
+.hc-actions > .border-transparent {
+  min-height: 28px;
+  border-color: transparent;
+  background: transparent;
+  color: #b30f1d;
+  font-size: 12.5px;
+}

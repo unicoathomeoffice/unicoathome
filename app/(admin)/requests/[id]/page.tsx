@@ -7,7 +7,7 @@ import { VisitNotes } from '@/components/request-detail/VisitNotes'
 import { revertPreview } from '@/lib/services/requests'
 import { AdminPage } from '@/components/admin/AdminPage'
 import { AutoRefresh, PickupCountdown, VisitCountdown } from '@/components/client'
-import { Bike, Briefcase, Building2, CalendarDays, MessageSquarePlus, MessageSquareShare, PackageOpen, Star } from 'lucide-react'
+import { Bell, Bike, Briefcase, Building2, CalendarDays, ClipboardCheck, ClipboardList, History, LayoutGrid, MessageSquarePlus, MessageSquareShare, MessagesSquare, PackageOpen, Paperclip, Receipt, ScrollText, Star, UsersRound, Zap } from 'lucide-react'
 import { PriorityBadge, SlaPill, StatusChip, Tabs } from '@/components/ui'
 import { requireWebUser } from '@/lib/auth'
 import { db, plain } from '@/lib/db'
@@ -19,7 +19,7 @@ import { ROLE_LABEL, TRANSPORT_MODE_LABEL, can, canResendMessages, isCoordinator
 import { ActionBar, EditRequestButton, type ReqLite } from '@/components/request-detail/actions'
 import { LivePill } from '@/components/request-detail/widgets'
 import { AssignmentTab, AttachmentsTab, AuditTab, MessagesTab, OverviewTab, TimelineTab, VisitTab } from '@/components/request-detail/tabs'
-import { ACTIVE_VISIT, availableActions, collectUserIds, permsFor, type People } from '@/components/request-detail/lib'
+import { ACTIVE_VISIT, GENDER, availableActions, collectUserIds, permsFor, type People } from '@/components/request-detail/lib'
 import type { AssignProps } from '@/components/assign/AssignDrawer'
 import { isPaired } from '@/lib/wa/status'
 import { h360Status } from '@/lib/h360'
@@ -57,10 +57,12 @@ import { PastEntryCard } from '@/components/request-detail/PastEntryCard'
 import { AddTests } from '@/components/request-detail/AddTests'
 import { tubeConfig } from '@/lib/services/tubes'
 import { visitTests } from '@/lib/tubes'
+import { AutomationTab } from '@/components/request-detail/AutomationTab'
+import { automationView } from '@/lib/services/reminders'
 
 export const metadata = { title: 'Request detail' }
 
-const TABS = ['overview', 'timeline', 'assignment', 'visit', 'checklist', 'invoice', 'messages', 'attachments', 'audit', 'notified'] as const
+const TABS = ['overview', 'timeline', 'automation', 'assignment', 'visit', 'checklist', 'invoice', 'messages', 'attachments', 'audit', 'notified'] as const
 type Tab = (typeof TABS)[number]
 const PHOTO_KINDS = ['WOUND_PHOTO', 'DRESSING_PHOTO', 'SAMPLE_LABEL', 'PHOTO']
 
@@ -97,6 +99,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
   let staffWa: any = null
   let billSent: any[] = []
   let h360On = false
+  let auto = null as Awaited<ReturnType<typeof automationView>> | null
   const extraIds: unknown[] = []
   const loadTab = async () => {
     if (tab === 'overview') {
@@ -126,6 +129,8 @@ export default async function RequestDetailPage({ params, searchParams }: { para
         MessageLog.find({ requestId: r._id, channel: 'WHATSAPP', templateKey: { $in: ['patient_bill', 'patient_bill_details', 'staff_bill'] } }).sort({ at: -1 }).limit(50).select('at toName to status error fileName').lean<any[]>(),
         h360Status().then((s) => s.configured),
       ])
+    } else if (tab === 'automation') {
+      auto = await automationView(r)
     } else if (tab === 'notified') {
       notifySteps = await notifyTimeline(r)
     } else if (tab === 'audit') {
@@ -322,16 +327,30 @@ export default async function RequestDetailPage({ params, searchParams }: { para
   const creator = r.createdByUser ? `${r.createdByUser.name}${r.createdByUser.role ? `, ${ROLE_LABEL[r.createdByUser.role as Role] ?? r.createdByUser.role}` : ''}` : 'web form'
   const base = `/requests/${id}`
   const tabItems = [
-    { key: 'overview', label: 'Overview', href: base },
-    { key: 'timeline', label: 'Timeline', href: `${base}?tab=timeline` },
-    { key: 'assignment', label: 'Assignment', href: `${base}?tab=assignment` },
-    { key: 'visit', label: 'Visit data', href: `${base}?tab=visit` },
-    ...(status === 'CANCELLED' ? [] : [{ key: 'checklist', label: `Checklist${Object.keys(r.checklistAnswers?.answers ?? {}).length ? ` · ${Object.keys(r.checklistAnswers.answers).length}` : ''}`, href: `${base}?tab=checklist` }]),
-    ...(status === 'CANCELLED' && !(r.billing?.invoices ?? []).length ? [] : [{ key: 'invoice', label: `Invoice · ${(r.billing?.invoices ?? []).length}`, href: `${base}?tab=invoice` }]),
-    { key: 'messages', label: `Messages · ${msgCount}`, href: `${base}?tab=messages` },
-    { key: 'attachments', label: `Attachments · ${attCount}`, href: `${base}?tab=attachments` },
-    { key: 'audit', label: `Audit · ${auditCount}`, href: `${base}?tab=audit` },
-    { key: 'notified', label: 'Notified', href: `${base}?tab=notified` },
+    { key: 'overview', icon: <LayoutGrid size={16} strokeWidth={2.2} />, label: 'Overview', href: base },
+    { key: 'timeline', icon: <History size={16} strokeWidth={2.2} />, label: 'Timeline', href: `${base}?tab=timeline` },
+    ...(can(user, 'requests.readAll')
+      ? [
+          {
+            key: 'automation', icon: <Zap size={16} strokeWidth={2.2} />,
+            label: (
+              <span className="inline-flex items-center gap-1.5">
+                Automation
+                {r.automation?.on && !['IN_PROGRESS', 'COMPLETED', 'CLOSED', 'CANCELLED'].includes(status) && <span className="size-2 rounded-full bg-[#22C55E] shadow-[0_0_0_3px_rgba(34,197,94,0.2)]" title="Reminders are on" />}
+              </span>
+            ),
+            href: `${base}?tab=automation`,
+          },
+        ]
+      : []),
+    { key: 'assignment', icon: <UsersRound size={16} strokeWidth={2.2} />, label: 'Assignment', href: `${base}?tab=assignment` },
+    { key: 'visit', icon: <ClipboardList size={16} strokeWidth={2.2} />, label: 'Visit data', href: `${base}?tab=visit` },
+    ...(status === 'CANCELLED' ? [] : [{ key: 'checklist', icon: <ClipboardCheck size={16} strokeWidth={2.2} />, label: `Checklist${Object.keys(r.checklistAnswers?.answers ?? {}).length ? ` · ${Object.keys(r.checklistAnswers.answers).length}` : ''}`, href: `${base}?tab=checklist` }]),
+    ...(status === 'CANCELLED' && !(r.billing?.invoices ?? []).length ? [] : [{ key: 'invoice', icon: <Receipt size={16} strokeWidth={2.2} />, label: `Invoice · ${(r.billing?.invoices ?? []).length}`, href: `${base}?tab=invoice` }]),
+    { key: 'messages', icon: <MessagesSquare size={16} strokeWidth={2.2} />, label: `Messages · ${msgCount}`, href: `${base}?tab=messages` },
+    { key: 'attachments', icon: <Paperclip size={16} strokeWidth={2.2} />, label: `Attachments · ${attCount}`, href: `${base}?tab=attachments` },
+    { key: 'audit', icon: <ScrollText size={16} strokeWidth={2.2} />, label: `Audit · ${auditCount}`, href: `${base}?tab=audit` },
+    { key: 'notified', icon: <Bell size={16} strokeWidth={2.2} />, label: 'Notified', href: `${base}?tab=notified` },
   ]
 
   // ---- the "Visit desk": one tidy card for everything around the visit (one line each, opens where action is needed)
@@ -474,6 +493,8 @@ export default async function RequestDetailPage({ params, searchParams }: { para
               requestSent: askMsg ? msgState(askMsg) : null,
               thanksSent: thanksMsg ? `${thanksMsg.channel === 'EMAIL' ? 'email ' : ''}${msgState(thanksMsg)}` : null,
               canSend: can(user, 'messages.send') && lite.wa.optOut !== true,
+              followUp: fb.followUp?.status ? { status: fb.followUp.status, note: fb.followUp.note ?? undefined, by: fb.followUp.byName ? `${fb.followUp.byName} · ${dayNum(fb.followUp.at)} ${time(fb.followUp.at)}` : undefined } : null,
+              isPublic: !!fb.public,
             }}
           />
         ),
@@ -515,20 +536,31 @@ export default async function RequestDetailPage({ params, searchParams }: { para
   // Unico car allotted, or requested (no mode yet) with a pick-up time
   const carClock = !!((r.transport?.mode === 'UNICO_CAR' || (r.transport?.needed && !r.transport?.mode)) && r.transport?.pickupAt)
   const uhid = patient?.uhid ?? r.patientSnapshot?.uhid
+  // header: the patient's name over "75 · Female | MRN: 20261234"
+  const pName = r.patientSnapshot?.name ?? patient?.name ?? 'Patient'
+  const pAge = patient?.ageYears ?? r.patientSnapshot?.ageYears
+  const pSub = [[pAge != null && pAge !== '' ? String(pAge) : null, GENDER[patient?.gender ?? r.patientSnapshot?.gender]].filter(Boolean).join(' · '), uhid ? `MRN: ${uhid}` : null].filter(Boolean).join(' | ')
+  const notesCard = <VisitNotes requestId={id} notes={plain(visitNotes) as any} canAdd={canWriteVisitNotes(user)} />
   return (
     <AdminPage
       wrap
       title={
         // everything stays in the top bar: name, UHID, date and both clocks. What does not fit moves to a second line
         // inside the bar (the bar grows) — nothing is cut off and the name is never squeezed.
-        <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1.5">
-          <span className="max-w-full truncate text-xl leading-tight" title={r.patientSnapshot?.name ?? patient?.name ?? 'Patient'}>
-            {r.patientSnapshot?.name ?? patient?.name ?? 'Patient'}
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">
+          <span className="relative hidden size-10 flex-none items-center justify-center overflow-hidden rounded-full bg-[#C3DFFC] text-[17px] font-extrabold text-[#0A5BC4] sm:flex">
+            {initialsOf(pName)}
+            {r.patientSnapshot?.photoUrl && <img src={r.patientSnapshot.photoUrl} alt="" referrerPolicy="no-referrer" className="absolute inset-0 size-full object-cover" />}
           </span>
-          {uhid && <span className="inline-flex h-7 flex-none items-center whitespace-nowrap rounded-full bg-slate-100 px-2.5 text-[12.5px] font-bold text-slate-600">UHID {uhid}</span>}
+          <span className="min-w-0 max-w-full">
+            <span className="block max-w-full truncate text-[19px] leading-[23px]" title={pName}>
+              {pName}
+            </span>
+            {pSub && <span className="block truncate text-[13px] font-medium leading-[16px] text-[#48608A]">{pSub}</span>}
+          </span>
           {r.scheduledAt && (
-            <span className="inline-flex h-8 flex-none items-center gap-1.5 whitespace-nowrap rounded-full bg-navy px-3 text-[13px] font-bold text-white">
-              <CalendarDays size={14} /> {dayNum(r.scheduledAt)} · {time(r.scheduledAt)}
+            <span className="ml-1 inline-flex h-8 flex-none items-center gap-1.5 whitespace-nowrap rounded-full bg-[#C6DFFC] px-3 text-[13.5px] font-bold text-[#0A4FB0]">
+              <CalendarDays size={15} strokeWidth={2.4} /> {dayNum(r.scheduledAt)} · {time(r.scheduledAt)}
             </span>
           )}
           {/* big clock tiles from 1280 px, slim one-line clocks below; the wrappers do the hiding (the clocks' own
@@ -546,44 +578,48 @@ export default async function RequestDetailPage({ params, searchParams }: { para
     >
       {ACTIVE_VISIT.includes(status) && <AutoRefresh seconds={45} />}
       {sp.share === '1' && sp.assign !== '1' && <GroupMessagePopup requestId={id} canEditFormat={can(user, 'templates.manage')} />}
-      <div className="flex flex-col gap-4">
-        {/* main content on the left; the Visit desk as a sticky sidebar on the right (stacked above on smaller screens) */}
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px] xl:items-start">
-          <aside className="flex min-w-0 flex-col gap-3 xl:sticky xl:top-0 xl:order-last xl:max-h-[calc(100dvh-5.5rem)] xl:overflow-y-auto xl:overscroll-contain xl:pb-24 xl:pr-1 hc-scroll [&>*]:shrink-0">
-            {/* ① status & actions */}
-            <section className="overflow-hidden rounded-card bg-white shadow-card ring-1 ring-slate-200/60">
-              <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-gradient-to-r from-primary-50 to-white px-4 py-3">
-                <StatusChip status={status} />
-                <PriorityBadge priority={r.priority} />
-                {r.entry?.kind === 'PAST' && <span className="rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[11.5px] font-bold text-[#B45309]" title={`Entered after the visit${r.entry.reason ? ` · ${r.entry.reason}` : ''}`}>Past entry</span>}
+      <div className="hc-x flex flex-col gap-3">
+        {/* the tabs run across the whole page, above both columns */}
+        <Tabs look="pill" items={tabItems} active={tab} />
+        {/* main content on the left; status, actions and the Visit desk as a sticky rail on the right (stacked above on smaller screens) */}
+        <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_348px] xl:items-start">
+          <aside className="hc-scroll2 flex min-w-0 flex-col gap-3 xl:sticky xl:top-0 xl:order-last xl:max-h-[calc(100dvh-7.25rem)] xl:overflow-y-auto xl:overscroll-contain xl:pb-3 xl:pr-1.5 [&>*]:shrink-0">
+            {/* ① status & actions: the chips on the teal frame, the buttons on a light panel inside it */}
+            <section className="hc-frame overflow-hidden p-1.5">
+              <div className="flex flex-wrap items-center gap-1.5 px-1 pb-1.5 pt-0.5">
+                <span className="inline-flex rounded-full ring-2 ring-white/70"><StatusChip status={status} /></span>
+                <span className="inline-flex rounded-full bg-white"><PriorityBadge priority={r.priority} /></span>
+                {r.entry?.kind === 'PAST' && <span className="rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[12px] font-bold text-[#B45309]" title={`Entered after the visit${r.entry.reason ? ` · ${r.entry.reason}` : ''}`}>Past entry</span>}
                 {status === 'IN_PROGRESS' && t.checkInAt ? <LivePill from={new Date(t.checkInAt).toISOString()} planned={r.expectedDurationMin ?? 45} /> : sla0 && <SlaPill tone={sla0.tone} label={sla0.label} />}
-                {status === 'CANCELLED' && r.cancellation?.reason && <span className="text-[13px] font-semibold text-[#B91C1C]">{r.cancellation.reason}</span>}
-                {/* the patient's feedback stars at a glance (details in Visit wrap-up → Patient feedback) */}
-                {['COMPLETED', 'CLOSED'].includes(status) &&
-                  (r.feedback?.rating ? (
-                    <span
-                      className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-[#FFFBEB] px-2.5 py-1 ring-1 ring-[#FDE68A]"
-                      title={`Patient feedback: ${r.feedback.rating}/5 · ${RATING_WORD_EN[r.feedback.rating]}${r.feedback.comment ? ` · "${r.feedback.comment}"` : ''}`}
-                    >
-                      <span className="flex gap-px">
-                        {[1, 2, 3, 4, 5].map((n) => (
-                          <Star key={n} size={14} className={n <= r.feedback.rating ? 'fill-[#F59E0B] text-[#F59E0B]' : 'text-[#FCD34D]'} />
-                        ))}
-                      </span>
-                      <span className="text-[12.5px] font-bold text-[#B45309]">{r.feedback.rating}/5</span>
-                    </span>
-                  ) : (
-                    <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[12px] font-semibold text-slate-500" title="The patient has not given feedback for this visit yet">
-                      <Star size={13} /> Not reviewed
-                    </span>
-                  ))}
+                {status === 'CANCELLED' && r.cancellation?.reason && <span className="rounded-full bg-[#FDE8EA] px-2.5 py-0.5 text-[13px] font-semibold text-[#B30F1D]">{r.cancellation.reason}</span>}
               </div>
-              <div className="p-3">
+              {/* the patient's feedback stars at a glance (details in Visit wrap-up → Patient feedback) */}
+              {['COMPLETED', 'CLOSED'].includes(status) &&
+                (r.feedback?.rating ? (
+                  <div
+                    className="mb-1.5 flex min-h-[30px] items-center justify-center gap-1.5 rounded-[10px] bg-[#FFF6D6] px-3"
+                    title={`Patient feedback: ${r.feedback.rating}/5 · ${RATING_WORD_EN[r.feedback.rating]}${r.feedback.comment ? ` · "${r.feedback.comment}"` : ''}`}
+                  >
+                    <span className="flex gap-0.5">
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <Star key={n} size={14} className={n <= r.feedback.rating ? 'fill-[#F59E0B] text-[#F59E0B]' : 'text-[#E9C46A]'} />
+                      ))}
+                    </span>
+                    <span className="text-[13px] font-bold text-[#7A4B00]">
+                      {r.feedback.rating}/5 · {RATING_WORD_EN[r.feedback.rating]}
+                    </span>
+                  </div>
+                ) : (
+                  <div className="mb-1.5 flex min-h-[30px] items-center justify-center gap-1.5 rounded-[10px] bg-[#FFF6D6] px-3 text-[13px] font-bold text-[#7A4B00]" title="The patient has not given feedback for this visit yet">
+                    <Star size={14} /> Not reviewed
+                  </div>
+                ))}
+              <div className="rounded-[11px] bg-[#F8FBFF] p-2">
                 <ActionBar layout="panel" r={lite} perms={perms} slots={settings.general.slots} assign={assign} assignOpen={sp.assign === '1' && !!assign} reportHref={reportHref} />
               </div>
             </section>
-            {/* notes on this visit: office only or office + care team, picked per note */}
-            <VisitNotes requestId={id} notes={plain(visitNotes) as any} canAdd={canWriteVisitNotes(user)} />
+            {/* notes on this visit: under the cards on Overview (as in the design), here on the other tabs */}
+            {tab !== 'overview' && notesCard}
             {/* ② needs attention (shown only when there is something) */}
             {status === 'ASSIGNED' && r.assignment?.timedOutAt && (
               <TimeoutBanner
@@ -638,10 +674,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
               rows={await deskRows()}
             />
           </aside>
-          <div className="flex min-w-0 flex-col gap-4">
-        <div className="text-[13px] text-slate-500">
-          Created {dayNum(created)} {time(created)} by {creator} ({String(r.source ?? 'phone').toLowerCase().replace('_', '-')}) · version {r.version ?? 0} · {r.patientSnapshot?.name} · {(r.services ?? []).map((s: any) => s.name).join(', ')}
-        </div>
+          <div className="flex min-w-0 flex-col gap-3">
         {tab === 'overview' && r.tracking?.phase && (
           <LiveTrackingCard
             requestId={id}
@@ -653,7 +686,6 @@ export default async function RequestDetailPage({ params, searchParams }: { para
           />
         )}
         {r.entry?.kind === 'PAST' && status === 'COMPLETED' && <PastEntryCard r={plain(r)} base={base} focus={sp.past === '1'} />}
-        <Tabs items={tabItems} active={tab} />
         {tab === 'overview' && (
           <AiVisitTools
             requestId={id}
@@ -682,6 +714,22 @@ export default async function RequestDetailPage({ params, searchParams }: { para
           />
         )}
         {tab === 'timeline' && <TimelineTab r={R} people={people} sla={sla} />}
+        {tab === 'automation' && auto && can(user, 'requests.readAll') && (
+          <AutomationTab
+            requestId={id}
+            plan={plain(auto.plan)}
+            templates={plain(auto.templates)}
+            suggestedId={auto.suggestedId}
+            last={plain(auto.last)}
+            activity={plain(auto.activity)}
+            canManage={can(user, 'requests.manage')}
+            canApprove={can(user, 'messages.approve')}
+            canTemplates={can(user, 'templates.manage')}
+            waReady={auto.waReady}
+            services={serviceCatalog.map((t) => ({ code: t.code, name: t.name }))}
+            bodies={auto.bodies}
+          />
+        )}
         {tab === 'assignment' && <AssignmentTab r={R} people={people} logs={plain(logs)} />}
         {tab === 'checklist' && status !== 'CANCELLED' && <ChecklistFill requestId={id} data={plain(await getChecklist(r, user)) as any} closed={status === 'CLOSED'} />}
         {tab === 'visit' && <VisitTab r={R} people={people} photos={plain(photos)} signature={plain(signature)} prescriptions={plain(prescriptions)} labs={plain(labs)} canDecide={perms.decide} reportHref={reportHref} carToggle={carToggle ? <CarNeededButton {...carToggle} look="link" /> : undefined} editRecords={perms.manage && ['IN_PROGRESS', 'COMPLETED'].includes(status)} />}
@@ -724,6 +772,11 @@ export default async function RequestDetailPage({ params, searchParams }: { para
         {tab === 'attachments' && <AttachmentsTab requestId={id} atts={plain(atts)} people={people} canUpload={perms.edit} me={{ id: user.id, admin: isCoordinator(user) }} />}
         {tab === 'audit' && <AuditTab rows={plain(audits)} />}
         {tab === 'notified' && <NotifiedTab steps={notifySteps} ch={typeof sp.ch === 'string' && ['WHATSAPP', 'EMAIL', 'INAPP'].includes(sp.ch) ? sp.ch : ''} base={base} />}
+        {/* Overview: the visit's notes across the full width, under the three cards */}
+        {tab === 'overview' && notesCard}
+        <div className="px-1 text-[13px] text-[#48608A]">
+          Created {dayNum(created)} {time(created)} by {creator} ({String(r.source ?? 'phone').toLowerCase().replace('_', '-')}) · version {r.version ?? 0} · {r.patientSnapshot?.name} · {(r.services ?? []).map((s: any) => s.name).join(', ')}
+        </div>
           </div>
         </div>
       </div>
