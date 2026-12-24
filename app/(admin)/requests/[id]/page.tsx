@@ -558,6 +558,25 @@ export default async function RequestDetailPage({ params, searchParams }: { para
                 {r.entry?.kind === 'PAST' && <span className="rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[11.5px] font-bold text-[#B45309]" title={`Entered after the visit${r.entry.reason ? ` · ${r.entry.reason}` : ''}`}>Past entry</span>}
                 {status === 'IN_PROGRESS' && t.checkInAt ? <LivePill from={new Date(t.checkInAt).toISOString()} planned={r.expectedDurationMin ?? 45} /> : sla0 && <SlaPill tone={sla0.tone} label={sla0.label} />}
                 {status === 'CANCELLED' && r.cancellation?.reason && <span className="text-[13px] font-semibold text-[#B91C1C]">{r.cancellation.reason}</span>}
+                {/* the patient's feedback stars at a glance (details in Visit wrap-up → Patient feedback) */}
+                {['COMPLETED', 'CLOSED'].includes(status) &&
+                  (r.feedback?.rating ? (
+                    <span
+                      className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-[#FFFBEB] px-2.5 py-1 ring-1 ring-[#FDE68A]"
+                      title={`Patient feedback: ${r.feedback.rating}/5 · ${RATING_WORD_EN[r.feedback.rating]}${r.feedback.comment ? ` · "${r.feedback.comment}"` : ''}`}
+                    >
+                      <span className="flex gap-px">
+                        {[1, 2, 3, 4, 5].map((n) => (
+                          <Star key={n} size={14} className={n <= r.feedback.rating ? 'fill-[#F59E0B] text-[#F59E0B]' : 'text-[#FCD34D]'} />
+                        ))}
+                      </span>
+                      <span className="text-[12.5px] font-bold text-[#B45309]">{r.feedback.rating}/5</span>
+                    </span>
+                  ) : (
+                    <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[12px] font-semibold text-slate-500" title="The patient has not given feedback for this visit yet">
+                      <Star size={13} /> Not reviewed
+                    </span>
+                  ))}
               </div>
               <div className="p-3">
                 <ActionBar layout="panel" r={lite} perms={perms} slots={settings.general.slots} assign={assign} assignOpen={sp.assign === '1' && !!assign} reportHref={reportHref} />

@@ -284,3 +284,48 @@ button, a, summary, [role='button'] {
 @media (prefers-reduced-motion: reduce) {
   .hc-pop, .hc-grow { animation: none; }
 }
+/* feedback thank-you: a soft ring pulses out of the check, confetti falls twice */
+@keyframes hc-ring {
+  0% { transform: scale(1); opacity: 0.55; }
+  100% { transform: scale(1.7); opacity: 0; }
+}
+.hc-ring { animation: hc-ring 1.8s ease-out infinite; }
+@keyframes hc-confetti {
+  0% { transform: translateY(-24px) rotate(0deg); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translateY(250px) rotate(320deg); opacity: 0; }
+}
+.hc-confetti { animation: hc-confetti 2.8s ease-in 2 both; }
+/* the check draws itself (circle, then tick): give the SVG stroke-dasharray = stroke-dashoffset = its length */
+@keyframes hc-draw { to { stroke-dashoffset: 0; } }
+.hc-draw { animation: hc-draw 0.6s cubic-bezier(0.65, 0, 0.35, 1) forwards; }
+/* sparkles twinkle around the check; soft icons drift up the band; the heart beats; a light sweep crosses a card */
+@keyframes hc-twinkle {
+  0%, 100% { transform: scale(0.3) rotate(0deg); opacity: 0; }
+  50% { transform: scale(1) rotate(90deg); opacity: 1; }
+}
+.hc-twinkle { animation: hc-twinkle 2.4s ease-in-out infinite both; }
+@keyframes hc-float {
+  0% { transform: translateY(0) rotate(0deg); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translateY(-170px) rotate(28deg); opacity: 0; }
+}
+.hc-float { animation: hc-float 6s ease-in infinite both; }
+@keyframes hc-beat {
+  0%, 60%, 100% { transform: scale(1); }
+  15% { transform: scale(1.2); }
+  30% { transform: scale(1); }
+  45% { transform: scale(1.12); }
+}
+.hc-beat { animation: hc-beat 1.7s ease-in-out infinite; }
+@keyframes hc-wave { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.hc-wave { animation: hc-wave 9s linear infinite; }
+@keyframes hc-shine { from { transform: translateX(-150%) skewX(-20deg); } to { transform: translateX(450%) skewX(-20deg); } }
+.hc-shine { animation: hc-shine 1.3s ease-in-out 1.1s both; }
+@keyframes hc-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.hc-rise { animation: hc-rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .hc-ring, .hc-confetti, .hc-twinkle, .hc-float, .hc-shine { animation: none; opacity: 0; }
+  .hc-draw { animation: none; stroke-dashoffset: 0; }
+  .hc-beat, .hc-wave, .hc-rise { animation: none; }
+}
