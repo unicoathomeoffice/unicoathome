@@ -28,6 +28,7 @@ import { addressLine, date as fmtDate, dhakaDate, isoDay, time as fmtTime, minut
 import type { SessionUser } from '../auth'
 import { closeOpenReturns, startOut, startReturn, stopTracking } from './tracking'
 import { shortLink } from '../links'
+import { displayName, ratingStars } from '../feedback'
 import { TestItemInput, testNames } from '../schemas'
 
 type Meta = { ip?: string; userAgent?: string; client?: string }
@@ -159,7 +160,8 @@ export async function templateVars(r: any, staffId?: unknown) {
   // short links (/s/…) with a proper preview card instead of long app URLs
   const [feedbackLink, requestLink, trackLink] = r._id
     ? await Promise.all([
-        shortLink(`/feedback/${r._id}`, { kind: 'FEEDBACK', requestId: r._id, ttlDays: 120 }),
+        // each visit's own feedback page (random key, shows the patient's name) — lib/services/feedback.ts
+        (await import('./feedback')).feedbackLinkFor(r._id),
         shortLink(`/requests/${r._id}`, { kind: 'REQUEST', requestId: r._id }),
         token ? shortLink(`/t/${token}`, { kind: 'TRACK', requestId: r._id, ttlDays: 3 }) : '',
       ])
@@ -172,6 +174,8 @@ export async function templateVars(r: any, staffId?: unknown) {
   const uhid = String(r.patientSnapshot?.uhid || pat?.uhid || '').trim()
   return {
     patientName: r.patientSnapshot?.name,
+    // the name we greet the patient with: "MST. AKHTARUNNESA" → "Akhtarunnesa" (lib/feedback.ts)
+    patientGreetName: displayName(r.patientSnapshot?.name),
     uhid,
     uhidTag: uhid ? ` · UHID ${uhid}` : '',
     // the tests (H360 picks and typed ones), e.g. "CBC, S. Creatinine"
@@ -191,6 +195,7 @@ export async function templateVars(r: any, staffId?: unknown) {
     gender: r.patientSnapshot?.gender,
     notes: r.assignment?.instructions || r.clinical?.complaint || '',
     feedbackLink,
+    ratingStars: r.feedback?.rating ? ratingStars(r.feedback.rating) : '',
     hospitalPhone: s.general.hospitalPhone,
     checkInAt: fmtTime(r.timeline?.checkInAt),
     checkOutAt: fmtTime(r.timeline?.checkOutAt),
@@ -231,12 +236,12 @@ const PATIENT_EVENT: Record<string, string> = {
   patient_completed: 'COMPLETED',
 }
 
-export async function emailPatient(r: any, templateKey: string, user: SessionUser | null, staffId?: unknown) {
+export async function emailPatient(r: any, templateKey: string, user: SessionUser | null, staffId?: unknown, extra: Record<string, unknown> = {}) {
   const s = await getSettings()
   const event = PATIENT_EVENT[templateKey] ?? (templateKey === 'patient_received' ? 'REQUEST_CREATED' : undefined)
   const p = await Patient.findById(r.patientId).select('email consent name').lean<any>()
   if (!p) return
-  const t = await renderTemplate(templateKey, await templateVars(r, staffId))
+  const t = await renderTemplate(templateKey, { ...(await templateVars(r, staffId)), ...extra })
   if (!t.active) return
   const toPatient = s.email.sendPatientEmails && !!p.email && p.consent?.email !== false && !(event && !ruleAllows(s.notificationRules, event, 'PATIENT', 'email'))
   if (toPatient) await queueEmail({ to: p.email, toName: p.name, subject: t.subject, text: t.text, templateKey, requestId: r._id, patientId: r.patientId, initiatedBy: user?.id })
@@ -257,7 +262,7 @@ export async function emailPatient(r: any, templateKey: string, user: SessionUse
 /** WhatsApp the patient automatically (hospital WhatsApp paired in Settings). Falls back silently: staff still have the manual wa.me button. */
 /** Auto-send a template to the patient on WhatsApp. `explicit`: a coordinator ticked "send to patient" for this
  *  action, so the global auto-send switch and the notification matrix don't apply (consent and pairing still do). */
-export async function whatsappPatient(r: any, templateKey: string, user: SessionUser | null, staffId?: unknown, explicit = false) {
+export async function whatsappPatient(r: any, templateKey: string, user: SessionUser | null, staffId?: unknown, explicit = false, extra: Record<string, unknown> = {}) {
   const s = await getSettings()
   if (!explicit && s.whatsapp.autoSend === false) return
   const event = PATIENT_EVENT[templateKey] ?? (templateKey === 'patient_received' ? 'REQUEST_CREATED' : undefined)
@@ -269,7 +274,7 @@ export async function whatsappPatient(r: any, templateKey: string, user: Session
   if (!(await canQueue())) return
   // Baileys + pino are loaded only when a message is actually sent — never on a plain page render (cold start).
   const { queueWhatsApp } = await import('../wa/service')
-  const { text } = await renderTemplate(templateKey, await templateVars(r, staffId))
+  const { text } = await renderTemplate(templateKey, { ...(await templateVars(r, staffId)), ...extra })
   await queueWhatsApp({ to: p.whatsapp || p.phone, toName: p.name, text, templateKey, requestId: r._id, patientId: r.patientId, initiatedBy: user?.id })
 }
 

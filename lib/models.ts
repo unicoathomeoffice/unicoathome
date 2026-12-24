@@ -652,7 +652,8 @@ const RequestSchema = new Schema<any>(
         left: [{ _id: false, key: String, name: String, role: String, kind: String, group: String, note: String }],
       },
     ],
-    feedback: { rating: Number, comment: String, at: Date },
+    // patient feedback (lib/feedback.ts): token = the visit's own public link /feedback/:token (shows the patient's name)
+    feedback: { rating: Number, comment: String, tags: [String], at: Date, token: String },
     carePlanId: { type: ObjectId, ref: 'CarePlan' },
     scheduleSlot: String, // YYYY-MM-DDTHH:mm: which planned visit of the schedule this is (kept when it is rescheduled)
     scheduleReleased: Boolean, // cancelled by pausing / changing the schedule: that planned visit may be made again
@@ -733,6 +734,8 @@ RequestSchema.pre('aggregate', function (this: any) {
 RequestSchema.index({ status: 1, scheduledAt: 1 })
 RequestSchema.index({ 'tracking.active': 1, 'tracking.userId': 1 }, { partialFilterExpression: { 'tracking.active': true } })
 RequestSchema.index({ 'tracking.shareToken': 1 }, { sparse: true })
+RequestSchema.index({ 'feedback.token': 1 }, { sparse: true })
+RequestSchema.index({ 'feedback.at': -1 }, { sparse: true })
 RequestSchema.index({ 'assignment.primaryStaffId': 1, status: 1, scheduledAt: 1 })
 RequestSchema.index({ 'assignment.secondaryStaffIds': 1, scheduledAt: 1 })
 RequestSchema.index({ patientId: 1, createdAt: -1 })

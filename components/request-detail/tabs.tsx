@@ -355,6 +355,21 @@ export function OverviewTab({
                   </div>
                 </div>
               )}
+              {['COMPLETED', 'CLOSED'].includes(r.status) && (
+                <div className="flex gap-3">
+                  <div className="w-[110px] flex-none text-slate-500">Feedback</div>
+                  <div className="flex-1">
+                    {r.feedback?.rating ? (
+                      <span title={r.feedback.comment ?? undefined}>
+                        <b className="text-[#B45309]">{'★'.repeat(r.feedback.rating)}</b>
+                        <span className="text-slate-300">{'★'.repeat(5 - r.feedback.rating)}</span> {r.feedback.rating}/5{r.feedback.comment ? ` · “${String(r.feedback.comment).slice(0, 60)}${String(r.feedback.comment).length > 60 ? '…' : ''}”` : ''}
+                      </span>
+                    ) : (
+                      <span className="text-slate-400">Waiting for the patient</span>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             <div className="mt-2 text-[13px] text-slate-500">Vitals, checklist ticks, medication and photos appear here live once the team checks in.</div>

@@ -1,7 +1,10 @@
 import type { Metadata } from 'next'
 import { CalendarDays, Download, FileSpreadsheet, Star } from 'lucide-react'
 import { requireWebUser } from '@/lib/auth'
-import { ServiceType, Zone } from '@/lib/models'
+import { ServiceType, User, Zone } from '@/lib/models'
+import { FIELD_ROLES } from '@/lib/constants'
+import { feedbackReport, normaliseFeedbackFilter } from '@/lib/services/feedback-report'
+import { FeedbackFilters, FeedbackReport } from '@/components/reports/FeedbackReport'
 import { getReport, normaliseFilter, type ReportRow } from '@/lib/services/reports'
 import { AdminPage } from '@/components/admin/AdminPage'
 import { Avatar, Bars, Card, CardHeader, HBars, Kpi, Label, StatusChip, Table, Tr, Empty, btnClass } from '@/components/ui'
@@ -24,7 +27,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: SP }
   const sp = await searchParams
   const f = normaliseFilter(sp)
   // tabs keep the date range and filters
-  const view: 'overview' | MoreView = (['services', 'consumables', 'staff'] as const).includes(sp.view as MoreView) ? (sp.view as MoreView) : 'overview'
+  const view: 'overview' | 'feedback' | MoreView = sp.view === 'feedback' ? 'feedback' : (['services', 'consumables', 'staff'] as const).includes(sp.view as MoreView) ? (sp.view as MoreView) : 'overview'
   const keep = (v: string) => `/reports?${new URLSearchParams({ ...(v === 'overview' ? {} : { view: v }), from: f.from, to: f.to, ...(f.service ? { service: f.service } : {}), ...(f.zone ? { zone: f.zone } : {}) }).toString()}`
   const tabs = (
     <Tabs
@@ -35,9 +38,35 @@ export default async function ReportsPage({ searchParams }: { searchParams: SP }
         { key: 'services', label: 'Services', href: keep('services') },
         { key: 'consumables', label: 'Consumables', href: keep('consumables') },
         { key: 'staff', label: 'Staff', href: keep('staff') },
+        { key: 'feedback', label: 'Patient feedback', href: keep('feedback') },
       ]}
     />
   )
+  if (view === 'feedback') {
+    const ff = normaliseFeedbackFilter(sp)
+    const [d, svc, zn, staff] = await Promise.all([
+      feedbackReport(ff),
+      ServiceType.find({ isActive: { $ne: false } }).sort({ sortOrder: 1, name: 1 }).select('code name').lean<any[]>(),
+      Zone.find({ isActive: { $ne: false } }).sort({ sortOrder: 1, name: 1 }).select('name').lean<any[]>(),
+      User.find({ $or: [{ role: { $in: FIELD_ROLES } }, { roles: { $in: FIELD_ROLES } }], deletedAt: null }).sort({ name: 1 }).select('name').lean<any[]>(),
+    ])
+    const rangeText = `${fmtDate(ff.from)} – ${fmtDate(ff.to)}`
+    return (
+      <AdminPage title="Reports">
+        <PrintStyles />
+        <div data-print-root className="flex flex-col gap-4">
+          <div className="hidden print:block">
+            <img src="/logo.svg" alt="Unico Hospitals" className="mb-2 h-9" />
+            <div className="text-lg font-bold">Patient feedback · {rangeText}</div>
+            <div className="text-[12px] text-slate-500">Generated {fmtDate(new Date())} · Unico HomeCare</div>
+          </div>
+          {tabs}
+          <FeedbackFilters f={ff} services={svc} zones={zn} staff={staff.map((u) => ({ id: String(u._id), name: u.name }))} />
+          <FeedbackReport d={d} rangeText={rangeText} />
+        </div>
+      </AdminPage>
+    )
+  }
   if (view !== 'overview') {
     const [svc, zn] = await Promise.all([
       ServiceType.find({ isActive: { $ne: false } }).sort({ sortOrder: 1, name: 1 }).select('code name').lean<any[]>(),

@@ -788,6 +788,7 @@ const PATIENT_TEMPLATES = [
   { key: 'patient_rescheduled', label: 'Visit rescheduled' },
   { key: 'patient_cancelled', label: 'Visit cancelled' },
   { key: 'patient_completed', label: 'Visit completed · thank you' },
+  { key: 'patient_feedback_thanks', label: 'Thanks for your feedback' },
   { key: 'patient_bill_details', label: 'Bill details · amount & due' },
 ]
 

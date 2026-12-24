@@ -7,7 +7,7 @@ import { VisitNotes } from '@/components/request-detail/VisitNotes'
 import { revertPreview } from '@/lib/services/requests'
 import { AdminPage } from '@/components/admin/AdminPage'
 import { AutoRefresh, PickupCountdown, VisitCountdown } from '@/components/client'
-import { Bike, Briefcase, Building2, CalendarDays, MessageSquarePlus, MessageSquareShare, PackageOpen } from 'lucide-react'
+import { Bike, Briefcase, Building2, CalendarDays, MessageSquarePlus, MessageSquareShare, PackageOpen, Star } from 'lucide-react'
 import { PriorityBadge, SlaPill, StatusChip, Tabs } from '@/components/ui'
 import { requireWebUser } from '@/lib/auth'
 import { db, plain } from '@/lib/db'
@@ -43,6 +43,9 @@ import { RidesCard } from '@/components/request-detail/RidesCard'
 import { liveView } from '@/lib/services/tracking'
 import { OverridePanel } from '@/components/request-detail/OverridePanel'
 import { VisitDesk, type DeskRow } from '@/components/request-detail/VisitDesk'
+import { FeedbackRow } from '@/components/request-detail/FeedbackRow'
+import { feedbackLinkFor } from '@/lib/services/feedback'
+import { RATING_WORD_EN } from '@/lib/feedback'
 import { CarNeededButton, type CarNeededProps } from '@/components/request-detail/CarNeeded'
 import { H360BillingSheet } from '@/components/request-detail/H360BillingSheet'
 import { TimeoutBanner } from '@/components/request-detail/TimeoutBanner'
@@ -438,6 +441,44 @@ export default async function RequestDetailPage({ params, searchParams }: { para
         ),
       })
     }
+    // what the patient said on their feedback page (link in the "visit completed" message) — not a staff task
+    if (['COMPLETED', 'CLOSED'].includes(status)) {
+      const fb = r.feedback ?? {}
+      const [link, askMsg, thanksMsg] = await Promise.all([
+        feedbackLinkFor(r._id),
+        MessageLog.findOne({ requestId: r._id, templateKey: 'patient_completed', channel: 'WHATSAPP' }).sort({ at: -1 }).select('status at').lean<any>(),
+        fb.rating ? MessageLog.findOne({ requestId: r._id, templateKey: 'patient_feedback_thanks', channel: { $in: ['WHATSAPP', 'EMAIL'] } }).sort({ at: -1 }).select('status at channel').lean<any>() : null,
+      ])
+      rows.push({
+        key: 'feedback',
+        kind: 'fold',
+        tool: true,
+        icon: <Star size={16} />,
+        title: 'Patient feedback',
+        summary: fb.rating
+          ? `${'★'.repeat(fb.rating)}${'☆'.repeat(5 - fb.rating)} ${fb.rating}/5 · ${RATING_WORD_EN[fb.rating]}${fb.comment ? ' · has a comment' : ''} · ${time(fb.at)}`
+          : askMsg
+            ? `Waiting for the patient — request ${msgState(askMsg)}`
+            : 'Waiting — feedback request not sent yet',
+        tone: fb.rating ? 'done' : 'idle',
+        open: !!fb.rating && fb.rating <= 2,
+        content: (
+          <FeedbackRow
+            requestId={id}
+            d={{
+              rating: fb.rating ?? null,
+              comment: fb.comment ?? null,
+              tags: fb.tags ?? [],
+              at: fb.at ? `${dayNum(fb.at)} · ${time(fb.at)}` : null,
+              link,
+              requestSent: askMsg ? msgState(askMsg) : null,
+              thanksSent: thanksMsg ? `${thanksMsg.channel === 'EMAIL' ? 'email ' : ''}${msgState(thanksMsg)}` : null,
+              canSend: can(user, 'messages.send') && lite.wa.optOut !== true,
+            }}
+          />
+        ),
+      })
+    }
     if (t.checkOutAt && status !== 'CANCELLED') {
       const items = await afterRows(r)
       if (items.length) {
@@ -669,4 +710,28 @@ export default async function RequestDetailPage({ params, searchParams }: { para
       </div>
     </AdminPage>
   )
+}
+
+/** One message log's state in words, for the wrap-up rows ("sent ✓ 11:18 AM", "waiting in the Outbox"). */
+function msgState(m: { status?: string; at?: Date }) {
+  const at = m.at ? ` ${time(m.at)}` : ''
+  switch (m.status) {
+    case 'SENT':
+    case 'SENT_CONFIRMED':
+    case 'DELIVERED':
+    case 'OPENED':
+      return `sent ✓${at}`
+    case 'PENDING':
+      return 'waiting in the Outbox for approval'
+    case 'QUEUED':
+      return `sending…${at}`
+    case 'PREPARED':
+      return `opened in WhatsApp${at}`
+    case 'FAILED':
+      return `failed${at}`
+    case 'SKIPPED':
+      return `discarded${at}`
+    default:
+      return `${String(m.status ?? '').toLowerCase()}${at}`
+  }
 }

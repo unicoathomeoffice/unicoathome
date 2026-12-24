@@ -14,7 +14,8 @@ export type LinkKind = 'TRACK' | 'FEEDBACK' | 'REQUEST' | 'REPORT' | 'LOGIN' | '
 /** What a link preview (WhatsApp, Facebook…) shows for each kind of short link. Never patient details. */
 export const LINK_PREVIEW: Record<LinkKind, { title: string; description: string }> = {
   TRACK: { title: 'Your Unico HomeCare team is on the way', description: 'Follow the visiting team live on the map until they reach your home.' },
-  FEEDBACK: { title: 'How was your home visit?', description: 'Tell Unico HomeCare about your visit — it takes less than a minute.' },
+  // patients read this one: Bangla (English digits)
+  FEEDBACK: { title: 'আপনার হোম কেয়ার ভিজিট কেমন ছিল?', description: 'Unico HomeCare-কে আপনার মতামত জানান — 1 মিনিটও লাগবে না।' },
   REQUEST: { title: 'Home care request · Unico HomeCare', description: 'Open the request in the Unico HomeCare staff app.' },
   REPORT: { title: 'Visit report · Unico HomeCare', description: 'The report of a home care visit by Unico Hospitals Family Medicine.' },
   LOGIN: { title: 'Sign in · Unico HomeCare', description: 'Staff sign-in for Unico HomeCare.' },

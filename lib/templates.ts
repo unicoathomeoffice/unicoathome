@@ -10,6 +10,8 @@ export type TemplateDef = {
 
 export const PLACEHOLDERS = [
   'patientName',
+  'patientGreetName', // patient messages: the name we greet them with ("Akhtarunnesa", no Mr/Mst) — nothing when unknown
+  'ratingStars', // feedback thank-you: "⭐⭐⭐⭐ (4/5)"
   'uhid', // the patient's hospital UHID — a line with an empty {uhid} is left out
   'uhidTag', // " · UHID 1234567" after a name, or nothing
   'tests', // the tests on the request (H360 picks + typed) — a line with empty {tests} is left out
@@ -147,7 +149,15 @@ export const DEFAULT_TEMPLATES: TemplateDef[] = [
     channel: ['WHATSAPP', 'EMAIL'],
     audience: 'Patient',
     subject: 'ধন্যবাদ · আপনার হোম কেয়ার ভিজিট সম্পন্ন হয়েছে',
-    body: 'সম্মানিত স্যার/ম্যাডাম, আপনার হোম কেয়ার ভিজিট সম্পন্ন হয়েছে। Unico Hospitals বেছে নেওয়ার জন্য ধন্যবাদ।\nআপনার মতামত জানান: {feedbackLink}',
+    body: 'সম্মানিত স্যার/ম্যাডাম {patientGreetName},\nআপনার হোম কেয়ার ভিজিট সফলভাবে সম্পন্ন হয়েছে ✅\nUnico Hospitals-এর উপর আস্থা রাখার জন্য আন্তরিক ধন্যবাদ 🙏\n\n⭐ আপনার অভিজ্ঞতা কেমন ছিল? মাত্র 1 মিনিটে জানান:\n{feedbackLink}\n\nআপনার মতামত আমাদের সেবা আরও উন্নত করতে সাহায্য করবে।\nযেকোনো প্রয়োজনে কল করুন: {hospitalPhone}\n— Unico Hospitals, Family Medicine',
+  },
+  {
+    key: 'patient_feedback_thanks',
+    name: 'Feedback received · thank you',
+    channel: ['WHATSAPP', 'EMAIL'],
+    audience: 'Patient',
+    subject: 'আপনার মতামতের জন্য ধন্যবাদ · Unico Hospitals',
+    body: 'সম্মানিত স্যার/ম্যাডাম {patientGreetName},\nআপনার মূল্যবান মতামতের জন্য আন্তরিক ধন্যবাদ 🙏\nআপনার রেটিং: {ratingStars}\n\nআপনার মতামত আমরা গুরুত্বের সাথে দেখব এবং সেবা আরও ভালো করতে কাজ করব।\nআবার প্রয়োজনে কল করুন: {hospitalPhone}\n— Unico Hospitals, Family Medicine',
   },
   {
     key: 'patient_rescheduled',
@@ -344,14 +354,15 @@ export const DEFAULT_TEMPLATES: TemplateDef[] = [
 ]
 
 const empty = (v: unknown) => v == null || v === ''
-/** Fill {placeholders}. Optional ones: a line with an empty {uhid} / {tests} is left out; an empty {uhidTag} is nothing. */
-const LINE_OPTIONAL = ['uhid', 'tests', 'visitLink']
+/** Fill {placeholders}. Optional ones: a line with an empty {uhid} / {tests} is left out; an empty {uhidTag} / {patientGreetName} is nothing. */
+const LINE_OPTIONAL = ['uhid', 'tests', 'visitLink', 'ratingStars']
 export function renderText(tpl: string, vars: Record<string, unknown>) {
   return tpl
     .split('\n')
     .filter((line) => !LINE_OPTIONAL.some((k) => line.includes(`{${k}}`) && empty(vars[k])))
     .join('\n')
-    .replace(/\{(\w+)\}/g, (m, k) => (empty(vars[k]) ? (k === 'notes' ? '—' : k === 'uhidTag' ? '' : m) : String(vars[k])))
+    .replace(/\{(\w+)\}/g, (m, k) => (empty(vars[k]) ? (k === 'notes' ? '—' : k === 'uhidTag' || k === 'patientGreetName' ? '' : m) : String(vars[k])))
+    .replace(/ +([,।])/g, '$1') // "স্যার/ম্যাডাম ," when the name is not known
 }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)

@@ -1,7 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { AlertTriangle, Bell, CalendarClock, Car, Check, CheckCheck, Clock, Mail, MessageSquare, Plus, ShieldCheck, X, Zap, Wallet, MapPin } from 'lucide-react'
+import { AlertTriangle, Bell, CalendarClock, Car, Check, CheckCheck, Clock, Mail, MessageSquare, Plus, ShieldCheck, X, Zap, Wallet, MapPin, Star } from 'lucide-react'
 import { api } from '@/components/client'
 import { cx } from '@/lib/format'
 
@@ -26,6 +26,7 @@ const ICON: Record<string, { icon: typeof Bell; bg: string; fg: string }> = {
   APPROVAL: { icon: Wallet, bg: '#FEF3C7', fg: '#B45309' },
   DIGEST: { icon: Mail, bg: '#F1F5F9', fg: '#475569' },
   SYSTEM: { icon: ShieldCheck, bg: '#F1F5F9', fg: '#475569' },
+  FEEDBACK: { icon: Star, bg: '#FEF3C7', fg: '#D97706' },
 }
 
 const fTime = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Dhaka', hour: 'numeric', minute: '2-digit', hour12: true })

@@ -19,16 +19,17 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ code
 
   if (BOT.test(req.headers.get('user-agent') ?? '')) {
     const p = LINK_PREVIEW[link.kind ?? 'OTHER'] ?? LINK_PREVIEW.OTHER
+    const bn = link.kind === 'FEEDBACK' // patient-facing preview in Bangla
     const self = `${origin}/s/${code}`
     const img = `${origin}/opengraph-image`
-    const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
+    const html = `<!doctype html><html lang="${bn ? 'bn' : 'en'}"><head><meta charset="utf-8">
 <title>${esc(p.title)}</title>
 <meta name="description" content="${esc(p.description)}">
 <meta name="robots" content="noindex">
 <link rel="canonical" href="${esc(self)}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Unico HomeCare">
-<meta property="og:locale" content="en_BD">
+<meta property="og:locale" content="${bn ? 'bn_BD' : 'en_BD'}">
 <meta property="og:title" content="${esc(p.title)}">
 <meta property="og:description" content="${esc(p.description)}">
 <meta property="og:url" content="${esc(self)}">
