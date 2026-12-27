@@ -273,8 +273,24 @@ export function RepeatPicker({
   ]
   const quickTimes = ['06:00', '08:00', '10:00', '14:00', '18:00', '20:00', '22:00'].filter((t) => !isToday || editing || t > nowHm)
 
+  // the first visit's day, said plainly when it is not today (the form may have started on the first free online slot)
+  const dayWord = (d: string) => (d === addDays(isoDay(), 1) ? 'tomorrow, ' : d === addDays(isoDay(), -1) ? 'yesterday, ' : '') + new Date(`${d}T12:00:00+06:00`).toLocaleDateString('en-GB', { timeZone: 'Asia/Dhaka', weekday: 'short', day: 'numeric', month: 'short' })
+  // after the first paint only: it depends on the clock (no server / browser mismatch)
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => setMounted(true), [])
+  const firstNote = !mounted || editing || !start ? null : !isToday ? `First visit is ${dayWord(start)}${time ? ` · ${hm12(time)}` : ''} — not today` : time && time < nowHm ? `${hm12(time)} has already passed today — the first visit would be in the past` : null
+
   return (
     <div className="@container flex flex-col gap-5">
+      {firstNote && (
+        <div role="status" className="flex items-start gap-2 rounded-xl bg-[#FFFBEB] px-3 py-2.5 text-[13px] font-semibold leading-[18px] text-[#92400E] ring-1 ring-[#FCD34D]">
+          <CalendarClock size={16} className="mt-px flex-none" />
+          <span>
+            {firstNote}
+            <span className="block font-normal text-[#A16207]">{isToday ? 'Pick a later time, or start on another day.' : 'To start today, change the day of the first visit to today.'}</span>
+          </span>
+        </div>
+      )}
       <Step n={1} title="How often?">
         <div className="grid grid-cols-2 gap-2 @lg:grid-cols-4">
           {cards.map((c) => {

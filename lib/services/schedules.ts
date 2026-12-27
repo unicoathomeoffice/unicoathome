@@ -55,7 +55,14 @@ export const ScheduleInput = z.object({
 })
 /** "repeat" on POST /requests: the same as a schedule, made from the request in the same call (web + app) */
 export const RepeatInput = ScheduleInput.omit({ fromRequestId: true })
-export const ScheduleEdit = z.object({ pattern: Pattern.optional(), end: End.optional(), time: hhmm.optional(), title: z.string().trim().max(80).optional() })
+export const ScheduleEdit = z.object({
+  pattern: Pattern.optional(),
+  end: End.optional(),
+  time: hhmm.optional(),
+  title: z.string().trim().max(80).optional(),
+  /** the group message of every visit (placeholders); null / '' = back to the standard template */
+  groupText: z.string().max(2000).nullable().optional(),
+})
 export const ScheduleAction = z.object({ action: z.enum(['pause', 'resume', 'stop', 'skip', 'delete']), date: ymd.optional(), /** skip only this visit of the day */ time: hhmm.optional(), reason: z.string().trim().max(160).optional() })
 
 const hm = (d?: Date | string | null) => (d ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Dhaka', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(d)) : null)
@@ -379,8 +386,8 @@ export async function editSchedule(id: string, input: z.infer<typeof ScheduleEdi
   if (!isOid(id)) throw notFound('Schedule')
   const plan = await CarePlan.findById(id)
   if (!plan || plan.deletedAt) throw notFound('Schedule')
-  const { pattern: wasPattern, end: wasEnd, time: wasTime, title: wasTitle } = plan.toObject()
-  const before = { pattern: wasPattern, end: wasEnd, time: wasTime, title: wasTitle }
+  const { pattern: wasPattern, end: wasEnd, time: wasTime, title: wasTitle, groupText: wasText } = plan.toObject()
+  const before = { pattern: wasPattern, end: wasEnd, time: wasTime, title: wasTitle, ...(input.groupText !== undefined && { groupText: wasText ?? null }) }
   const changed = !!(input.pattern || input.end || input.time)
   if (changed) {
     const today = isoDay()
@@ -409,12 +416,39 @@ export async function editSchedule(id: string, input: z.infer<typeof ScheduleEdi
     plan.teams = (plan.teams ?? []).filter((t: any) => pattern.times?.includes(t.time))
   }
   if (input.title) plan.title = input.title
+  // the group message only: no visit is cancelled or made again
+  if (input.groupText !== undefined) plan.groupText = input.groupText?.trim() ? input.groupText.replace(/\r\n/g, '\n').trim() : undefined
   await plan.save()
   let cancelled = 0
   if (changed) cancelled = await cancelFuture(plan, 'Schedule changed', user, meta, { release: true, quiet: true })
-  const made = plan.status === 'ACTIVE' ? await generate(plan._id, meta) : 0
-  await audit(user, 'schedule.edit', 'care_plan', plan._id, { before, after: { pattern: plan.pattern, end: plan.end, time: plan.time, title: plan.title, cancelled, made }, label: plan.title }, meta)
+  const made = changed && plan.status === 'ACTIVE' ? await generate(plan._id, meta) : 0
+  await audit(user, 'schedule.edit', 'care_plan', plan._id, { before, after: { pattern: plan.pattern, end: plan.end, time: plan.time, title: plan.title, ...(input.groupText !== undefined && { groupText: plan.groupText ?? null }), cancelled, made }, label: plan.title }, meta)
   return { cancelled, made }
+}
+
+/**
+ * A visit of a schedule, for its group message: the plan in words, "Visit 2 of 4" (no total when ongoing) and the next
+ * visit after this one (a made one, else the next planned date). Null when the plan is gone.
+ */
+export async function seriesInfo(planId: unknown, requestId: unknown): Promise<{ schedule: string; visitOf: string; nextVisit: string; groupText: string } | null> {
+  const p = await CarePlan.findById(planId).select('pattern end time ruleFrom startDate skipDates countBase status groupText deletedAt').lean<any>()
+  if (!p?.pattern?.kind || p.deletedAt) return null
+  const rows = await HomecareRequest.find({ carePlanId: p._id, deletedAt: null }).select(VISIT_KEYS).lean<any[]>()
+  const live = rows.filter((r) => r.status !== 'CANCELLED' && r.scheduledAt).sort((a, b) => +new Date(a.scheduledAt) - +new Date(b.scheduledAt))
+  const at = (r: any) => new Date(r.scheduledAt).getTime()
+  const me = live.findIndex((r) => String(r._id) === String(requestId))
+  const ahead = p.status === 'ACTIVE' ? visitsToMake(p, rows, addDays(isoDay(), p.end?.kind === 'ONGOING' ? 30 : 800)) : []
+  const total = p.end?.kind === 'ONGOING' ? null : p.end?.kind === 'COUNT' ? (p.countBase ?? 0) + (p.end.count ?? 0) : live.length + ahead.length
+  const mine = me >= 0 ? live[me] : null
+  const later = mine ? live.find((r) => at(r) > at(mine)) : live.find((r) => at(r) > Date.now())
+  const fmt = (d: Date) => d.toLocaleString('en-GB', { timeZone: 'Asia/Dhaka', weekday: 'short', day: 'numeric', month: 'short' }) + ' · ' + d.toLocaleTimeString('en-US', { timeZone: 'Asia/Dhaka', hour: 'numeric', minute: '2-digit' })
+  const slot = !later && ahead.find((s) => !mine || slotAt(s) > at(mine))
+  return {
+    schedule: ruleText(p.pattern, p.end, p.time),
+    visitOf: me >= 0 ? `Visit ${me + 1}${total ? ` of ${Math.max(total, me + 1)}` : ''}` : '',
+    nextVisit: later ? fmt(new Date(later.scheduledAt)) : slot ? fmt(new Date(slotAt(slot))) : '',
+    groupText: p.groupText ?? '',
+  }
 }
 
 /** The Schedules page: every repeating schedule with its next visit, progress and team. */
@@ -483,6 +517,9 @@ export async function scheduleDetail(id: string, user: SessionUser) {
     teams: multi ? [...p.pattern.times].sort().map((time: string) => ({ time, names: names(teamOf(p, time).team) })) : [],
     car: p.car ?? null,
     skipDates: p.skipDates ?? [],
+    /** the day the schedule was made (Dhaka) — the page says so when the first visit is on another day */
+    madeOn: p.createdAt ? isoDay(p.createdAt) : null,
+    groupText: (p.groupText as string | undefined) ?? '',
     visits: visits.map((v) => ({ id: String(v._id), requestNo: v.requestNo, status: v.status, at: v.scheduledAt ? new Date(v.scheduledAt).toISOString() : null, slot: keyOf(v), /** cancelled by a pause or a change (made again by the new rule) */ replaced: released(v) })),
     upcoming,
     startsOn: startsOn(p),

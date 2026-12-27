@@ -23,7 +23,6 @@ const TOOLS = [
 type Res = { id: string; label: string; to: 'patient' | 'team'; text: string; original: string; costUsd: number; callId: string }
 
 // text / fill of the pills, in the design's order: violet, blue, green, orange, blue
-const PILLS: [string, string][] = [['#5A17C4', '#E0D8FB'], ['#0A55C4', '#C6DFFC'], ['#0A6B34', '#D2F4DD'], ['#A83800', '#FDE0D0'], ['#0A55C4', '#C6DFFC']]
 
 export function AiVisitTools({ requestId, team = [], patient }: { requestId: string; team?: ToolPerson[]; patient?: { name: string; consent: boolean; hasWhatsApp: boolean } }) {
   const cfg = useAiCfg()
@@ -87,21 +86,20 @@ export function AiVisitTools({ requestId, team = [], patient }: { requestId: str
     <div>
       {/* the design's row of coloured pills: one press = one AI draft for this visit */}
       <div className="flex flex-wrap items-center gap-2">
-        {TOOLS.filter((t) => !cfg.off.includes(t.id) && (t.to !== 'patient' || patient)).map((t, i) => {
-          const [fg, bg] = PILLS[i % PILLS.length]
+        {TOOLS.filter((t) => !cfg.off.includes(t.id) && (t.to !== 'patient' || patient)).map((t) => {
           const on = res?.id === t.id
           return (
-            <button key={t.id} type="button" disabled={!!busy} onClick={() => run(t.id, t.label, t.to)} title="AI draft · runs only when pressed" style={on ? { background: fg, color: '#fff' } : { background: bg, color: fg }} className="inline-flex h-[34px] items-center gap-1.5 rounded-full px-3 text-[13px] font-bold shadow-[0_2px_6px_rgba(40,90,160,0.10)] transition hover:brightness-[.97] disabled:opacity-60">
-              {busy === t.id ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />} {t.label}
+            <button key={t.id} type="button" disabled={!!busy} onClick={() => run(t.id, t.label, t.to)} title="AI draft · runs only when pressed" className={cx('inline-flex h-8 items-center gap-1.5 rounded-[9px] border px-3 text-[13px] font-semibold transition-colors disabled:opacity-60', on ? 'border-[#0B2A5E] bg-[#0B2A5E] text-white' : 'border-[#D3DCEA] bg-white text-[#0C1B3F] hover:border-[#B9C6DA] hover:bg-[#F2F5FA]')}>
+              {busy === t.id ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} className={on ? '' : 'text-[#0561D2]'} />} {t.label}
             </button>
           )
         })}
-        <span className="ml-auto max-w-[300px] text-right text-[11.5px] leading-[14px] text-[#48608A]">AI · runs only when pressed · patient name hidden from AI · patient messages in বাংলা first</span>
+        <span className="ml-auto max-w-[300px] text-right text-[11.5px] leading-[14px] text-[#5B6B86]">AI · runs only when pressed · patient name hidden from AI · patient messages in বাংলা first</span>
       </div>
       {err && <div className="mt-2 rounded-lg bg-[#FEF2F2] px-3 py-2 text-[12.5px] text-[#B91C1C]">{err}</div>}
       {res && (
-        <div className="mt-2.5 rounded-[13px] bg-[#FAF5FF] p-3 shadow-[0_5px_16px_rgba(40,90,160,0.16)] ring-1 ring-[#E9D5FF]">
-          <div className="mb-1.5 flex items-center gap-2 text-[12px] font-semibold text-[#6D28D9]">
+        <div className="mt-2.5 hc-card2 p-3">
+          <div className="mb-1.5 flex items-center gap-2 text-[12px] font-semibold text-[#33476B]">
             {res.label}
             <span className="rounded-full bg-white px-1.5 py-0.5 text-[10.5px] font-bold text-slate-500 ring-1 ring-slate-200">{money(res.costUsd)}</span>
             {edited && <span className="rounded-full bg-[#FEF3C7] px-1.5 py-0.5 text-[10.5px] font-bold text-[#B45309]">edited · the AI learns from this</span>}
@@ -109,7 +107,7 @@ export function AiVisitTools({ requestId, team = [], patient }: { requestId: str
               <X size={14} />
             </button>
           </div>
-          <textarea value={res.text} onChange={(e) => setRes({ ...res, text: e.target.value })} rows={Math.min(18, Math.max(5, res.text.split('\n').length + 1))} className="w-full rounded-lg bg-white px-3 py-2 text-[13px] leading-[20px] text-slate-800 outline-none ring-1 ring-[#E9D5FF] focus:ring-[#A78BFA]" />
+          <textarea value={res.text} onChange={(e) => setRes({ ...res, text: e.target.value })} rows={Math.min(18, Math.max(5, res.text.split('\n').length + 1))} className="w-full rounded-lg bg-white px-3 py-2 text-[13px] leading-[20px] text-slate-800 outline-none ring-1 ring-[#D3DCEA] focus:ring-[#0561D2]" />
           {res.to === 'team' && reachable.length > 0 && (
             <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[12px]">
               <span className="font-semibold text-slate-600">Send to:</span>
@@ -135,7 +133,7 @@ export function AiVisitTools({ requestId, team = [], patient }: { requestId: str
                 {sending ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} Send to {picked.length === reachable.length ? 'team' : `${picked.length}`} on WhatsApp
               </button>
             )}
-            <button type="button" onClick={copy} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#7C3AED] px-3 text-[12.5px] font-semibold text-white">
+            <button type="button" onClick={copy} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#0B2A5E] px-3 text-[12.5px] font-semibold text-white">
               {copied ? <Check size={14} /> : <ClipboardCopy size={14} />} {copied ? 'Copied' : 'Copy'}
             </button>
             <button type="button" disabled={!!busy} onClick={() => { api('/ai/feedback', { body: { callId: res.callId, outcome: 'retried' } }).catch(() => {}); run(res.id, res.label, res.to) }} className="inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[12.5px] font-semibold text-slate-600 ring-1 ring-slate-200 hover:bg-white disabled:opacity-60">

@@ -172,7 +172,11 @@ export function AssignDrawer(p: AssignProps) {
       width={560}
       footer={
         <>
-          <span className="mr-auto text-[12px] text-slate-500">{accepting ? 'Goes straight to Accepted' : `Staff must accept within ${p.acceptTimeoutMin} min`}</span>
+          {!primary && support.length > 0 ? (
+            <span className="mr-auto text-[12px] font-semibold text-[#B45309]">Choose a primary — supporting staff alone cannot take a visit</span>
+          ) : (
+            <span className="mr-auto text-[12px] text-slate-500">{accepting ? 'Goes straight to Accepted' : `Staff must accept within ${p.acceptTimeoutMin} min`}</span>
+          )}
           <button className={btnClass('o', 'md', 'h-10 px-[18px]')} onClick={p.onClose}>
             Cancel
           </button>

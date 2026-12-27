@@ -35,7 +35,7 @@ export function HeaderSearch() {
 
   return (
     <div className="relative flex-none">
-      <button type="button" onClick={() => setOpen(true)} className={cx('flex size-[38px] items-center justify-center rounded-full bg-[#F7FAFF] text-[#14305F] shadow-[0_3px_10px_rgba(11,58,124,0.10)] hover:bg-white', open && 'invisible')} aria-label="Search" title="Search phone, UHID or request no ( / )">
+      <button type="button" onClick={() => setOpen(true)} className={cx('flex size-[38px] items-center justify-center rounded-full bg-white text-[#33476B] ring-1 ring-[#DDE5F0] hover:bg-[#F7F9FC] hover:text-[#0C1B3F]', open && 'invisible')} aria-label="Search" title="Search phone, UHID or request no ( / )">
         <Search size={18} />
       </button>
       {open && (

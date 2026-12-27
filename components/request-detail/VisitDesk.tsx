@@ -19,16 +19,16 @@ export function VisitDesk({ title, sub, rows }: { title: string; sub?: string; r
     // the framed teal card of the design's right rail: title on the gradient, the rows on a light inner panel
     <section className="hc-frame overflow-hidden p-1.5">
       <div className="flex items-center gap-1.5 px-1.5 pb-1.5 pt-0.5 text-white">
-        <Zap size={16} className="flex-none text-[#FFD02E]" fill="currentColor" strokeWidth={1.5} />
-        <h2 className="text-[15px] font-bold">{title}</h2>
-        {sub && <span className="rounded-full bg-white/20 px-2 py-0.5 text-[12px] font-semibold">{sub}</span>}
+        <Zap size={15} className="flex-none text-white/70" strokeWidth={2.2} />
+        <h2 className="text-[14px] font-semibold">{title}</h2>
+        {sub && <span className="rounded-md bg-white/12 px-2 py-0.5 text-[12px] font-medium">{sub}</span>}
         {folds.length > 0 && (
-          <span className={cx('ml-auto rounded-full px-2 py-px text-[12px] font-bold', done === folds.length ? 'bg-[#D2F5DD] text-[#0A6B34]' : 'bg-[#FFEB9C] text-[#7A4B00]')}>
+          <span className={cx('ml-auto rounded-md px-2 py-px text-[12px] font-semibold', done === folds.length ? 'bg-[#E7F5EC] text-[#0A6B34]' : 'bg-white/12 text-white')}>
             {done} / {folds.length} done
           </span>
         )}
       </div>
-      <div className="divide-y divide-[#DCE8F8] overflow-hidden rounded-[11px] bg-[#F8FBFF]">
+      <div className="divide-y divide-[#DDE5F0] overflow-hidden rounded-[10px] bg-white">
         {rows.map((r) =>
           r.kind === 'inline' ? (
             <div key={r.key} className="px-3 py-2 [&_button.ml-auto]:ml-0 [&_button.ml-auto]:mt-1">
@@ -50,18 +50,18 @@ function Fold({ row }: { row: Extract<DeskRow, { kind: 'fold' }> }) {
     <div>
       <div className="flex min-h-[46px] items-center gap-2.5 px-3">
         <button type="button" onClick={() => setOpen((o) => !o)} className="flex min-w-0 flex-1 items-center gap-2.5 py-1.5 text-left" aria-expanded={open}>
-          <span className="flex size-[30px] flex-none items-center justify-center rounded-full bg-[#D2E5FD] text-[#0A5BC4]">{row.icon}</span>
+          <span className="flex size-[30px] flex-none items-center justify-center rounded-full bg-[#EDF2F9] text-[#2F5597]">{row.icon}</span>
           <span className="min-w-0 flex-1">
-            <span className="block text-[13.5px] font-bold leading-[17px] text-[#0C1B3F]">{row.title}</span>
-            <span className={cx('flex items-center gap-1 text-[12.5px] leading-[16px]', row.tone === 'done' ? 'text-[#0A6B34]' : row.tone === 'todo' ? 'text-[#A85400]' : 'text-[#48608A]')}>
+            <span className="block text-[13.5px] font-semibold leading-[17px] text-[#0C1B3F]">{row.title}</span>
+            <span className={cx('flex items-center gap-1 text-[12.5px] leading-[16px]', row.tone === 'done' ? 'text-[#0A6B34]' : row.tone === 'todo' ? 'text-[#9A4D00]' : 'text-[#5B6B86]')}>
               <Dot size={12} className="flex-none" /> <span className="line-clamp-2">{row.summary}</span>
             </span>
           </span>
-          <ChevronDown size={17} strokeWidth={2.6} className={cx('flex-none text-[#0A5BC4] transition-transform', open && 'rotate-180')} />
+          <ChevronDown size={16} strokeWidth={2.2} className={cx('flex-none text-[#5B6B86] transition-transform', open && 'rotate-180')} />
         </button>
         {row.action}
       </div>
-      {open && <div className="bg-[#EEF4FD] px-3 pb-3 pt-2">{row.content}</div>}
+      {open && <div className="bg-[#F4F7FB] px-3 pb-3 pt-2">{row.content}</div>}
     </div>
   )
 }

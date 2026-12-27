@@ -19,6 +19,9 @@ export const PLACEHOLDERS = [
   'visitLink', // staff: their no-login bag & checklist link (lib/services/staff-links.ts) — line left out when empty
   'requestNo',
   'serviceType',
+  'schedule', // a visit of a repeating schedule: the plan ("Daily · every 12 hours (…) · until 28 Dec")
+  'visitOf', // "Visit 2 of 4" (no total when the schedule is ongoing)
+  'nextVisit', // the schedule's next visit after this one: "Mon 28 Dec · 11:30 AM"
   'date',
   'slot',
   'staffName',

@@ -3,8 +3,11 @@ import { CalendarClock } from 'lucide-react'
 import { requireWebUser } from '@/lib/auth'
 import { can } from '@/lib/constants'
 import { isoDay } from '@/lib/format'
-import { hm12 } from '@/lib/schedule-dates'
+import { addDays, hm12 } from '@/lib/schedule-dates'
 import { scheduleDetail } from '@/lib/services/schedules'
+import { withSeriesLines } from '@/lib/services/updates'
+import { getTemplate } from '@/lib/messaging'
+import { ScheduleGroupText } from '@/components/schedule/ScheduleGroupText'
 import { AdminPage } from '@/components/admin/AdminPage'
 import { StatusChip } from '@/components/ui'
 import { ScheduleActions } from '@/components/schedule/ScheduleActions'
@@ -24,6 +27,11 @@ export default async function SchedulePage({ params }: { params: Promise<{ id: s
   const visits = s.visits.filter((v) => !v.replaced)
   const past = visits.filter((v) => v.at && new Date(v.at).getTime() <= now)
   const coming = visits.filter((v) => !v.at || new Date(v.at).getTime() > now)
+  const standardText = withSeriesLines((await getTemplate('group_message')).body)
+  const nextVisit = coming.find((v) => v.status !== 'CANCELLED') ?? [...past].reverse().find((v) => v.status !== 'CANCELLED')
+  // the first visit is still ahead and not on the day the schedule was made: say so (the form may have picked tomorrow)
+  const firstAt = s.startsOn ? coming.find((v) => v.status !== 'CANCELLED')?.at ?? null : null
+  const lateStart = !!s.startsOn && !!s.madeOn && s.startsOn !== s.madeOn
   return (
     <AdminPage
       title={s.patient?.name ?? 'Schedule'}
@@ -42,6 +50,12 @@ export default async function SchedulePage({ params }: { params: Promise<{ id: s
             <div className="mt-1 text-[20px] font-bold text-slate-900">
               {s.rule}
             </div>
+            {lateStart && (
+              <div className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-[#FFFBEB] px-2.5 py-1.5 text-[12.5px] font-semibold text-[#92400E] ring-1 ring-[#FCD34D]">
+                <CalendarClock size={14} className="flex-none" />
+                First visit {firstAt ? `${relDay(firstAt)} ${time(firstAt)}` : day(s.startsOn!)} — {s.startsOn === addDays(s.madeOn!, 1) ? 'the day after' : 'not the day'} this schedule was made
+              </div>
+            )}
             <div className="mt-1 text-[13.5px] text-slate-600">
               {s.services.join(', ')}
               {s.patient?.area ? ` · ${s.patient.area}` : ''} · Team: {s.team.length ? s.team.join(', ') : s.teams.some((t) => t.names.length) ? 'by time, below' : 'not set — assign one visit and choose every visit in this schedule'}
@@ -88,6 +102,8 @@ export default async function SchedulePage({ params }: { params: Promise<{ id: s
               </ul>
             )}
           </section>
+
+          <ScheduleGroupText id={s.id} saved={s.groupText} standard={standardText} previewId={nextVisit?.id ?? null} canEdit={can(user, 'requests.manage') && s.status !== 'ENDED'} />
 
           <section className="rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-200/70">
             <div className="mb-2 text-[15px] font-bold">Past visits · {past.length}</div>

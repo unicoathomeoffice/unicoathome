@@ -17,14 +17,18 @@ export function HisStaffSearch({
   title = 'Outside staff (HIS)',
   sub = 'hospital employees not in HomeCare',
   offerLogin = false,
+  targets,
 }: {
-  onAdd: (s: AddedStaff) => void
+  /** `target` = the key of the button pressed when `targets` is given */
+  onAdd: (s: AddedStaff, target?: string) => void
   taken?: string[]
   big?: boolean
   title?: string
   sub?: string
   /** show "Give HomeCare app login" (on by default): they sign in to the phone app and do their own visit steps */
   offerLogin?: boolean
+  /** where the person goes, one button each (e.g. care team · supporting); without it one "Add" button */
+  targets?: { key: string; label: string }[]
 }) {
   const toast = useToast()
   const [login, setLogin] = useState(offerLogin)
@@ -56,11 +60,11 @@ export function HisStaffSearch({
     }
   }, [q])
 
-  async function add(h: Hit) {
+  async function add(h: Hit, target?: string) {
     setBusy(h.employeeId)
     try {
       const r = await api<{ id: string; name: string; role: string; external: boolean; created: boolean; hasLogin: boolean; loginSent?: boolean; pin?: string }>('/users/external', { body: { employeeId: h.employeeId, ...(offerLogin && login ? { appAccess: true } : {}) } })
-      onAdd({ ...r, employeeId: h.employeeId, designation: h.designation, department: h.department })
+      onAdd({ ...r, employeeId: h.employeeId, designation: h.designation, department: h.department }, target)
       if (r.pin) alert(`${r.name} has no WhatsApp number in the HIS.
 
 Give them their HomeCare app login:
@@ -111,6 +115,21 @@ They change it after signing in.`)
                   </div>
                   <div className="truncate text-[12px] text-slate-500">{[h.designation, h.department, h.phone && fmtPhone(h.phone)].filter(Boolean).join(' · ')}</div>
                 </div>
+                {targets && !onTeam && h.active !== false ? (
+                  <span className="flex flex-none gap-1">
+                    {targets.map((t, i) => (
+                      <button
+                        key={t.key}
+                        type="button"
+                        disabled={!!busy}
+                        onClick={() => add(h, t.key)}
+                        className={cx('inline-flex items-center gap-1 rounded-lg px-2.5 text-[12.5px] font-semibold disabled:opacity-50', big ? 'h-11' : 'h-8', i === 0 ? 'bg-[#0561D2] text-white hover:bg-[#0A4FB0]' : 'bg-white text-[#5B21B6] ring-1 ring-[#C4B5FD] hover:bg-[#F5F3FF]')}
+                      >
+                        {busy === h.employeeId && i === 0 ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />} {t.label}
+                      </button>
+                    ))}
+                  </span>
+                ) : (
                 <button
                   type="button"
                   disabled={!!busy || onTeam || h.active === false}
@@ -119,6 +138,7 @@ They change it after signing in.`)
                 >
                   {busy === h.employeeId ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />} {onTeam ? 'On team' : h.active === false ? 'Inactive' : 'Add'}
                 </button>
+                )}
               </li>
             )
           })}

@@ -1057,6 +1057,7 @@ const CarePlanSchema = new Schema<any>(
   {
     patientId: { type: ObjectId, ref: 'Patient', required: true },
     title: String,
+    groupText: String, // the group message of every visit of this schedule (placeholders); empty = the standard template
     serviceTypeId: { type: ObjectId, ref: 'ServiceType' },
     daysOfWeek: [Number], // 0 = Sun
     slot: String,

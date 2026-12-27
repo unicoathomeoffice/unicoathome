@@ -52,7 +52,7 @@ const withLine = (text: string, line: string, on: boolean) => {
   return text
 }
 
-function Editor({ requestId, canEditFormat, autoLoad, version }: { requestId: string; canEditFormat: boolean; autoLoad: boolean; version?: number }) {
+function Editor({ requestId, canEditFormat, autoLoad, version, planId }: { requestId: string; canEditFormat: boolean; autoLoad: boolean; version?: number; planId?: string | null }) {
   const { text, setText, orig, status, lines, loading, load } = useGroupText(requestId)
   const statusOn = !!status && text.split('\n').includes(status)
   const edited = text !== orig
@@ -93,6 +93,15 @@ function Editor({ requestId, canEditFormat, autoLoad, version }: { requestId: st
 
   return (
     <div className="flex flex-col gap-2.5">
+      {/* a visit of a repeating schedule: the text is the schedule's, shared by every visit */}
+      {planId && (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-lg bg-[#F4F7FB] px-3 py-2 text-[12.5px] text-slate-600 ring-1 ring-[#DDE5F0]">
+          <span>Part of a schedule — this text is shared by every visit.</span>
+          <Link href={`/schedules/${planId}#group`} className="font-semibold text-[#0561D2] hover:underline">
+            Edit for all visits
+          </Link>
+        </div>
+      )}
       {loading && !text ? (
         <div className="flex h-40 items-center justify-center rounded-lg bg-slate-50 ring-1 ring-slate-200">
           <Loader2 size={18} className="animate-spin text-slate-400" />
@@ -172,12 +181,12 @@ function Tick({ on, label, title, onChange }: { on: boolean; label: string; titl
 }
 
 /** Visit desk row content (loads when the row is opened). */
-export function GroupMessageCard({ requestId, canEditFormat, version }: { requestId: string; canEditFormat: boolean; version?: number }) {
-  return <Editor requestId={requestId} canEditFormat={canEditFormat} autoLoad version={version} />
+export function GroupMessageCard({ requestId, canEditFormat, version, planId }: { requestId: string; canEditFormat: boolean; version?: number; planId?: string | null }) {
+  return <Editor requestId={requestId} canEditFormat={canEditFormat} autoLoad version={version} planId={planId} />
 }
 
 /** Opens by itself right after a request is made (`?share=1`); closing it drops the flag from the URL. */
-export function GroupMessagePopup({ requestId, canEditFormat }: { requestId: string; canEditFormat: boolean }) {
+export function GroupMessagePopup({ requestId, canEditFormat, planId }: { requestId: string; canEditFormat: boolean; planId?: string | null }) {
   const [open, setOpen] = useState(true)
   const router = useRouter()
   const path = usePathname()
@@ -190,7 +199,7 @@ export function GroupMessagePopup({ requestId, canEditFormat }: { requestId: str
   }
   return (
     <Drawer open={open} onClose={close} title="Share with the team group" sub="Request saved — copy this message for your WhatsApp group" width={480}>
-      <Editor requestId={requestId} canEditFormat={canEditFormat} autoLoad />
+      <Editor requestId={requestId} canEditFormat={canEditFormat} autoLoad planId={planId} />
     </Drawer>
   )
 }

@@ -235,7 +235,7 @@ export function RequestForm({
       if (!raw) return
       const d = JSON.parse(raw)
       if (d?.f && Date.now() - new Date(d.at).getTime() < 24 * 3600_000) {
-        const date = d.f.date && (d.f.date >= today || (canPast && d.f.past)) ? d.f.date : startDate
+        const date = d.f.date && (d.f.date >= today || (canPast && d.f.past)) ? d.f.date : d.f.repeating ? today : startDate
         // an old fixed-list slot ("09–11") is not on the live grid: drop it so the coordinator picks again
         const slot = booking.enabled && d.f.slot && !/^\d{2}:\d{2}/.test(d.f.slot) ? '' : (d.f.slot ?? '')
         const xp = d.f.patient && !d.f.xp?.phone && !d.f.xp?.altPhone ? { phone: d.f.patient.phone ?? '', altPhone: d.f.patient.altPhone ?? '', whatsapp: d.f.patient.whatsapp ?? '', primary: 'phone' as const } : d.f.xp
@@ -1077,6 +1077,9 @@ function StepService({
   }
   // repeating asks the time itself (a slot already picked gives its start time); back to one visit, the slot is there again
   function setRepeating(on: boolean) {
+    // the day was only the automatic first free online slot (tomorrow by afternoon): a repeating visit starts today
+    const autoDay = booking.enabled ? firstOpen(booking.days, today) : today
+    if (on && !f.repeating && f.date === autoDay && autoDay !== today) set('date', today)
     if (on && !f.repeating) setVisitTime(visitHm)
     else if (!on && f.repeating && (!f.time || f.slot.startsWith(f.time))) set('timeMode', 'slot')
     set('repeating', on)

@@ -163,14 +163,19 @@ export async function buildGroupMessage(requestId: unknown) {
     notes: r.clinical?.complaint || r.assignment?.instructions || '',
     slot: slot || 'any time',
   }
-  const { text } = await renderTemplate('group_message', vars)
+  // a visit of a repeating schedule: the plan, "Visit 2 of 4" and the next visit; the schedule's own text when it has one
+  const series = r.carePlanId ? await (await import('./schedules')).seriesInfo(r.carePlanId, r._id) : null
+  if (series) Object.assign(vars, { schedule: series.schedule, visitOf: series.visitOf, nextVisit: series.nextVisit })
+  const tplBody = (await getTemplate('group_message')).body
+  const body = series?.groupText ? series.groupText : series ? withSeriesLines(tplBody) : tplBody
+  const text = renderText(body, vars)
   const out = text
     .split('\n')
     // a placeholder left unfilled, or a "*Label:*" with nothing (or only "—") after it → the line goes
     .filter((line) => !/\{\w+\}/.test(line) && !/^\s*\*?[^*:\n]+:\*?\s*(—)?\s*$/.test(line))
     .join('\n')
   // the status line ("*Status:* Team assigned") — the sender may untick it; only offered when it is its own line
-  const statusTpl = (await getTemplate('group_message')).body.split('\n').find((l) => l.includes('{headline}') && /status/i.test(l))
+  const statusTpl = body.split('\n').find((l) => l.includes('{headline}') && /status/i.test(l))
   const status = statusTpl ? renderText(statusTpl, vars).trim() : ''
   // optional ready lines the sender can tick under the message (Settings → Message types → Group message)
   const lines = ((await getSettings()).groupMessage?.lines ?? [])
@@ -178,6 +183,17 @@ export async function buildGroupMessage(requestId: unknown) {
     .map((l) => ({ id: l.id, label: l.label || l.text.slice(0, 24), text: stripRequestNo(renderText(l.text, { ...vars, team: team.join(', ') })) }))
     .filter((l) => l.text && !/\{\w+\}/.test(l.text))
   return { text: stripRequestNo(out), status: status && out.includes(status) ? status : '', lines }
+}
+
+/** The standard group message with the schedule lines after its date line (unless it already names {schedule}). */
+export const SERIES_LINES = '*Schedule:* {schedule}\n*Visit:* {visitOf}\n*Next visit:* {nextVisit}'
+export function withSeriesLines(body: string) {
+  if (body.includes('{schedule}')) return body
+  const lines = body.split('\n')
+  const i = lines.findIndex((l) => l.includes('{date}'))
+  if (i < 0) return `${body.trimEnd()}\n\n${SERIES_LINES}`
+  lines.splice(i + 1, 0, SERIES_LINES)
+  return lines.join('\n')
 }
 
 type Recipient = { name: string; phone: string; kind: 'hod' | 'extra' | 'staff' | 'patient' }

@@ -374,54 +374,53 @@ button, a, summary, [role='button'] {
   background: linear-gradient(180deg, #06183a 0%, #081f49 55%, #0b2a5e 100%);
 }
 .hc-panel {
-  background: linear-gradient(180deg, #f1f6fe 0%, #eaf3fe 100%);
+  /* flat cool grey: the cards carry the page, not the background */
+  background: #f2f5fa;
 }
-/* cards with a gradient title bar */
+/* cards: white, a hairline edge and a faint shadow; the title bar is one deep navy on every card */
 .hc-card2 {
   min-width: 0;
-  border-radius: 13px;
-  background: #f8fbff;
-  box-shadow: 0 5px 16px rgba(40, 90, 160, 0.16);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 0 0 1px #dde5f0, 0 1px 2px rgba(12, 27, 63, 0.05), 0 6px 16px rgba(12, 27, 63, 0.06);
+}
+/* one blue for buttons inside the cards (the app's cyan primary and the new look's blue met on one page) */
+.hc-card2 .bg-primary {
+  background-color: #0561d2;
+}
+.hc-card2 :is(a, button).bg-primary:hover {
+  background-color: #0a4fb0;
 }
 .hc-head-navy,
 .hc-head-teal {
-  border-radius: 13px 13px 0 0;
-}
-.hc-head-navy {
-  background: linear-gradient(90deg, #032c67, #02509c);
+  border-radius: 12px 12px 0 0;
+  background: linear-gradient(90deg, #0a2452, #123a7c);
   color: #fff;
 }
-.hc-head-teal {
-  background: linear-gradient(90deg, #056a7c, #047795);
-  color: #fff;
-}
-/* the two framed cards of the right rail (actions, wrap-up) */
+/* the two framed cards of the right rail (actions, visit desk): the same navy, white panel inside */
 .hc-frame {
   box-sizing: border-box;
-  border: 2px solid #14acc2;
-  border-radius: 14px;
-  background: linear-gradient(100deg, #0774a8 0%, #0a9bb5 50%, #62cdb4 100%);
-  box-shadow: 0 8px 20px rgba(10, 130, 170, 0.22);
+  border-radius: 13px;
+  background: linear-gradient(160deg, #0a2452, #123a7c);
+  box-shadow: 0 1px 2px rgba(12, 27, 63, 0.08), 0 6px 16px rgba(12, 27, 63, 0.12);
 }
-/* blue gradient scrollbar of the right rail */
+/* quiet scrollbar of the right rail */
 .hc-scroll2 {
   scrollbar-width: thin;
-  scrollbar-color: #0e88c8 #d3e6f8;
+  scrollbar-color: #b9c6da transparent;
 }
 .hc-scroll2::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
 }
 .hc-scroll2::-webkit-scrollbar-track {
-  background: #d3e6f8;
-  border-radius: 10px;
+  background: transparent;
 }
 .hc-scroll2::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, #14acc2, #0561d2);
-  border-radius: 10px;
-  border: 2px solid #d3e6f8;
+  background: #b9c6da;
+  border-radius: 8px;
 }
-/* the request page's action grid: every button in the design's soft blue, the main step stays solid */
+/* the request page's action grid: white buttons with a hairline edge, the main step stays solid blue */
 .hc-actions > :is(a, button) {
   height: auto;
   min-height: 36px;
@@ -433,21 +432,22 @@ button, a, summary, [role='button'] {
   white-space: nowrap;
 }
 .hc-actions > .border-slate-300 {
-  border: 1px solid #c9dcf6;
-  background: #eaf2fe;
-  color: #14284f;
+  border: 1px solid #d3dcea;
+  background: #fff;
+  color: #0c1b3f;
 }
 .hc-actions > .border-slate-300:hover {
-  background: #dce9fc;
+  border-color: #b9c6da;
+  background: #f2f5fa;
 }
 .hc-actions > .border-slate-300 > svg {
-  color: #0a5bc4;
+  color: #3e5a8c;
   flex: none;
 }
 .hc-actions > .border-\[\#FCA5A5\] {
-  border: 1px solid #f0a3aa;
-  background: #fde8ea;
-  color: #b30f1d;
+  border: 1px solid #efc4c8;
+  background: #fff;
+  color: #b3141f;
 }
 .hc-actions > .bg-primary {
   background: #0561d2;
@@ -462,20 +462,20 @@ button, a, summary, [role='button'] {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 25px;
-  padding: 0 10px;
+  height: 24px;
+  padding: 0 9px;
   border: 0;
-  border-radius: 13px;
-  background: rgba(255, 255, 255, 0.17);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.12);
   color: #fff;
-  font-size: 12.5px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
 }
 .hc-head-right > :is(a, button):hover,
 .hc-head-right > span > :is(a, button):hover {
-  background: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.22);
   text-decoration: none;
 }
 .hc-head-right .text-slate-500,

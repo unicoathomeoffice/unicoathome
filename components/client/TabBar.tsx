@@ -29,7 +29,7 @@ export function TabBar({ items, active, className, look = 'line' }: { items: Tab
         'no-scrollbar flex',
         // pill look: a white, tight bar. It never cuts a tab off: from tablet width the tabs wrap onto a second line,
         // on a phone the bar scrolls sideways
-        pill ? 'hc-x gap-0.5 overflow-x-auto rounded-[12px] bg-white p-[3px] shadow-[0_2px_8px_rgba(40,90,160,0.12)] ring-1 ring-[#DCE8F8] sm:flex-wrap sm:overflow-visible' : 'gap-1 overflow-x-auto border-b border-slate-200',
+        pill ? 'hc-x gap-0.5 overflow-x-auto rounded-[12px] bg-white p-[3px] shadow-[0_1px_2px_rgba(12,27,63,0.05)] ring-1 ring-[#DDE5F0] sm:flex-wrap sm:overflow-visible' : 'gap-1 overflow-x-auto border-b border-slate-200',
         className,
       )}
     >
@@ -47,14 +47,14 @@ export function TabBar({ items, active, className, look = 'line' }: { items: Tab
             aria-current={on ? 'page' : undefined}
             className={
               pill
-                ? cx('flex h-8 flex-none items-center gap-1.5 whitespace-nowrap rounded-[9px] px-2 text-[13px] font-semibold transition-colors', on ? 'bg-[#0561D2] text-white shadow-[0_2px_6px_rgba(5,97,210,0.28)]' : 'text-[#14284F] hover:bg-[#EAF2FE]')
+                ? cx('flex h-8 flex-none items-center gap-1.5 whitespace-nowrap rounded-[9px] px-2 text-[13px] font-semibold transition-colors', on ? 'bg-[#0B2A5E] text-white' : 'text-[#33476B] hover:bg-[#F2F5FA] hover:text-[#0C1B3F]')
                 : cx('-mb-px flex h-10 items-center gap-1.5 whitespace-nowrap px-3.5 text-sm font-semibold', on ? 'border-b-2 border-primary text-primary-700' : 'text-slate-500 hover:text-slate-700')
             }
           >
-            {t.icon && <span className={cx('flex flex-none', pill && !on && 'text-[#0A5BC4]')}>{t.icon}</span>}
+            {t.icon && <span className={cx('flex flex-none', pill && !on && 'text-[#5B6B86]')}>{t.icon}</span>}
             {t.label}
             {t.count != null && (
-              <span className={cx('rounded-full px-1.5 text-[11px] font-bold', pill ? (on ? 'bg-white/25 text-white' : 'bg-[#C6DFFC] text-[#0A4FB0]') : 'bg-slate-100 text-slate-600')}>{t.count}</span>
+              <span className={cx('rounded-full px-1.5 text-[11px] font-bold', pill ? (on ? 'bg-white/25 text-white' : 'bg-[#EDF2F9] text-[#33476B]') : 'bg-slate-100 text-slate-600')}>{t.count}</span>
             )}
             <Busy light={pill && on} />
           </Link>

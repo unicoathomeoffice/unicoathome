@@ -24,7 +24,7 @@ import { billMatch } from '@/lib/services/bill-match'
 import type { HouseholdMember } from './Household'
 import { HOUSE_TONES, houseTone } from '@/components/board/household'
 
-const card = 'min-w-0 rounded-[13px] bg-[#F8FBFF] shadow-[0_5px_16px_rgba(40,90,160,0.16)]'
+const card = 'hc-card2'
 
 // ================================================================ Overview
 export function OverviewTab({
@@ -81,7 +81,7 @@ export function OverviewTab({
           right={
             r.patientId && (
               <Link href={`/patients/${r.patientId}`}>
-                View Profile <ArrowRight size={13} strokeWidth={2.6} />
+                View profile <ArrowRight size={13} strokeWidth={2.6} />
               </Link>
             )
           }
@@ -134,7 +134,13 @@ export function OverviewTab({
                 ? r.requester?.type === 'STAFF'
                   ? 'Staff'
                   : 'Self'
-                : `${r.requester.name}${r.requester.relation ? ` (${r.requester.relation})` : ''}${r.requester.phone ? ` · ${phone(r.requester.phone)}` : ''}`}
+                : (
+                  <>
+                    {r.requester.name}
+                    {r.requester.relation ? ` (${r.requester.relation})` : ''}
+                    {r.requester.phone && <span className="block whitespace-nowrap text-[#5B6B86]">{phone(r.requester.phone)}</span>}
+                  </>
+                )}
             </Field>
             <Field k="Address" icon={<MapPin size={13} strokeWidth={2.4} />}>
               {p.address?.full ? addressLine('', p.address) : r.patientSnapshot?.address || '—'}
@@ -142,7 +148,7 @@ export function OverviewTab({
             </Field>
             <Field k="Landmark" icon={<Flag size={13} strokeWidth={2.4} />}>{p.address?.landmark || '—'}</Field>
             {/* allergies and consent stand out in their own soft box */}
-            <div className="col-span-2 grid grid-cols-2 gap-3 rounded-[10px] bg-[#EEF4FD] px-3 py-2">
+            <div className="col-span-2 grid grid-cols-2 gap-3 rounded-[10px] bg-[#F4F7FB] px-3 py-2">
             <Field k="Allergies">
               {(r.clinical?.allergies?.length ? r.clinical.allergies : p.allergies)?.length ? <span className="font-bold text-[#B91C1C]">{(r.clinical?.allergies?.length ? r.clinical.allergies : p.allergies).join(', ')}</span> : 'None known'}
             </Field>
@@ -162,8 +168,8 @@ export function OverviewTab({
             {(p.religion || p.maritalStatus) && <Field k="Religion · marital">{[p.religion, p.maritalStatus].filter(Boolean).join(' · ')}</Field>}
           </div>
           <VisitMap intake={r.intake} lat={p.address?.lat} lng={p.address?.lng} address={p.address?.full ? [p.address.full, p.address.landmark, p.address.area].filter(Boolean).join(', ') : r.patientSnapshot?.address} />
-          <div className="mt-3 border-t border-[#DCE8F8] pt-2.5">
-            <div className="text-[12.5px] font-semibold text-[#0A55B5]">Chief complaint</div>
+          <div className="mt-3 border-t border-[#DDE5F0] pt-2.5">
+            <div className="text-[12px] font-medium text-[#5B6B86]">Chief complaint</div>
             <div className="mt-0.5 text-[13px] leading-[18px] text-[#0C1B3F]">
               {r.clinical?.complaint || '—'}
               {r.clinical?.referringDoctor && ` Referred by ${r.clinical.referringDoctor}.`}
@@ -173,7 +179,7 @@ export function OverviewTab({
         </Panel>
 
         {/* Service & schedule + timing metrics */}
-        <Panel title="Service & Schedule" tone="teal" right={edit}>
+        <Panel title="Service & schedule" tone="teal" right={edit}>
           <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
             <Field k="Service" tone="teal" icon={<Stethoscope size={13} strokeWidth={2.4} />}>{(r.services ?? []).map((s: any) => s.name).join(', ') || '—'}</Field>
             <Field k="Planned duration" tone="violet" icon={<Clock size={13} strokeWidth={2.4} />}>{dur(r.expectedDurationMin ?? 45)}</Field>
@@ -228,13 +234,13 @@ export function OverviewTab({
               </div>
             )}
             {r.tests?.length > 0 && !sameAsBill && (
-              <div className="col-span-2 overflow-hidden rounded-[10px] bg-[#F8FBFF] text-[13px] ring-1 ring-[#D5E3F6]">
-                <div className="bg-[#DDE9FA] px-3 py-1 text-[13px] font-bold text-[#0A4A9E]">Tests / Procedures</div>
+              <div className="col-span-2 overflow-hidden rounded-[10px] bg-white text-[13px] ring-1 ring-[#DDE5F0]">
+                <div className="bg-[#EDF2F9] px-3 py-1 text-[12px] font-semibold text-[#33476B]">Tests / procedures</div>
                 {(r.testItems ?? []).length > 0 ? (
                   <>
                     {r.testItems.map((t: any) => (
-                      <div key={`${t.code}-${t.name}`} className="flex gap-2 px-3 py-1 odd:bg-[#EEF4FD]">
-                        <span className="w-[66px] flex-none font-mono text-[12.5px] font-semibold text-[#0A55C4]">{t.code || '—'}</span>
+                      <div key={`${t.code}-${t.name}`} className="flex gap-2 px-3 py-1 odd:bg-[#F4F7FB]">
+                        <span className="w-[66px] flex-none font-mono text-[12px] font-medium text-[#5B6B86]">{t.code || '—'}</span>
                         <span className="min-w-0 flex-1">
                           {t.name}
                           {t.addedAt && <span className="ml-1.5 rounded-full bg-[#FEF3C7] px-1.5 text-[10.5px] font-bold text-[#B45309]" title={`Added during the visit by ${t.addedByName ?? 'staff'}`}>added {time(t.addedAt)}{t.addedByName ? ` · ${t.addedByName.split(' ')[0]}` : ''}</span>}
@@ -265,7 +271,7 @@ export function OverviewTab({
               </Field>
             )}
           </div>
-          <div className="mt-3.5 text-[14px] font-bold">Timing metrics</div>
+          <div className="mt-3.5 text-[13.5px] font-semibold">Timing metrics</div>
           <MetricsTable rows={timingMetrics(r, sla)} className="mt-2" />
         </Panel>
 
@@ -280,15 +286,15 @@ export function OverviewTab({
         >
           {primary ? (
             <>
-              <div className="flex items-center gap-2.5 rounded-[10px] bg-[#EEF4FD] p-2.5">
+              <div className="flex items-center gap-2.5 rounded-[10px] bg-[#F4F7FB] p-2.5">
                 <Avatar name={primary.name} photo={primary.photoUrl} size={42} />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[14.5px] font-bold">{primary.name}</div>
+                  <div className="truncate text-[14px] font-semibold">{primary.name}</div>
                   <div className="text-[12.5px] text-[#48608A]">{[primary.designation ?? ROLE_LABEL[primary.role as Role], primary.employeeId, phone(primary.phone)].filter(Boolean).join(' · ')}</div>
                 </div>
                 <StatusChip status={t.acceptedAt || r.assignment?.acceptedAt ? 'ACCEPTED' : 'ASSIGNED'} sm label={t.acceptedAt || r.assignment?.acceptedAt ? 'ACCEPTED' : 'AWAITING'} />
               </div>
-              <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2.5 [&>*:nth-child(even)]:border-l [&>*:nth-child(even)]:border-[#DCE8F8] [&>*:nth-child(even)]:pl-3">
+              <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2.5 [&>*:nth-child(even)]:border-l [&>*:nth-child(even)]:border-[#DDE5F0] [&>*:nth-child(even)]:pl-3">
                 <Field k="Assigned by">{r.assignment?.assignedBy ? `${who(people, r.assignment.assignedBy)} · ${time(r.assignment.assignedAt ?? t.assignedAt)}` : '—'}</Field>
                 <Field k="Accepted">
                   {r.assignment?.acceptedAt ?? t.acceptedAt
@@ -305,8 +311,8 @@ export function OverviewTab({
               )}
             </>
           ) : (
-            <div className="rounded-[10px] border border-dashed border-[#A9BCD6] bg-[#EEF4FD] px-4 py-4 text-center">
-              <UserX size={24} className="mx-auto text-[#0A5BC4]" />
+            <div className="rounded-[10px] border border-dashed border-[#A9BCD6] bg-[#F4F7FB] px-4 py-4 text-center">
+              <UserX size={22} className="mx-auto text-[#5B6B86]" />
               <div className="mt-1 text-[14px] font-bold">Not assigned yet</div>
               <div className="text-[12.5px] text-[#48608A]">
                 {r.status === 'CONFIRMED' ? 'Use Assign to pick the care team.' : ['NEW', 'VERIFIED'].includes(r.status) ? 'Confirm the request first, then assign.' : 'No care team on this request.'}
@@ -315,18 +321,18 @@ export function OverviewTab({
           )}
           {r.assignment?.instructions && (
             <div className="mt-3.5">
-              <div className="text-[12.5px] font-semibold text-[#0A55B5]">Instructions</div>
+              <div className="text-[12px] font-medium text-[#5B6B86]">Instructions</div>
               <div className="mt-0.5 text-[13px] leading-[18px] text-[#0C1B3F]">{r.assignment.instructions}</div>
             </div>
           )}
-          <div className="mt-3 rounded-[10px] bg-[#DBF5EC] px-3 py-2.5">
-          <div className="flex items-center gap-2 text-[14px] font-bold text-[#075E4A]">
-            <span className="hc-pulse size-2.5 rounded-full bg-[#0C9A4B]" /> Live Visit Data
+          <div className="mt-3 rounded-[10px] border border-[#DDE5F0] bg-[#F7F9FC] px-3 py-2.5">
+          <div className="flex items-center gap-2 text-[13.5px] font-semibold text-[#0C1B3F]">
+            <span className="hc-pulse size-2 rounded-full bg-[#0C9A4B]" /> Live visit data
           </div>
           {hasVisit ? (
             <div className="mt-1.5 flex flex-col gap-1 text-[13px]">
               <div className="flex gap-3">
-                <div className="w-[92px] flex-none font-semibold text-[#0A6B55]">Vitals{r.visit?.vitals?.recordedAt ? ` · ${time(r.visit.vitals.recordedAt)}` : ''}</div>
+                <div className="w-[92px] flex-none font-medium text-[#5B6B86]">Vitals{r.visit?.vitals?.recordedAt ? ` · ${time(r.visit.vitals.recordedAt)}` : ''}</div>
                 <div className="flex-1">
                   {vit.length
                     ? vit.filter((v) => v.key !== 'weightKg' && v.key !== 'painScore').map((v, i) => (
@@ -340,23 +346,23 @@ export function OverviewTab({
                 </div>
               </div>
               <div className="flex gap-3">
-                <div className="w-[92px] flex-none font-semibold text-[#0A6B55]">Checklist</div>
+                <div className="w-[92px] flex-none font-medium text-[#5B6B86]">Checklist</div>
                 <div className="flex-1">
                   {list.filter((c: any) => c.done).length} / {list.length}
                   {ticked[0] && ` · last tick ${time(ticked[0].doneAt)} ${ticked[0].label}`}
                 </div>
               </div>
               <div className="flex gap-3">
-                <div className="w-[92px] flex-none font-semibold text-[#0A6B55]">Medication</div>
+                <div className="w-[92px] flex-none font-medium text-[#5B6B86]">Medication</div>
                 <div className="flex-1">{lastMed ? [lastMed.drug, lastMed.dose, lastMed.route, lastMed.time].filter(Boolean).join(' · ') : '—'}</div>
               </div>
               <div className="flex gap-3">
-                <div className="w-[92px] flex-none font-semibold text-[#0A6B55]">Photos</div>
+                <div className="w-[92px] flex-none font-medium text-[#5B6B86]">Photos</div>
                 <div className="flex-1">{photoCount ? `${photoCount} uploaded` : 'None yet'}</div>
               </div>
               {t.checkOutAt && (
                 <div className="flex gap-3">
-                  <div className="w-[92px] flex-none font-semibold text-[#0A6B55]">Check-out</div>
+                  <div className="w-[92px] flex-none font-medium text-[#5B6B86]">Check-out</div>
                   <div className="flex-1">
                     {time(t.checkOutAt)} · {dur(r.visit?.durationMin)}
                   </div>
@@ -364,7 +370,7 @@ export function OverviewTab({
               )}
               {['COMPLETED', 'CLOSED'].includes(r.status) && (
                 <div className="flex gap-3">
-                  <div className="w-[92px] flex-none font-semibold text-[#0A6B55]">Feedback</div>
+                  <div className="w-[92px] flex-none font-medium text-[#5B6B86]">Feedback</div>
                   <div className="flex-1">
                     {r.feedback?.rating ? (
                       <span title={r.feedback.comment ?? undefined}>
@@ -379,7 +385,7 @@ export function OverviewTab({
               )}
             </div>
           ) : (
-            <div className="mt-1 text-[12.5px] leading-[17px] text-[#2B6B5A]">Vitals, checklist ticks, medication and photos appear here live once the team checks in.</div>
+            <div className="mt-1 text-[12.5px] leading-[17px] text-[#5B6B86]">Vitals, checklist ticks, medication and photos appear here live once the team checks in.</div>
           )}
           </div>
         </Panel>

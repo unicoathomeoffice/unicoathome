@@ -404,6 +404,19 @@ export function TeamPicker({
                       {c?.name ?? 'Supporting staff'}
                       <span className="font-normal text-slate-500"> · {[c?.designation, c?.employeeId].filter(Boolean).join(' · ')}</span>
                     </span>
+                    {/* added as supporting by mistake, or the only person going: onto the care team (primary when it is empty) */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (team.length >= 5) return toast('A care team has at most 5 people', 'err')
+                        setSupport((cur) => cur.filter((x) => x !== id))
+                        setTeam(team.length ? [...team, id] : [id])
+                        setTeamSize((t) => Math.max(t, team.length + 1))
+                      }}
+                      className="inline-flex h-7 flex-none items-center rounded-md px-2 text-[12px] font-semibold text-[#0561D2] hover:bg-[#EEF4FD]"
+                    >
+                      {team.length ? 'Move to care team' : 'Make primary'}
+                    </button>
                     <button type="button" onClick={() => setSupport((cur) => cur.filter((x) => x !== id))} className="flex size-7 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-[#B91C1C]" aria-label={`Remove ${c?.name ?? 'supporting staff'}`}>
                       <X size={14} />
                     </button>
@@ -412,10 +425,21 @@ export function TeamPicker({
               })}
             </div>
           )}
-          <HisStaffSearch taken={[...team, ...(support ?? [])]} onAdd={(s) => addOutside(s, true)} title="Supporting staff (from H360)" sub="search the whole hospital" offerLogin />
+          {/* anyone in the hospital: on the care team (the primary when nobody is picked yet) or as supporting staff */}
+          <HisStaffSearch
+            taken={[...team, ...(support ?? [])]}
+            onAdd={(s, target) => addOutside(s, target === 'support')}
+            targets={[
+              { key: 'team', label: team.length ? 'Care team' : 'Primary' },
+              { key: 'support', label: 'Supporting' },
+            ]}
+            title="Hospital staff from H360"
+            sub="search the whole hospital"
+            offerLogin
+          />
         </div>
       ) : (
-        <HisStaffSearch taken={team} onAdd={addOutside} />
+        <HisStaffSearch taken={team} onAdd={(s) => addOutside(s)} />
       )}
     </>
   )

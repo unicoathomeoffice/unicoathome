@@ -365,7 +365,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
       title: 'Group message',
       summary: 'Ready to edit and copy for the team group',
       tone: 'idle',
-      content: <GroupMessageCard requestId={id} canEditFormat={can(user, 'templates.manage')} version={r.version ?? 0} />,
+      content: <GroupMessageCard requestId={id} canEditFormat={can(user, 'templates.manage')} version={r.version ?? 0} planId={r.carePlanId ? String(r.carePlanId) : null} />,
     })
     // a ready WhatsApp to a person: staff request to the HOD, bill request, types from Settings → Message types
     if (can(user, 'messages.send'))
@@ -548,7 +548,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
         // everything stays in the top bar: name, UHID, date and both clocks. What does not fit moves to a second line
         // inside the bar (the bar grows) — nothing is cut off and the name is never squeezed.
         <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">
-          <span className="relative hidden size-10 flex-none items-center justify-center overflow-hidden rounded-full bg-[#C3DFFC] text-[17px] font-extrabold text-[#0A5BC4] sm:flex">
+          <span className="relative hidden size-10 flex-none items-center justify-center overflow-hidden rounded-full bg-[#E4ECF8] text-[16px] font-bold text-[#1B4E9B] sm:flex">
             {initialsOf(pName)}
             {r.patientSnapshot?.photoUrl && <img src={r.patientSnapshot.photoUrl} alt="" referrerPolicy="no-referrer" className="absolute inset-0 size-full object-cover" />}
           </span>
@@ -559,7 +559,7 @@ export default async function RequestDetailPage({ params, searchParams }: { para
             {pSub && <span className="block truncate text-[13px] font-medium leading-[16px] text-[#48608A]">{pSub}</span>}
           </span>
           {r.scheduledAt && (
-            <span className="ml-1 inline-flex h-8 flex-none items-center gap-1.5 whitespace-nowrap rounded-full bg-[#C6DFFC] px-3 text-[13.5px] font-bold text-[#0A4FB0]">
+            <span className="ml-1 inline-flex h-8 flex-none items-center gap-1.5 whitespace-nowrap rounded-[9px] bg-white px-3 text-[13px] font-semibold text-[#0C1B3F] ring-1 ring-[#D3DCEA]">
               <CalendarDays size={15} strokeWidth={2.4} /> {dayNum(r.scheduledAt)} · {time(r.scheduledAt)}
             </span>
           )}
@@ -577,14 +577,14 @@ export default async function RequestDetailPage({ params, searchParams }: { para
       }
     >
       {ACTIVE_VISIT.includes(status) && <AutoRefresh seconds={45} />}
-      {sp.share === '1' && sp.assign !== '1' && <GroupMessagePopup requestId={id} canEditFormat={can(user, 'templates.manage')} />}
+      {sp.share === '1' && sp.assign !== '1' && <GroupMessagePopup requestId={id} canEditFormat={can(user, 'templates.manage')} planId={r.carePlanId ? String(r.carePlanId) : null} />}
       <div className="hc-x flex flex-col gap-3">
         {/* the tabs run across the whole page, above both columns */}
         <Tabs look="pill" items={tabItems} active={tab} />
         {/* main content on the left; status, actions and the Visit desk as a sticky rail on the right (stacked above on smaller screens) */}
         <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_348px] xl:items-start">
           <aside className="hc-scroll2 flex min-w-0 flex-col gap-3 xl:sticky xl:top-0 xl:order-last xl:max-h-[calc(100dvh-7.25rem)] xl:overflow-y-auto xl:overscroll-contain xl:pb-3 xl:pr-1.5 [&>*]:shrink-0">
-            {/* ① status & actions: the chips on the teal frame, the buttons on a light panel inside it */}
+            {/* ① status & actions: the chips on the navy frame, the buttons on a white panel inside it */}
             <section className="hc-frame overflow-hidden p-1.5">
               <div className="flex flex-wrap items-center gap-1.5 px-1 pb-1.5 pt-0.5">
                 <span className="inline-flex rounded-full ring-2 ring-white/70"><StatusChip status={status} /></span>
@@ -597,24 +597,24 @@ export default async function RequestDetailPage({ params, searchParams }: { para
               {['COMPLETED', 'CLOSED'].includes(status) &&
                 (r.feedback?.rating ? (
                   <div
-                    className="mb-1.5 flex min-h-[30px] items-center justify-center gap-1.5 rounded-[10px] bg-[#FFF6D6] px-3"
+                    className="mb-1.5 flex min-h-[30px] items-center justify-center gap-1.5 rounded-[9px] bg-white/10 px-3"
                     title={`Patient feedback: ${r.feedback.rating}/5 · ${RATING_WORD_EN[r.feedback.rating]}${r.feedback.comment ? ` · "${r.feedback.comment}"` : ''}`}
                   >
                     <span className="flex gap-0.5">
                       {[1, 2, 3, 4, 5].map((n) => (
-                        <Star key={n} size={14} className={n <= r.feedback.rating ? 'fill-[#F59E0B] text-[#F59E0B]' : 'text-[#E9C46A]'} />
+                        <Star key={n} size={14} className={n <= r.feedback.rating ? 'fill-[#F5B83D] text-[#F5B83D]' : 'text-white/35'} />
                       ))}
                     </span>
-                    <span className="text-[13px] font-bold text-[#7A4B00]">
+                    <span className="text-[13px] font-semibold text-white">
                       {r.feedback.rating}/5 · {RATING_WORD_EN[r.feedback.rating]}
                     </span>
                   </div>
                 ) : (
-                  <div className="mb-1.5 flex min-h-[30px] items-center justify-center gap-1.5 rounded-[10px] bg-[#FFF6D6] px-3 text-[13px] font-bold text-[#7A4B00]" title="The patient has not given feedback for this visit yet">
+                  <div className="mb-1.5 flex min-h-[30px] items-center justify-center gap-1.5 rounded-[9px] bg-white/10 px-3 text-[12.5px] font-medium text-white/80" title="The patient has not given feedback for this visit yet">
                     <Star size={14} /> Not reviewed
                   </div>
                 ))}
-              <div className="rounded-[11px] bg-[#F8FBFF] p-2">
+              <div className="rounded-[10px] bg-white p-2">
                 <ActionBar layout="panel" r={lite} perms={perms} slots={settings.general.slots} assign={assign} assignOpen={sp.assign === '1' && !!assign} reportHref={reportHref} />
               </div>
             </section>

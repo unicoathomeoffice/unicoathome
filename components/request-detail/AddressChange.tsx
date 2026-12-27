@@ -81,8 +81,8 @@ export function AddressChange({ requestId, canEdit }: { requestId: string; canEd
           </button>
         </div>
       )}
-      <button type="button" onClick={() => start(false)} className="mt-1 inline-flex items-center gap-1 text-[12.5px] font-semibold text-primary-700 hover:underline">
-        <MapPin size={13} /> Change address
+      <button type="button" onClick={() => start(false)} className="mt-1 inline-flex items-center gap-1 whitespace-nowrap text-[12.5px] font-semibold text-[#0561D2] hover:underline">
+        <MapPin size={13} className="flex-none" /> Change address
       </button>
 
       {open && (

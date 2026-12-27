@@ -65,9 +65,6 @@ export function AdminFrame({
   return (
     // the page panel: light, rounded on the sidebar's side, the waves showing under it
     <div className="hc-panel relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden lg:mb-3.5 lg:rounded-l-[24px]">
-      <svg aria-hidden viewBox="0 0 600 280" preserveAspectRatio="none" className="pointer-events-none absolute right-0 top-0 h-[130px] w-[380px] max-w-full">
-        <path d="M600 0H130C70 50 30 90 0 170H440C520 150 570 120 600 80Z" fill="#DCEAFD" opacity="0.7" />
-      </svg>
       <header className={cx('hc-x relative flex flex-none items-center gap-2.5 pl-16 pr-3 lg:pl-[18px] lg:pr-3.5', wrap ? 'min-h-[58px] flex-wrap py-1.5' : 'h-[58px]')}>
         <div className="min-w-0 flex-1">
           {crumbs && <div className="truncate text-[12px] font-medium leading-[15px] text-[#48608A]">{crumbs}</div>}
@@ -79,22 +76,22 @@ export function AdminFrame({
         {/* only the icon; opens over the bar when clicked (or "/") so the page header keeps its room */}
         <HeaderSearch />
         {can(user, 'requests.create') && (
-          <Link href="/requests/new" className="hidden h-9 flex-none items-center gap-1.5 rounded-full bg-[#0561D2] px-3.5 text-[13.5px] font-bold text-white shadow-[0_3px_10px_rgba(5,97,210,0.28)] hover:bg-[#0A4FB0] sm:inline-flex">
+          <Link href="/requests/new" className="hidden h-9 flex-none items-center gap-1.5 rounded-full bg-[#0561D2] px-3.5 text-[13.5px] font-semibold text-white hover:bg-[#0A4FB0] sm:inline-flex">
             {/* a wrapping title gets the room: only the + below 1900 px */}
             <Plus size={16} strokeWidth={2.6} /> <span className={cx(wrap && 'hidden min-[1900px]:inline')}>New request</span>
           </Link>
         )}
-        {can(user, 'messages.approve') && <WaDockButton className="!size-[38px] !rounded-full !border-0 bg-[#F7FAFF] !text-[#14305F] shadow-[0_3px_10px_rgba(11,58,124,0.10)]" />}
-        <Link href="/notifications" className="relative flex size-[38px] flex-none items-center justify-center rounded-full bg-[#F7FAFF] text-[#14305F] shadow-[0_3px_10px_rgba(11,58,124,0.10)] hover:bg-white" aria-label="Notifications">
+        {can(user, 'messages.approve') && <WaDockButton className="!size-[38px] !rounded-full !border-0 bg-white !text-[#33476B] ring-1 ring-[#DDE5F0]" />}
+        <Link href="/notifications" className="relative flex size-[38px] flex-none items-center justify-center rounded-full bg-white text-[#33476B] ring-1 ring-[#DDE5F0] hover:bg-[#F7F9FC] hover:text-[#0C1B3F]" aria-label="Notifications">
           <Bell size={19} strokeWidth={2.2} />
           <Suspense fallback={null}>
             <Unread userId={user.id} />
           </Suspense>
         </Link>
-        <span className="hidden h-6 w-0.5 flex-none bg-[#9CC3EE] sm:block" aria-hidden />
+        <span className="hidden h-6 w-px flex-none bg-[#D3DCEA] sm:block" aria-hidden />
         {/* who is signed in: the full pill on wide screens, the photo alone below */}
-        <Link href="/account" className={cx('hidden min-h-[44px] flex-none items-center gap-2 rounded-[15px] bg-[#F2F7FF] py-1 pl-1.5 pr-3 hover:bg-white', wrap ? 'min-[1800px]:flex' : '2xl:flex')} title="Account & password">
-          <span className="relative flex size-9 flex-none items-center justify-center overflow-hidden rounded-full bg-[#C3DFFC] text-[13px] font-extrabold text-[#0A5BC4]">
+        <Link href="/account" className={cx('hidden min-h-[44px] flex-none items-center gap-2 rounded-[12px] bg-white py-1 pl-1.5 pr-3 ring-1 ring-[#DDE5F0] hover:bg-[#F7F9FC]', wrap ? 'min-[1800px]:flex' : '2xl:flex')} title="Account & password">
+          <span className="relative flex size-9 flex-none items-center justify-center overflow-hidden rounded-full bg-[#E4ECF8] text-[13px] font-bold text-[#1B4E9B]">
             {user.initials}
             {user.photoUrl && <img src={user.photoUrl} alt="" referrerPolicy="no-referrer" className="absolute inset-0 size-full object-cover" />}
           </span>
@@ -106,7 +103,7 @@ export function AdminFrame({
             </span>
           </span>
         </Link>
-        <Link href="/account" className={cx('relative hidden size-[38px] flex-none items-center justify-center overflow-hidden rounded-full bg-[#C3DFFC] text-[13px] font-extrabold text-[#0A5BC4] sm:flex', wrap ? 'min-[1800px]:hidden' : '2xl:hidden')} title={user.name}>
+        <Link href="/account" className={cx('relative hidden size-[38px] flex-none items-center justify-center overflow-hidden rounded-full bg-[#E4ECF8] text-[13px] font-bold text-[#1B4E9B] sm:flex', wrap ? 'min-[1800px]:hidden' : '2xl:hidden')} title={user.name}>
           {user.initials}
           {user.photoUrl && <img src={user.photoUrl} alt="" referrerPolicy="no-referrer" className="absolute inset-0 size-full object-cover" />}
         </Link>

@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
-import { X, Loader2, MessageCircle } from 'lucide-react'
+import { X, Loader2, MessageCircle, Timer, CarFront } from 'lucide-react'
 import { api, useAction } from './api'
 import { btnClass, type BtnKind } from '@/components/ui'
 import { cx, mmss } from '@/lib/format'
@@ -359,7 +359,7 @@ function CountdownTiles({ at, checkInAt, status, now, big, className }: { at: st
       ? { wrap: 'bg-[#FEE2E2] text-[#B91C1C] ring-[#FCA5A5]', tile: 'text-[#991B1B]', label: 'Late by' }
       : sec != null && sec < 2 * 3600
         ? { wrap: 'bg-[#FEF3C7] text-[#B45309] ring-[#FCD34D]', tile: 'text-[#92400E]', label: 'Starts in' }
-        : { wrap: 'bg-primary-50 text-primary-700 ring-primary/25', tile: 'text-navy', label: 'Starts in' }
+        : { wrap: 'bg-white text-[#33476B] ring-[#D3DCEA]', tile: 'text-navy !bg-[#F2F5FA]', label: 'Starts in' }
   const colon = <span className={cx('hc-blink font-extrabold', big ? 'text-[18px] leading-6' : 'text-[13px]')}>:</span>
   if (!big) {
     // board card (narrow column): a coloured glass panel — label + start time, frosted digit tiles with units
@@ -419,7 +419,9 @@ function CountdownTiles({ at, checkInAt, status, now, big, className }: { at: st
       className={cx('relative inline-flex rounded-xl ring-1', big ? 'flex-col items-center gap-0.5 px-2.5 pb-1 pt-1' : 'w-full items-center justify-between gap-2 px-2.5 py-1.5', theme.wrap, urgent && 'hc-pulse', className)}
       suppressHydrationWarning
     >
-      <span className={cx('whitespace-nowrap font-bold uppercase tracking-[.06em]', big ? 'text-[10px] leading-3' : 'text-[10.5px]')}>⏱ {theme.label}</span>
+      <span className={cx('inline-flex items-center gap-1 whitespace-nowrap font-semibold', big ? 'text-[11px] leading-[13px]' : 'text-[11.5px]')}>
+        <Timer size={12} strokeWidth={2.4} className="flex-none" /> {theme.label}
+      </span>
       <span className="flex items-start gap-1">
         {d > 0 && <Tile v={sec == null ? '-' : String(d)} label="days" big={big} tone={theme.tile} />}
         {d > 0 && <span className={cx('font-bold', big ? 'pt-1 text-[13px]' : 'text-[12px] leading-6')}>d</span>}
@@ -448,7 +450,7 @@ export function PickupCountdown({ at, leftAt, status, size = 'md', className }: 
   const d = Math.floor(s / 86400)
   const parts = [Math.floor((s % 86400) / 3600), Math.floor((s % 3600) / 60), s % 60].map((n) => (sec == null ? '--' : String(n).padStart(2, '0')))
   const soon = sec != null && !late && sec < 30 * 60
-  const theme = late ? { wrap: 'bg-[#FEE2E2] text-[#B91C1C] ring-[#FCA5A5]', tile: 'text-[#991B1B]' } : soon ? { wrap: 'bg-[#FEF3C7] text-[#B45309] ring-[#FCD34D]', tile: 'text-[#92400E]' } : { wrap: 'bg-[#F3E8FF] text-[#7E22CE] ring-[#D8B4FE]', tile: 'text-[#581C87]' }
+  const theme = late ? { wrap: 'bg-[#FEE2E2] text-[#B91C1C] ring-[#FCA5A5]', tile: 'text-[#991B1B]' } : soon ? { wrap: 'bg-[#FEF3C7] text-[#B45309] ring-[#FCD34D]', tile: 'text-[#92400E]' } : { wrap: 'bg-white text-[#33476B] ring-[#D3DCEA]', tile: 'text-navy !bg-[#F2F5FA]' }
   const when = new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Dhaka' })
   if (!big)
     return (
@@ -460,8 +462,8 @@ export function PickupCountdown({ at, leftAt, status, size = 'md', className }: 
   return (
     <span className={cx('relative inline-flex flex-col items-center gap-0.5 rounded-xl px-2.5 pb-1 pt-1 ring-1', theme.wrap, (late || soon) && 'hc-pulse', className)} suppressHydrationWarning title={`Unico car pick-up at ${when}`}>
       {/* label and pick-up time above the digits (narrow enough for one line in the top bar) */}
-      <span className="whitespace-nowrap text-[10px] font-bold uppercase leading-3 tracking-[.06em]">
-        🚗 {late ? 'Pick-up late' : 'Car pick-up'} · {when}
+      <span className="inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-semibold leading-[13px]">
+        <CarFront size={12} strokeWidth={2.4} className="flex-none" /> {late ? 'Pick-up late' : 'Car pick-up'} · {when}
       </span>
       <span className="flex items-start gap-1">
         {d > 0 && <Tile v={String(d)} label="days" big tone={theme.tile} />}
