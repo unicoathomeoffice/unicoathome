@@ -489,3 +489,49 @@ button, a, summary, [role='button'] {
   color: #b30f1d;
   font-size: 12.5px;
 }
+
+/* ── Unico preloader (components/UnicoLoader.tsx): the four petals bloom in turn, a ring sweeps round, the name shimmers.
+   It fades in after 150 ms so a fast page never flashes it; reduced motion keeps one gentle fade. */
+.hc-loader { animation: hc-loader-in 0.35s ease 0.15s both; }
+.hc-petal { transform-box: view-box; transform-origin: 25.5px 22.6px; animation: hc-petal 2.2s cubic-bezier(0.3, 0.7, 0.3, 1) infinite both; }
+.hc-loader-mark { animation: hc-breathe 2.2s ease-in-out infinite; }
+.hc-loader-ring { animation: hc-loader-spin 1.4s linear infinite; }
+.hc-loader-track { stroke: rgba(0, 144, 202, 0.12); }
+.hc-loader-arc { stroke: #0090ca; }
+.hc-loader[data-tone='dark'] .hc-loader-track { stroke: rgba(255, 255, 255, 0.14); }
+.hc-loader[data-tone='dark'] .hc-loader-arc { stroke: #7fd7e4; }
+.hc-loader-label {
+  background: linear-gradient(90deg, #1f3864 0%, #1f3864 38%, #3ab5a7 50%, #1f3864 62%, #1f3864 100%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: hc-shimmer 2.2s linear infinite;
+}
+.hc-loader[data-tone='dark'] .hc-loader-label { background-image: linear-gradient(90deg, #fff 0%, #fff 38%, #7fd7e4 50%, #fff 62%, #fff 100%); }
+@keyframes hc-loader-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes hc-petal {
+  0% { transform: scale(0.2); opacity: 0; }
+  22% { transform: scale(1.1); opacity: 1; }
+  34% { transform: scale(1); }
+  78% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(0.2); opacity: 0; }
+}
+@keyframes hc-breathe { 0%, 100% { transform: translate(-50%, -50%) scale(1); } 50% { transform: translate(-50%, -50%) scale(1.06); } }
+@keyframes hc-loader-spin { to { transform: rotate(360deg); } }
+@keyframes hc-shimmer { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+
+/* Due bills (/dues): a paid row turns green and slides out; the big total counts up */
+.hc-paid-out { animation: hc-paid-out 0.9s cubic-bezier(0.4, 0, 0.2, 1) 0.6s forwards; }
+@keyframes hc-paid-out {
+  from { max-height: 240px; }
+  to { opacity: 0; transform: translateX(40px); max-height: 0; margin-top: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0; }
+}
+.hc-pop { animation: hc-pop 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+@keyframes hc-pop { from { transform: scale(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .hc-petal, .hc-loader-mark, .hc-loader-ring, .hc-loader-label, .hc-pop { animation: none; }
+  .hc-loader-mark { transform: translate(-50%, -50%); }
+  .hc-loader-label { color: #1f3864; background: none; }
+  .hc-paid-out { animation-duration: 0.01s; }
+}

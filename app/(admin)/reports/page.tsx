@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { CalendarDays, Download, FileSpreadsheet, Star } from 'lucide-react'
 import { requireWebUser } from '@/lib/auth'
 import { ServiceType, User, Zone } from '@/lib/models'
@@ -208,11 +209,13 @@ export default async function ReportsPage({ searchParams }: { searchParams: SP }
 
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
           <Card className="break-inside-avoid">
-            <CardHeader title="Revenue" sub="Bill amounts recorded at check-out (Google Form billing fields)" />
+            <CardHeader title="Revenue" sub="From the visit's invoices (H360) — the amount typed at check-out only when there is no invoice" right={<Link href="/dues" className="text-[12px] font-semibold text-primary hover:underline">Due bills →</Link>} />
             <div className="grid grid-cols-3 gap-3">
               <MiniStat label="Billed" v={taka(r.revenue.billed)} />
               <MiniStat label="Paid" v={taka(r.revenue.paid)} color="#15803D" />
-              <MiniStat label="Due" v={taka(r.revenue.due)} color={r.revenue.due ? '#B45309' : undefined} />
+              <Link href="/dues" className="block rounded-xl transition hover:ring-2 hover:ring-[#F5B83D]/40" title="Open the list of due bills">
+                <MiniStat label="Due" v={taka(r.revenue.due)} color={r.revenue.due ? '#B45309' : undefined} />
+              </Link>
             </div>
             <div className="mt-5 grid gap-6 md:grid-cols-2">
               <div>

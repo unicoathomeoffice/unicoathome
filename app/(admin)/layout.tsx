@@ -13,7 +13,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const user = await requireWebUser()
   // Not awaited: the sidebar and page render straight away and the two badges stream in when the counts arrive.
   // the shared badges are cached 20 s (lib/counts.ts); the unread count is the user's own
-  const counts = Promise.all([sidebarCounts(), unreadCount(user.id)]).then(([c, unread]) => ({ open: c.open, store: c.store, reviews: c.reviews, automation: c.automation, unread }))
+  const counts = Promise.all([sidebarCounts(), unreadCount(user.id)]).then(([c, unread]) => ({ open: c.open, store: c.store, reviews: c.reviews, automation: c.automation, dues: c.dues, unread }))
   // admins approve every WhatsApp: the "Review & send" window opens after any click that created messages
   const settings = await getSettings()
   const review = can(user, 'messages.approve') && settings.whatsapp.approval !== 'OFF'

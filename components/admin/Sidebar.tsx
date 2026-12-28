@@ -2,7 +2,7 @@
 import Link, { useLinkStatus } from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Suspense, use, useEffect, useState } from 'react'
-import { CalendarClock, Home, KanbanSquare, Users, UserRound, BarChart3, Mail, Bell, Settings, ChevronDown, LogOut, Smartphone, KeyRound, Menu, X, MapPinned, Receipt, Send, Package, Star, Zap } from 'lucide-react'
+import { CalendarClock, Home, KanbanSquare, Users, UserRound, BarChart3, Mail, Bell, Settings, ChevronDown, LogOut, Smartphone, KeyRound, Menu, X, MapPinned, Receipt, Send, Package, Star, Zap, Wallet } from 'lucide-react'
 import { cx } from '@/lib/format'
 import { api } from '@/components/client/api'
 import { OutboxBadge } from '@/components/client/WaReview'
@@ -23,6 +23,7 @@ const NAV: { href: string; label: string; icon: any; countKey?: string; perm?: P
   { href: '/patients', label: 'Patients', icon: Users, perm: 'requests.readAll' },
   { href: '/staff', label: 'Staff', icon: UserRound, perm: 'users.read' },
   { href: '/reports', label: 'Reports', icon: BarChart3, perm: 'reports.view' },
+  { href: '/dues', label: 'Due bills', icon: Wallet, countKey: 'dues', perm: (p) => p.includes('billing.invoice') || p.includes('reports.view') }, // visits that still owe money: check H360, mark paid
   { href: '/reviews', label: 'Reviews', icon: Star, countKey: 'reviews', perm: (p) => p.includes('reports.view') || p.includes('reviews.manage') }, // patient feedback: follow up, waiting, staff, public
   { href: '/claims', label: 'Claims', icon: Receipt, perm: 'approvals.decide' },
   // the Family Medicine store (stock, sizes & companies, H360 match) — badge: items low or out of stock

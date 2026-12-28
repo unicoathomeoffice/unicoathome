@@ -30,6 +30,8 @@ lib/reminders.ts · lib/services/reminders.ts  visit automation: per-person remi
                      /automation for many visits). resolvePlan(r) works out the people fresh each time; runReminders() is the
                      timer (called by /health every 5 min, sweep() and the open tab's tick; claims each reminder atomically).
                      Outbox by default; "Send directly" per person only from `messages.approve`. Templates: AutomationTemplate
+lib/services/dues.ts /dues (Due bills): every visit that still owes money (invoice due > 0, or due at check-out with no invoice);
+                     the page checks H360 per visit / all (existing bills/h360/sync, read only) and marks bills paid (bills/:invoiceId/payment)
 lib/services/reviews.ts  /reviews: follow-up of 1-2 star feedback, waiting for feedback, staff ratings, reviews shown on `/`
 lib/messaging.ts     queueEmail (Gmail SMTP, logged), prepareWhatsApp (wa.me deep link, logged), notifyUsers/notifyRoles, renderTemplate
 lib/templates.ts     default message templates + emailShell()

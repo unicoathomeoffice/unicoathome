@@ -61,7 +61,8 @@ function derive(sla: Awaited<ReturnType<typeof getSettings>>['sla']) {
         _day: { $dateToString: { date: '$timeline.requestedAt', format: '%Y-%m-%d', timezone: TZ } },
         _completedDay: { $dateToString: { date: '$timeline.completedAt', format: '%Y-%m-%d', timezone: TZ } },
         _closedDay: { $dateToString: { date: '$timeline.closedAt', format: '%Y-%m-%d', timezone: TZ } },
-        _bill: { $ifNull: ['$billing.billAmount', '$billing.invoiceAmount'] },
+        // the visit has hospital invoices (H360 / uploaded) that still count — their totals win over the amount typed at check-out
+        _hasInv: { $gt: [{ $size: { $filter: { input: { $ifNull: ['$billing.invoices', []] }, cond: { $not: [{ $ifNull: ['$$this.replacedBy', false] }] } } } }, 0] },
         _declines: { $size: { $ifNull: ['$assignment.declines', []] } },
       },
     },
@@ -73,6 +74,21 @@ function derive(sla: Awaited<ReturnType<typeof getSettings>>['sla']) {
         _onTime: { $cond: [{ $eq: ['$_late', null] }, null, { $lte: ['$_late', sla.lateAfterMin] }] },
         _sameDay: { $cond: [{ $not: [has('$timeline.closedAt')] }, null, { $eq: ['$_completedDay', '$_closedDay'] }] },
         _overtime: { $gt: [{ $ifNull: ['$visit.overtimeMin', 0] }, 0] },
+        _bill: { $cond: ['$_hasInv', { $ifNull: ['$billing.invoiceAmount', 0] }, { $ifNull: ['$billing.billAmount', '$billing.invoiceAmount'] }] },
+      },
+    },
+    {
+      // paid / due: from the invoices when there are any (the same numbers the Due bills page shows), else from the
+      // status set at check-out; a waived bill owes nothing
+      $addFields: {
+        _paid: { $cond: ['$_hasInv', { $ifNull: ['$billing.paidAmount', 0] }, { $cond: [{ $eq: ['$billing.status', 'PAID'] }, { $ifNull: ['$_bill', 0] }, 0] }] },
+        _due: {
+          $cond: [
+            { $eq: ['$billing.status', 'WAIVED'] },
+            0,
+            { $cond: ['$_hasInv', { $ifNull: ['$billing.dueAmount', 0] }, { $cond: [{ $in: ['$billing.status', ['DUE', 'PARTIAL']] }, { $ifNull: ['$_bill', 0] }, 0] }] },
+          ],
+        },
       },
     },
   ]
@@ -109,8 +125,8 @@ function rowGroup(id: unknown) {
     overtime: cnt('$_overtime'),
     declines: { $sum: '$_declines' },
     billed: { $sum: { $ifNull: ['$_bill', 0] } },
-    paid: { $sum: { $cond: [{ $eq: ['$billing.status', 'PAID'] }, { $ifNull: ['$_bill', 0] }, 0] } },
-    due: { $sum: { $cond: [{ $eq: ['$billing.status', 'DUE'] }, { $ifNull: ['$_bill', 0] }, 0] } },
+    paid: { $sum: '$_paid' },
+    due: { $sum: '$_due' },
     ratingAvg: { $avg: '$feedback.rating' },
     ratingN: cnt(has('$feedback.rating')),
   }
