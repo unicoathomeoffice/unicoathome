@@ -126,3 +126,51 @@ export function ContactBar({ phone, tone, height, pad = 72 }: { phone?: string; 
     </div>
   )
 }
+
+/** everyone who went, side by side (up to 3, then "+n"); one person is shown at full size, more get a little smaller */
+export function Faces({ staff, size, ring }: { staff: Staff[]; size: number; ring?: string }) {
+  if (staff.length <= 1) return <Portrait s={staff[0]} size={size} ring={ring} />
+  const shown = staff.slice(0, 3)
+  const each = Math.round(size * (shown.length === 2 ? 0.8 : 0.66))
+  const more = staff.length - shown.length
+  return (
+    <div style={{ display: 'flex', alignItems: 'center' }}>
+      {shown.map((s, i) => (
+        <div key={s.name + i} style={{ marginLeft: i ? -Math.round(each * 0.14) : 0, position: 'relative', zIndex: shown.length - i }}>
+          <Portrait s={s} size={each} ring={ring} />
+        </div>
+      ))}
+      {more > 0 && (
+        <div style={{ marginLeft: -Math.round(each * 0.14), width: Math.round(each * 0.5), height: Math.round(each * 0.5), borderRadius: 999, background: '#FFFFFF', color: NAVY, fontSize: Math.round(each * 0.2), fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: ring }}>+{more}</div>
+      )}
+    </div>
+  )
+}
+
+/** the names under the faces: one person = name and role below; more = one line each "Name · Role" */
+export function Names({ staff, size, color, roleColor, align = 'left', max = 3 }: { staff: Staff[]; size: number; color: string; roleColor: string; align?: 'left' | 'center'; max?: number }) {
+  const line = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%', textAlign: align } as const
+  if (staff.length <= 1) {
+    const t = teamOf({ staff } as ReviewItem)
+    return (
+      <div style={{ maxWidth: '100%', textAlign: align }}>
+        <div style={{ ...line, fontSize: size, fontWeight: 800, color, lineHeight: 1.2 }}>{t.name}</div>
+        {t.role && <div style={{ ...line, fontSize: Math.round(size * 0.64), color: roleColor, marginTop: 3 }}>{t.role}</div>}
+      </div>
+    )
+  }
+  const shown = staff.slice(0, max)
+  const more = staff.length - shown.length
+  const n = Math.round(size * (shown.length === 2 ? 0.84 : 0.74))
+  return (
+    <div style={{ maxWidth: '100%', display: 'flex', flexDirection: 'column', gap: 4, alignItems: align === 'center' ? 'center' : 'flex-start' }}>
+      {shown.map((s, i) => (
+        <div key={s.name + i} style={{ ...line, lineHeight: 1.2 }}>
+          <span style={{ fontSize: n, fontWeight: 800, color }}>{s.name}</span>
+          {s.designation && <span style={{ fontSize: Math.round(n * 0.72), color: roleColor }}> · {s.designation}</span>}
+        </div>
+      ))}
+      {more > 0 && <div style={{ fontSize: Math.round(n * 0.68), color: roleColor }}>+ {more} more</div>}
+    </div>
+  )
+}

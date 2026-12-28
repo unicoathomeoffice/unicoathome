@@ -8,7 +8,7 @@ import { RATING_WORD_EN } from '@/lib/feedback'
 import type { ReviewItem } from '@/lib/services/reviews'
 import { ClassicCard, type ClassicLook } from './share-classic'
 import { MORE_LOOKS, MoreCard, type MoreLook } from './share-more'
-import { BLUE, bn, ContactBar, FONT, GOLD, GREY, INK, LOGO_TEAL, Logo, NAVY, Portrait, QUOTE, serviceMonth, shortName, sizeFor, Stars, teamOf, wordsOf } from './share-kit'
+import { BLUE, bn, ContactBar, FONT, GOLD, GREY, INK, LOGO_TEAL, Logo, NAVY, Faces, Names, QUOTE, serviceMonth, shortName, sizeFor, Stars, wordsOf } from './share-kit'
 
 type PostLook = 'photo' | 'spotlight' | 'frame'
 export type Look = PostLook | MoreLook | ClassicLook
@@ -61,7 +61,6 @@ export function Card({ r, phone, look }: P & { look: Look }) {
 function PhotoCard({ r, phone }: P) {
   const { text, n } = wordsOf(r, 330)
   const size = sizeFor(n, [[30, 62], [60, 52], [100, 45], [150, 39], [220, 34], [280, 31]], 29)
-  const t = teamOf(r)
   return (
     <div className={bn.variable} style={ROOT}>
       <div style={{ position: 'absolute', left: 0, top: 0, width: 1080, height: 500, overflow: 'hidden', background: '#EAF3F9' }}>
@@ -84,12 +83,12 @@ function PhotoCard({ r, phone }: P) {
 
       {/* white panel over the photo */}
       <div style={{ position: 'absolute', left: 0, right: 0, top: 444, bottom: 104, background: '#FFFFFF', borderRadius: '44px 44px 0 0', padding: '0 72px', display: 'flex', flexDirection: 'column' }}>
-        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 26, marginTop: -66 }}>
-          <Portrait s={t.lead} size={150} ring="0 0 0 8px #FFFFFF, 0 14px 34px rgba(11,42,94,.22)" />
-          <div style={{ minWidth: 0, flex: 1, paddingBottom: 6 }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 26, marginTop: -66 }}>
+          <Faces staff={r.staff} size={150} ring="0 0 0 8px #FFFFFF, 0 14px 34px rgba(11,42,94,.22)" />
+          {/* the names start inside the white panel, never on the photo */}
+          <div style={{ minWidth: 0, flex: 1, paddingTop: 80 }}>
             <div style={{ fontSize: 18, fontWeight: 700, color: BLUE }}>Cared for by</div>
-            <div style={{ fontSize: 31, fontWeight: 800, color: INK, lineHeight: 1.2, ...ELLIPSIS }}>{t.name}</div>
-            <div style={{ fontSize: 20, color: GREY, marginTop: 2, ...ELLIPSIS }}>{[t.role, t.others].filter(Boolean).join(' · ')}</div>
+            <Names staff={r.staff} size={31} color={INK} roleColor={GREY} />
           </div>
         </div>
 
@@ -114,7 +113,6 @@ function PhotoCard({ r, phone }: P) {
 function SpotlightCard({ r, phone }: P) {
   const { text, n } = wordsOf(r, 330)
   const size = sizeFor(n, [[30, 64], [45, 56], [60, 50], [100, 42], [150, 36], [220, 32], [280, 29.5]], 28)
-  const t = teamOf(r)
   return (
     <div className={bn.variable} style={ROOT}>
       {/* side panel */}
@@ -139,10 +137,10 @@ function SpotlightCard({ r, phone }: P) {
         </div>
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', width: '100%' }}>
           <div style={{ fontSize: 19, fontWeight: 700, color: '#8FD8E6', marginBottom: 26 }}>Cared for by</div>
-          <Portrait s={t.lead} size={232} ring="0 0 0 8px #FFFFFF, 0 0 0 16px rgba(58,181,167,.45), 0 24px 50px rgba(0,8,30,.45)" />
-          <div style={{ fontSize: 30, fontWeight: 800, lineHeight: 1.2, marginTop: 38, maxWidth: '100%', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{t.name}</div>
-          {t.role && <div style={{ fontSize: 20, color: 'rgba(255,255,255,.78)', marginTop: 6, maxWidth: '100%', ...ELLIPSIS }}>{t.role}</div>}
-          {t.others && <div style={{ fontSize: 18, color: 'rgba(255,255,255,.6)', marginTop: 8, maxWidth: '100%', ...ELLIPSIS }}>{t.others}</div>}
+          <Faces staff={r.staff} size={232} ring="0 0 0 8px #FFFFFF, 0 0 0 16px rgba(58,181,167,.45), 0 24px 50px rgba(0,8,30,.45)" />
+          <div style={{ marginTop: 34, width: '100%', display: 'flex', justifyContent: 'center' }}>
+            <Names staff={r.staff} size={30} color="#FFFFFF" roleColor="rgba(255,255,255,.75)" align="center" />
+          </div>
         </div>
         <div style={{ width: '100%', borderTop: '1.5px solid rgba(255,255,255,.18)', paddingTop: 26, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 16 }}>
           <div style={{ fontSize: 50, fontWeight: 800, lineHeight: 1, letterSpacing: -1 }}>{r.rating.toFixed(1)}</div>
@@ -177,7 +175,6 @@ function SpotlightCard({ r, phone }: P) {
 function FrameCard({ r, phone }: P) {
   const { text, n } = wordsOf(r, 330)
   const size = sizeFor(n, [[30, 56], [60, 47], [100, 41], [150, 36], [220, 32], [280, 29.5]], 28)
-  const t = teamOf(r)
   return (
     <div className={bn.variable} style={{ ...ROOT, background: `linear-gradient(150deg, ${BLUE} 0%, #0B5FB0 48%, ${NAVY} 100%)` }}>
       <div style={{ position: 'absolute', right: -180, top: -220, width: 620, height: 620, borderRadius: 999, background: 'rgba(255,255,255,.06)' }} />
@@ -193,11 +190,12 @@ function FrameCard({ r, phone }: P) {
 
       <div style={{ position: 'absolute', left: 64, right: 64, top: 238, bottom: 156, background: '#FFFFFF', borderRadius: 36, boxShadow: '0 30px 70px rgba(0,10,40,.32)', padding: '104px 64px 44px', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
         <div style={{ position: 'absolute', left: '50%', top: -86, transform: 'translateX(-50%)' }}>
-          <Portrait s={t.lead} size={172} ring="0 0 0 8px #FFFFFF, 0 16px 34px rgba(0,20,60,.28)" />
+          <Faces staff={r.staff} size={172} ring="0 0 0 8px #FFFFFF, 0 16px 34px rgba(0,20,60,.28)" />
         </div>
         <div style={{ fontSize: 17, fontWeight: 700, color: BLUE }}>Cared for by</div>
-        <div style={{ fontSize: 29, fontWeight: 800, color: INK, lineHeight: 1.2, marginTop: 2, maxWidth: '100%', ...ELLIPSIS }}>{t.name}</div>
-        <div style={{ fontSize: 19, color: GREY, marginTop: 3, maxWidth: '100%', ...ELLIPSIS }}>{[t.role, t.others].filter(Boolean).join(' · ')}</div>
+        <div style={{ marginTop: 2, width: '100%', display: 'flex', justifyContent: 'center' }}>
+          <Names staff={r.staff} size={29} color={INK} roleColor={GREY} align="center" />
+        </div>
 
         <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', width: '100%' }}>
           <QuoteMark w={46} style={{ marginBottom: 14 }} />

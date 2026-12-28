@@ -5,7 +5,7 @@ import type { CSSProperties } from 'react'
 import { CalendarDays, HeartPulse, Star, Stethoscope } from 'lucide-react'
 import { RATING_WORD_EN } from '@/lib/feedback'
 import type { ReviewItem } from '@/lib/services/reviews'
-import { BLUE, bn, ContactBar, FONT, GOLD, GREY, INK, LOGO_TEAL, Logo, monthOf, NAVY, Portrait, QUOTE, serviceMonth, shortName, sizeFor, Stars, teamOf, wordsOf } from './share-kit'
+import { BLUE, bn, ContactBar, FONT, GOLD, GREY, INK, LOGO_TEAL, Logo, monthOf, NAVY, Faces, Names, QUOTE, serviceMonth, shortName, sizeFor, Stars, teamOf, wordsOf } from './share-kit'
 
 export type MoreLook = 'thanks' | 'split' | 'score' | 'stack' | 'pad' | 'gold' | 'story'
 export const MORE_LOOKS: { key: MoreLook; label: string; swatch: string }[] = [
@@ -59,7 +59,8 @@ export function MoreCard({ r, phone, look }: P & { look: MoreLook }) {
  *  white card below. */
 function ThanksCard({ r, phone }: P) {
   const t = teamOf(r)
-  const nameSize = t.name.length <= 18 ? 54 : t.name.length <= 26 ? 46 : 38
+  const longest = Math.max(t.name.length, ...r.staff.map((s) => s.name.length))
+  const nameSize = longest <= 18 ? 54 : longest <= 26 ? 46 : 38
   return (
     <div className={bn.variable} style={{ ...ROOT, background: 'linear-gradient(180deg, #DDF2F5 0%, #F1FAFB 46%, #FFFFFF 75%)' }}>
       <div style={{ position: 'absolute', right: -120, top: -140, width: 420, height: 420, borderRadius: 999, background: 'rgba(58,181,167,.14)' }} />
@@ -75,10 +76,11 @@ function ThanksCard({ r, phone }: P) {
       </div>
 
       <div style={{ position: 'absolute', left: 72, right: 72, top: 150, bottom: 140, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-        <Portrait s={t.lead} size={196} ring={`0 0 0 8px #FFFFFF, 0 0 0 14px rgba(58,181,167,.35), 0 18px 40px rgba(11,42,94,.18)`} />
-        <div style={{ fontSize: 24, fontWeight: 700, color: LOGO_TEAL, marginTop: 30 }}>A big thank you to</div>
-        <div style={{ fontSize: nameSize, fontWeight: 800, color: NAVY, letterSpacing: -1, lineHeight: 1.12, marginTop: 4, maxWidth: '100%', ...ELLIPSIS }}>{t.name}</div>
-        <div style={{ fontSize: 20, color: GREY, marginTop: 6, maxWidth: '100%', ...ELLIPSIS }}>{[t.role, t.others].filter(Boolean).join(' · ')}</div>
+        <Faces staff={r.staff} size={196} ring={`0 0 0 8px #FFFFFF, 0 0 0 14px rgba(58,181,167,.35), 0 18px 40px rgba(11,42,94,.18)`} />
+        <div style={{ fontSize: 24, fontWeight: 700, color: LOGO_TEAL, marginTop: 30 }}>{r.staff.length > 1 ? 'A big thank you to our team' : 'A big thank you to'}</div>
+        <div style={{ marginTop: 4, width: '100%', display: 'flex', justifyContent: 'center' }}>
+          <Names staff={r.staff} size={nameSize} color={NAVY} roleColor={GREY} align="center" />
+        </div>
 
         <div style={{ position: 'relative', flex: 1, minHeight: 0, width: '100%', marginTop: 34, background: '#FFFFFF', borderRadius: 30, boxShadow: '0 18px 50px rgba(11,42,94,.12)', border: '1.5px solid #E3EEF5', padding: '42px 52px 30px', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
           <div style={{ position: 'absolute', left: '50%', top: -26, transform: 'translateX(-50%)', width: 52, height: 52, borderRadius: 999, background: LOGO_TEAL, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 0 6px #FFFFFF' }}>
@@ -100,7 +102,6 @@ function ThanksCard({ r, phone }: P) {
 
 /** Photo split: the words on navy at the left, the home-care photo at the right with the staff card on its bright top. */
 function SplitCard({ r, phone }: P) {
-  const t = teamOf(r)
   return (
     <div className={bn.variable} style={ROOT}>
       <div style={{ position: 'absolute', left: 540, right: 0, top: 0, bottom: 104, overflow: 'hidden', background: '#EAF2F8' }}>
@@ -125,11 +126,10 @@ function SplitCard({ r, phone }: P) {
 
       {/* the staff card on the photo */}
       <div style={{ position: 'absolute', right: 44, top: 56, width: 440, background: '#FFFFFF', borderRadius: 26, boxShadow: '0 16px 40px rgba(11,42,94,.2)', padding: '18px 22px', display: 'flex', alignItems: 'center', gap: 18 }}>
-        <Portrait s={t.lead} size={96} ring={`0 0 0 4px #FFFFFF, 0 0 0 7px ${LOGO_TEAL}`} />
+        <Faces staff={r.staff} size={96} ring={`0 0 0 4px #FFFFFF, 0 0 0 7px ${LOGO_TEAL}`} />
         <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: 16, fontWeight: 700, color: BLUE }}>Cared for by</div>
-          <div style={{ fontSize: 25, fontWeight: 800, color: INK, lineHeight: 1.2, ...ELLIPSIS }}>{t.name}</div>
-          <div style={{ fontSize: 17, color: GREY, ...ELLIPSIS }}>{[t.role, t.others].filter(Boolean).join(' · ')}</div>
+          <Names staff={r.staff} size={25} color={INK} roleColor={GREY} />
         </div>
       </div>
 
@@ -140,7 +140,6 @@ function SplitCard({ r, phone }: P) {
 
 /** Big rating: a large score with gold stars beside the staff portrait, the words below a gold rule. */
 function ScoreCard({ r, phone }: P) {
-  const t = teamOf(r)
   return (
     <div className={bn.variable} style={{ ...ROOT, background: 'linear-gradient(180deg, #FFF9EC 0%, #FFFFFF 48%)' }}>
       <div style={{ position: 'absolute', left: -160, top: -200, width: 560, height: 560, borderRadius: 999, background: 'rgba(245,184,61,.12)' }} />
@@ -162,10 +161,9 @@ function ScoreCard({ r, phone }: P) {
           </div>
         </div>
         <div style={{ width: 340, display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
-          <Portrait s={t.lead} size={190} ring={`0 0 0 7px #FFFFFF, 0 0 0 13px ${GOLD}, 0 18px 40px rgba(11,42,94,.18)`} />
+          <Faces staff={r.staff} size={190} ring={`0 0 0 7px #FFFFFF, 0 0 0 13px ${GOLD}, 0 18px 40px rgba(11,42,94,.18)`} />
           <div style={{ fontSize: 17, fontWeight: 700, color: BLUE, marginTop: 26 }}>Cared for by</div>
-          <div style={{ fontSize: 26, fontWeight: 800, color: INK, lineHeight: 1.2, maxWidth: '100%', ...ELLIPSIS }}>{t.name}</div>
-          <div style={{ fontSize: 18, color: GREY, maxWidth: '100%', ...ELLIPSIS }}>{[t.role, t.others].filter(Boolean).join(' · ')}</div>
+          <Names staff={r.staff} size={26} color={INK} roleColor={GREY} align="center" />
         </div>
       </div>
 
@@ -187,7 +185,6 @@ function ScoreCard({ r, phone }: P) {
 
 /** Layered card: a white card on two tilted cards (teal and navy) over a light dotted background. */
 function StackCard({ r, phone }: P) {
-  const t = teamOf(r)
   const box: CSSProperties = { position: 'absolute', left: 92, right: 92, top: 168, bottom: 192, borderRadius: 34 }
   return (
     <div className={bn.variable} style={{ ...ROOT, background: '#EEF3FA', backgroundImage: 'radial-gradient(rgba(11,42,94,.09) 2px, transparent 2.2px)', backgroundSize: '26px 26px' }}>
@@ -198,11 +195,10 @@ function StackCard({ r, phone }: P) {
       <div style={{ ...box, background: NAVY, transform: 'rotate(2.5deg)' }} />
       <div style={{ ...box, background: '#FFFFFF', boxShadow: '0 24px 60px rgba(11,42,94,.22)', padding: '40px 52px 36px', display: 'flex', flexDirection: 'column' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 20, paddingBottom: 26, borderBottom: '2px solid #EDF2F8' }}>
-          <Portrait s={t.lead} size={104} ring={`0 0 0 4px #FFFFFF, 0 0 0 7px ${LOGO_TEAL}`} />
+          <Faces staff={r.staff} size={104} ring={`0 0 0 4px #FFFFFF, 0 0 0 7px ${LOGO_TEAL}`} />
           <div style={{ minWidth: 0, flex: 1 }}>
             <div style={{ fontSize: 17, fontWeight: 700, color: BLUE }}>Cared for by</div>
-            <div style={{ fontSize: 28, fontWeight: 800, color: INK, lineHeight: 1.2, ...ELLIPSIS }}>{t.name}</div>
-            <div style={{ fontSize: 18, color: GREY, ...ELLIPSIS }}>{[t.role, t.others].filter(Boolean).join(' · ')}</div>
+            <Names staff={r.staff} size={28} color={INK} roleColor={GREY} />
           </div>
           <div style={{ flex: 'none', textAlign: 'right' }}>
             <Stars rating={r.rating} size={28} gap={3} />
@@ -224,7 +220,6 @@ function StackCard({ r, phone }: P) {
 /** Hospital pad: a sheet of the hospital's letterhead with ruled lines; the words in italic, the patient and the
  *  staff signature at the foot. */
 function PadCard({ r, phone }: P) {
-  const t = teamOf(r)
   const PAD: [number, number][] = [[30, 60], [60, 52], [100, 45], [150, 40], [220, 36], [280, 33]]
   const { n } = wordsOf(r, 330)
   const size = sizeFor(n, PAD, 31)
@@ -261,11 +256,10 @@ function PadCard({ r, phone }: P) {
             <div style={{ fontSize: 19, color: GREY, marginTop: 2, ...ELLIPSIS }}>{r.service || 'Home care'}</div>
           </div>
           <div style={{ flex: 'none', maxWidth: 470, display: 'flex', alignItems: 'center', gap: 16, borderTop: '2px solid #C9D7E8', paddingTop: 14 }}>
-            <Portrait s={t.lead} size={78} ring={`0 0 0 3px #FFFFFF, 0 0 0 5px ${BLUE}`} />
+            <Faces staff={r.staff} size={78} ring={`0 0 0 3px #FFFFFF, 0 0 0 5px ${BLUE}`} />
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: 15, fontWeight: 700, color: BLUE }}>Cared for by</div>
-              <div style={{ fontSize: 23, fontWeight: 800, color: INK, ...ELLIPSIS }}>{t.name}</div>
-              <div style={{ fontSize: 16, color: GREY, ...ELLIPSIS }}>{[t.role, t.others].filter(Boolean).join(' · ')}</div>
+              <Names staff={r.staff} size={23} color={INK} roleColor={GREY} />
             </div>
           </div>
         </div>
@@ -278,7 +272,6 @@ function PadCard({ r, phone }: P) {
 
 /** Navy & gold: deep navy with a thin gold frame, the portrait in a gold ring, white words, gold stars. */
 function GoldCard({ r, phone }: P) {
-  const t = teamOf(r)
   return (
     <div className={bn.variable} style={{ ...ROOT, color: '#FFFFFF', background: 'radial-gradient(circle at 50% 28%, #16407F 0%, #0B2558 42%, #061638 100%)' }}>
       <div style={{ position: 'absolute', left: 36, right: 36, top: 36, bottom: 142, border: '2px solid rgba(245,184,61,.55)', borderRadius: 26 }} />
@@ -287,11 +280,12 @@ function GoldCard({ r, phone }: P) {
       <div style={{ position: 'absolute', left: 90, right: 90, top: 78, bottom: 182, display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
         <Logo height={56} white />
         <div style={{ marginTop: 34 }}>
-          <Portrait s={t.lead} size={170} ring={`0 0 0 6px ${GOLD}, 0 0 0 16px rgba(245,184,61,.18), 0 20px 46px rgba(0,0,0,.4)`} />
+          <Faces staff={r.staff} size={170} ring={`0 0 0 6px ${GOLD}, 0 0 0 16px rgba(245,184,61,.18), 0 20px 46px rgba(0,0,0,.4)`} />
         </div>
         <div style={{ fontSize: 18, fontWeight: 700, color: GOLD, marginTop: 30 }}>Cared for by</div>
-        <div style={{ fontSize: 30, fontWeight: 800, lineHeight: 1.2, maxWidth: '100%', ...ELLIPSIS }}>{t.name}</div>
-        <div style={{ fontSize: 19, color: 'rgba(255,255,255,.7)', maxWidth: '100%', ...ELLIPSIS }}>{[t.role, t.others].filter(Boolean).join(' · ')}</div>
+        <div style={{ width: '100%', display: 'flex', justifyContent: 'center' }}>
+          <Names staff={r.staff} size={30} color="#FFFFFF" roleColor="rgba(255,255,255,.7)" align="center" />
+        </div>
         <div style={{ marginTop: 22 }}>
           <Stars rating={r.rating} size={34} gap={6} empty="rgba(255,255,255,.25)" />
         </div>
@@ -308,7 +302,6 @@ function GoldCard({ r, phone }: P) {
 
 /** Visit summary: three tiles (service, when, rating), the words, and the staff member in a teal strip. */
 function StoryCard({ r, phone }: P) {
-  const t = teamOf(r)
   const tile = (icon: React.ReactNode, label: string, value: React.ReactNode) => (
     <div style={{ flex: '1 1 0', minWidth: 0, background: '#F2F7FC', border: '1.5px solid #E2ECF6', borderRadius: 22, padding: '18px 20px', display: 'flex', alignItems: 'center', gap: 14 }}>
       <div style={{ width: 52, height: 52, flex: 'none', borderRadius: 16, background: '#FFFFFF', color: BLUE, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 6px rgba(11,42,94,.08)' }}>{icon}</div>
@@ -340,13 +333,12 @@ function StoryCard({ r, phone }: P) {
       </div>
 
       <div style={{ position: 'absolute', left: 72, right: 72, bottom: 136, height: 140, borderRadius: 26, background: 'linear-gradient(90deg, #E3F5F6 0%, #EAF4FC 100%)', padding: '0 30px', display: 'flex', alignItems: 'center', gap: 22 }}>
-        <Portrait s={t.lead} size={100} ring={`0 0 0 5px #FFFFFF`} />
+        <Faces staff={r.staff} size={100} ring={`0 0 0 5px #FFFFFF`} />
         <div style={{ minWidth: 0, flex: 1 }}>
           <div style={{ fontSize: 17, fontWeight: 700, color: BLUE, display: 'flex', alignItems: 'center', gap: 6 }}>
             <HeartPulse size={18} strokeWidth={2.2} /> Cared for by
           </div>
-          <div style={{ fontSize: 28, fontWeight: 800, color: INK, lineHeight: 1.2, ...ELLIPSIS }}>{t.name}</div>
-          <div style={{ fontSize: 18, color: GREY, ...ELLIPSIS }}>{[t.role, t.others].filter(Boolean).join(' · ')}</div>
+          <Names staff={r.staff} size={28} color={INK} roleColor={GREY} />
         </div>
         <div style={{ flex: 'none', textAlign: 'right', maxWidth: 300 }}>
           <div style={{ fontSize: 17, color: GREY }}>Shared by</div>
