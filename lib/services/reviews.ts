@@ -64,7 +64,8 @@ export type ReviewItem = {
   phone?: string
   uhid?: string
   service: string
-  staff: { name: string; designation?: string }[]
+  /** who went: photoUrl only when it is our own (same-origin) file, so the share picture can draw it */
+  staff: { name: string; designation?: string; photoUrl?: string }[]
   visitDay: string
   at: string
   atIso: string
@@ -88,7 +89,7 @@ function toItem(r: any): ReviewItem {
     phone: r.patientSnapshot?.phone || undefined,
     uhid: r.patientSnapshot?.uhid || undefined,
     service: (r.services ?? []).map((x: any) => x.name).join(', '),
-    staff: [r.primaryStaff, ...(r.secondaryStaff ?? [])].filter(Boolean).map((p: any) => ({ name: p.name, designation: p.designation })),
+    staff: [r.primaryStaff, ...(r.secondaryStaff ?? [])].filter(Boolean).map((p: any) => ({ name: p.name, designation: p.designation, photoUrl: typeof p.photoUrl === 'string' && p.photoUrl.startsWith('/') ? p.photoUrl : undefined })),
     visitDay: fDay.format(new Date(r.timeline?.completedAt ?? r.scheduledAt ?? fb.at)),
     at: fb.at ? fDT.format(new Date(fb.at)) : '',
     atIso: fb.at ? new Date(fb.at).toISOString() : '',

@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { CalendarDays, CheckCircle2, Clock3, Inbox, Star, Users } from 'lucide-react'
 import { requireWebUser } from '@/lib/auth'
+import { getSettings } from '@/lib/settings'
 import { ServiceType, User } from '@/lib/models'
 import { FIELD_ROLES, can } from '@/lib/constants'
 import { isoDay, cx } from '@/lib/format'
@@ -35,7 +36,8 @@ export default async function ReviewsPage({ searchParams }: { searchParams: SP }
   const f = normaliseReviewFilter({ ...sp, from: sp.from ?? isoDay(Date.now() - 29 * 86400_000), to: sp.to ?? isoDay() })
 
   const all = { ...f, stars: undefined, status: undefined, q: undefined, staff: undefined, service: undefined }
-  const [follow, kpi, waiting] = await Promise.all([followUpList(all), feedbackReport(all), waitingCount(all)])
+  const [follow, kpi, waiting, settings] = await Promise.all([followUpList(all), feedbackReport(all), waitingCount(all), getSettings()])
+  const phone = settings.general.hospitalPhone || ''
   const tab: Tab = (['follow', 'all', 'waiting', 'staff'] as const).includes(sp.tab as Tab) ? (sp.tab as Tab) : follow.length ? 'follow' : 'all'
 
   const keep = (t: Tab) => `/reviews?${new URLSearchParams({ tab: t, from: f.from, to: f.to }).toString()}`
@@ -88,7 +90,7 @@ export default async function ReviewsPage({ searchParams }: { searchParams: SP }
           </>
         )}
 
-        {tab === 'all' && <AllTab f={f} canManage={canManage} staffOpts={staffOpts} svcOpts={svcOpts} />}
+        {tab === 'all' && <AllTab f={f} canManage={canManage} staffOpts={staffOpts} svcOpts={svcOpts} phone={phone} />}
         {tab === 'waiting' && <WaitingTab f={f} canManage={canManage} canSend={canSend} svcOpts={svcOpts} />}
         {tab === 'staff' && <StaffTab f={f} svcOpts={svcOpts} />}
       </div>
@@ -103,7 +105,7 @@ function Range({ f }: { f: F }) {
   return <UrlDateRange from={f.from} to={f.to} icon={<CalendarDays size={15} className="text-slate-500" />} />
 }
 
-async function AllTab({ f, canManage, staffOpts, svcOpts }: { f: F; canManage: boolean; staffOpts: Opt; svcOpts: Opt }) {
+async function AllTab({ f, canManage, staffOpts, svcOpts, phone }: { f: F; canManage: boolean; staffOpts: Opt; svcOpts: Opt; phone: string }) {
   const rows = await reviewList(f)
   return (
     <>
@@ -123,7 +125,7 @@ async function AllTab({ f, canManage, staffOpts, svcOpts }: { f: F; canManage: b
           </div>
           <div className="grid gap-4 2xl:grid-cols-2">
             {rows.map((r) => (
-              <ReviewCard key={r.id} r={r} canManage={canManage} />
+              <ReviewCard key={r.id} r={r} canManage={canManage} phone={phone} />
             ))}
           </div>
         </>

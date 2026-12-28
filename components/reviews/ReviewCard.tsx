@@ -39,7 +39,7 @@ export function StatusBadge({ s }: { s: FollowUpStatus }) {
   )
 }
 
-export function ReviewCard({ r, canManage, followUp = false }: { r: ReviewItem; canManage: boolean; followUp?: boolean }) {
+export function ReviewCard({ r, canManage, followUp = false, phone }: { r: ReviewItem; canManage: boolean; followUp?: boolean; phone?: string }) {
   const router = useRouter()
   const toast = useToast()
   const [status, setStatus] = useState<FollowUpStatus>(r.followUp.status)
@@ -105,7 +105,7 @@ export function ReviewCard({ r, canManage, followUp = false }: { r: ReviewItem; 
         <div className="flex flex-none items-center gap-1.5">
           <span className="mr-1 text-[12px] text-slate-500">{r.at}</span>
           {/* a good review with words: a picture to share (first name only) */}
-          {r.rating >= 4 && !!r.comment && <ShareImage r={r} />}
+          {r.rating >= 4 && !!r.comment && <ShareImage r={r} phone={phone} />}
           {r.phone && (
             <a href={telUrl(r.phone)} className={btnClass('o', 'sm')} title={`Call ${r.phone}`}>
               <Phone size={14} /> Call
