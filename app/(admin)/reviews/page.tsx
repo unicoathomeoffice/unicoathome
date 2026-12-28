@@ -77,7 +77,7 @@ export default async function ReviewsPage({ searchParams }: { searchParams: SP }
               <Clock3 size={15} /> Every 1–2 ★ review that is not resolved yet, oldest first. Call the patient, write what was done, then mark it resolved.
             </div>
             {follow.length ? (
-              <div className="grid gap-4 2xl:grid-cols-2">
+              <div className="grid items-start gap-4 2xl:grid-cols-2">
                 {follow.map((r) => (
                   <ReviewCard key={r.id} r={r} canManage={canManage} followUp />
                 ))}
@@ -123,7 +123,7 @@ async function AllTab({ f, canManage, staffOpts, svcOpts, phone }: { f: F; canMa
             {rows.length >= 300 ? 'Newest 300' : `${rows.length} review${rows.length === 1 ? '' : 's'}`} · newest first
             {canManage && ' · switch on “Show on booking page” for good reviews with a comment'}
           </div>
-          <div className="grid gap-4 2xl:grid-cols-2">
+          <div className="grid items-start gap-4 2xl:grid-cols-2">
             {rows.map((r) => (
               <ReviewCard key={r.id} r={r} canManage={canManage} phone={phone} />
             ))}

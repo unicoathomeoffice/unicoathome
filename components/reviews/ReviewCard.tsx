@@ -4,11 +4,11 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { CheckCircle2, Copy, Check, ExternalLink, Globe, Loader2, Phone, PhoneCall, Star, CircleDot } from 'lucide-react'
+import { CalendarDays, CheckCircle2, CircleDot, Clock3, Copy, Check, ExternalLink, Globe, Loader2, Phone, PhoneCall, Star, Stethoscope } from 'lucide-react'
 import { api } from '@/components/client/api'
 import { Toggle } from '@/components/client'
 import { useToast } from '@/components/client/toast'
-import { btnClass, telUrl } from '@/components/ui'
+import { Avatar, btnClass, telUrl } from '@/components/ui'
 import { cx } from '@/lib/format'
 import { FEEDBACK_TAGS, RATING_WORD_EN } from '@/lib/feedback'
 import type { FollowUpStatus, ReviewItem } from '@/lib/services/reviews'
@@ -79,41 +79,71 @@ export function ReviewCard({ r, canManage, followUp = false, phone }: { r: Revie
 
   return (
     <article className={cx('rounded-card bg-white shadow-card ring-1', low ? 'ring-[#FECACA]' : r.rating === 3 ? 'ring-[#FDE68A]' : 'ring-slate-200/60')}>
-      <div className="flex flex-wrap items-start gap-x-4 gap-y-2 px-5 pt-4">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <Stars n={r.rating} />
-            <span className={cx('text-[13px] font-bold', low ? 'text-[#B91C1C]' : r.rating === 3 ? 'text-[#B45309]' : 'text-[#15803D]')}>
-              {r.rating}/5 · {RATING_WORD_EN[r.rating]}
-            </span>
-            {showFollow && <StatusBadge s={r.followUp.status} />}
-            {r.public && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-primary-50 px-2 py-0.5 text-[11.5px] font-bold text-primary-700 ring-1 ring-primary/20">
-                <Globe size={12} /> On booking page
-              </span>
+      <div className="px-5 pt-4">
+        <div className="flex flex-wrap items-start gap-x-4 gap-y-2.5">
+          {/* who, and how they rated — keeps its width; the buttons wrap below when the card is narrow */}
+          <div className="flex min-w-[260px] flex-[1_1_320px] items-start gap-3">
+            <Avatar name={r.patient} size={40} tone={low ? 'slate' : r.rating === 3 ? 'amber' : 'green'} />
+            <div className="min-w-0 flex-1">
+              <div className="flex min-w-0 items-baseline gap-2">
+                <span className="truncate text-[14.5px] font-semibold text-slate-900" title={r.patient}>
+                  {r.patient}
+                </span>
+                {r.uhid && <span className="flex-none text-[12px] text-slate-500">UHID {r.uhid}</span>}
+              </div>
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                <Stars n={r.rating} size={14} />
+                <span className={cx('text-[12.5px] font-bold', low ? 'text-[#B91C1C]' : r.rating === 3 ? 'text-[#B45309]' : 'text-[#15803D]')}>
+                  {r.rating}/5 · {RATING_WORD_EN[r.rating]}
+                </span>
+                {showFollow && <StatusBadge s={r.followUp.status} />}
+                {r.public && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-primary-50 px-2 py-0.5 text-[11.5px] font-bold text-primary-700 ring-1 ring-primary/20">
+                    <Globe size={12} /> On booking page
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+          <div className="ml-auto flex flex-none flex-wrap items-center gap-1.5">
+            {/* a good review with words: a picture to share (first name only) */}
+            {r.rating >= 4 && !!r.comment && <ShareImage r={r} phone={phone} />}
+            {r.phone && (
+              <a href={telUrl(r.phone)} className={btnClass('o', 'sm')} title={`Call ${r.phone}`}>
+                <Phone size={14} /> Call
+              </a>
             )}
-          </div>
-          <div className="mt-1.5 text-[14px] font-semibold text-slate-900">
-            {r.patient}
-            {r.uhid && <span className="ml-1.5 text-[12px] font-normal text-slate-500">UHID {r.uhid}</span>}
-          </div>
-          <div className="mt-0.5 text-[12.5px] text-slate-500">
-            {r.service} · visit {r.visitDay}
-            {r.staff.length > 0 && <> · {r.staff.map((s) => s.name).join(', ')}</>}
+            <Link href={`/requests/${r.id}`} className={btnClass('o', 'sm')} title="Open the visit">
+              {r.requestNo} <ExternalLink size={13} />
+            </Link>
           </div>
         </div>
-        <div className="flex flex-none items-center gap-1.5">
-          <span className="mr-1 text-[12px] text-slate-500">{r.at}</span>
-          {/* a good review with words: a picture to share (first name only) */}
-          {r.rating >= 4 && !!r.comment && <ShareImage r={r} phone={phone} />}
-          {r.phone && (
-            <a href={telUrl(r.phone)} className={btnClass('o', 'sm')} title={`Call ${r.phone}`}>
-              <Phone size={14} /> Call
-            </a>
+
+        {/* the visit: service, day, team, when the feedback came */}
+        <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-slate-100 pt-2.5 text-[12.5px] text-slate-600">
+          {r.service && (
+            <span className="inline-flex min-w-0 items-center gap-1.5">
+              <Stethoscope size={14} className="flex-none text-slate-400" /> {r.service}
+            </span>
           )}
-          <Link href={`/requests/${r.id}`} className={btnClass('o', 'sm')} title="Open the visit">
-            {r.requestNo} <ExternalLink size={13} />
-          </Link>
+          <span className="inline-flex items-center gap-1.5">
+            <CalendarDays size={14} className="flex-none text-slate-400" /> Visit {r.visitDay}
+          </span>
+          {r.staff.length > 0 && (
+            <span className="inline-flex flex-wrap items-center gap-1.5">
+              {r.staff.map((s) => (
+                <span key={s.name} className="inline-flex items-center gap-1.5 rounded-full bg-slate-50 py-0.5 pl-0.5 pr-2 ring-1 ring-slate-200/70" title={s.designation ? `${s.name} · ${s.designation}` : s.name}>
+                  <Avatar name={s.name} photo={s.photoUrl} size={20} />
+                  <span className="font-medium text-slate-700">{s.name}</span>
+                </span>
+              ))}
+            </span>
+          )}
+          {r.at && (
+            <span className="ml-auto inline-flex items-center gap-1.5 text-slate-500">
+              <Clock3 size={14} className="flex-none text-slate-400" /> {r.at}
+            </span>
+          )}
         </div>
       </div>
 
