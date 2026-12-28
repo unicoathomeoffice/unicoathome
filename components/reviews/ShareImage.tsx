@@ -9,7 +9,7 @@ import { Overlay } from '@/components/client'
 import { useToast } from '@/components/client/toast'
 import { btnClass } from '@/components/ui'
 import { bn, shortName } from './share-kit'
-import { Card, LOOKS, type Look } from './share-looks'
+import { Card, LOOK_GROUPS, LOOKS, type Look } from './share-looks'
 import type { ReviewItem } from '@/lib/services/reviews'
 
 /** the preview pop-up shows the card at 540 × this (fits a 735 px high window) */
@@ -120,13 +120,17 @@ export function ShareImage({ r, phone }: { r: ReviewItem; phone?: string }) {
               </div>
               <div className="flex min-h-0 overflow-auto bg-[#F2F5FA]">
                 {/* the designs */}
-                <div className="flex w-[158px] flex-none flex-col gap-0.5 border-r border-slate-200/70 bg-white p-2" role="radiogroup" aria-label="Design">
-                  <div className="px-2 pt-1 pb-1.5 text-[11px] font-semibold text-slate-400">Design</div>
-                  {LOOKS.map((l) => (
-                    <button key={l.key} type="button" role="radio" aria-checked={look === l.key} onClick={() => pick(l.key)} className={`flex items-center gap-2.5 rounded-lg px-2 py-[7px] text-left text-[12.5px] font-semibold transition ${look === l.key ? 'bg-[#EEF3FA] text-[#0B2A5E]' : 'text-slate-600 hover:bg-slate-50'}`}>
-                      <span className={`size-5 flex-none rounded-full ring-1 ${look === l.key ? 'ring-2 ring-[#0561D2] ring-offset-1' : 'ring-slate-200'}`} style={{ background: l.swatch }} aria-hidden />
-                      {l.label}
-                    </button>
+                <div className="flex w-[170px] flex-none flex-col overflow-y-auto border-r border-slate-200/70 bg-white p-2" role="radiogroup" aria-label="Design">
+                  {LOOK_GROUPS.map((g) => (
+                    <div key={g.label} className="mb-1">
+                      <div className="px-2 pt-1.5 pb-1 text-[11px] font-semibold text-slate-400">{g.label}</div>
+                      {g.looks.map((l) => (
+                        <button key={l.key} type="button" role="radio" aria-checked={look === l.key} onClick={() => pick(l.key)} className={`flex w-full items-center gap-2.5 rounded-lg px-2 py-[5px] text-left text-[12.5px] font-semibold transition ${look === l.key ? 'bg-[#EEF3FA] text-[#0B2A5E]' : 'text-slate-600 hover:bg-slate-50'}`}>
+                          <span className={`size-[18px] flex-none rounded-full ring-1 ${look === l.key ? 'ring-2 ring-[#0561D2] ring-offset-1' : 'ring-slate-200'}`} style={{ background: l.swatch }} aria-hidden />
+                          {l.label}
+                        </button>
+                      ))}
+                    </div>
                   ))}
                 </div>
                 <div className="p-4">

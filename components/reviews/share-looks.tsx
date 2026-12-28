@@ -1,18 +1,39 @@
 'use client'
-// The review pictures (1080×1080, drawn by ShareImage.tsx): a hospital post with the staff member who went (their
+// The review pictures (1080×1080, drawn by ShareImage.tsx) — the list of all designs (these three, share-more.tsx,
+// share-classic.tsx) and the three main ones: a hospital post with the staff member who went (their
 // profile photo, or initials), the patient's words, the Unico logo and the hospital phone. Three layouts of the same
 // parts. Inline styles only, so the drawing matches the screen exactly.
 import type { CSSProperties } from 'react'
 import { RATING_WORD_EN } from '@/lib/feedback'
 import type { ReviewItem } from '@/lib/services/reviews'
+import { ClassicCard, type ClassicLook } from './share-classic'
+import { MORE_LOOKS, MoreCard, type MoreLook } from './share-more'
 import { BLUE, bn, ContactBar, FONT, GOLD, GREY, INK, LOGO_TEAL, Logo, NAVY, Portrait, QUOTE, serviceMonth, shortName, sizeFor, Stars, teamOf, wordsOf } from './share-kit'
 
-export type Look = 'photo' | 'spotlight' | 'frame'
-export const LOOKS: { key: Look; label: string; swatch: string }[] = [
-  { key: 'photo', label: 'Care photo', swatch: 'linear-gradient(135deg,#EAF4FA 0 50%,#1C5FC8 50% 100%)' },
-  { key: 'spotlight', label: 'Staff spotlight', swatch: `linear-gradient(90deg,${NAVY} 0 45%,#FFFFFF 45% 100%)` },
-  { key: 'frame', label: 'Blue frame', swatch: `linear-gradient(150deg,${BLUE},${NAVY})` },
+type PostLook = 'photo' | 'spotlight' | 'frame'
+export type Look = PostLook | MoreLook | ClassicLook
+/** every design, in the groups the pop-up lists them in */
+export const LOOK_GROUPS: { label: string; looks: { key: Look; label: string; swatch: string }[] }[] = [
+  {
+    label: 'Hospital post',
+    looks: [
+      { key: 'photo', label: 'Care photo', swatch: 'linear-gradient(135deg,#EAF4FA 0 50%,#1C5FC8 50% 100%)' },
+      { key: 'spotlight', label: 'Staff spotlight', swatch: `linear-gradient(90deg,${NAVY} 0 45%,#FFFFFF 45% 100%)` },
+      { key: 'frame', label: 'Blue frame', swatch: `linear-gradient(150deg,${BLUE},${NAVY})` },
+    ],
+  },
+  { label: 'More', looks: MORE_LOOKS },
+  {
+    label: 'Earlier',
+    looks: [
+      { key: 'bubble', label: 'Speech bubble', swatch: 'linear-gradient(135deg,#19B9CC,#0561D2)' },
+      { key: 'bright', label: 'Bright', swatch: 'linear-gradient(180deg,#E6F4FB,#14ACC2)' },
+      { key: 'navy', label: 'Navy', swatch: 'linear-gradient(155deg,#071A3D,#0F3A82)' },
+    ],
+  },
 ]
+export const LOOKS = LOOK_GROUPS.flatMap((g) => g.looks)
+const MORE = new Set<string>(MORE_LOOKS.map((l) => l.key))
 
 type P = { r: ReviewItem; phone?: string }
 
@@ -28,6 +49,8 @@ function QuoteMark({ w, color = GOLD, style }: { w: number; color?: string; styl
 }
 
 export function Card({ r, phone, look }: P & { look: Look }) {
+  if (look === 'bubble' || look === 'bright' || look === 'navy') return <ClassicCard r={r} look={look} />
+  if (MORE.has(look)) return <MoreCard r={r} phone={phone} look={look as MoreLook} />
   if (look === 'spotlight') return <SpotlightCard r={r} phone={phone} />
   if (look === 'frame') return <FrameCard r={r} phone={phone} />
   return <PhotoCard r={r} phone={phone} />
